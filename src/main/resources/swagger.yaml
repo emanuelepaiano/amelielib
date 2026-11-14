@@ -10,6 +10,23 @@ servers:
     description: Server locale
 
 paths:
+  /actuator/health:
+    get:
+      summary: Health check (actuator)
+      operationId: health
+      tags:
+        - Operativo
+      responses:
+        '200':
+          description: Applicazione sana
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: UP
   /api/books:
     get:
       summary: Elenco di tutti i libri

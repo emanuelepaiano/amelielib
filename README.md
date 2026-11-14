@@ -188,12 +188,32 @@ mvn spring-boot:run
 
 L'applicazione sarà disponibile su `http://localhost:8080`.
 
+## Deploy Docker
+
+L'app è containerizzata con un `Dockerfile` multi-stage (build Maven → runtime
+alpine con solo il JRE Temurin 17, utente non root) e avviata con
+`docker-compose.yml`:
+
+```bash
+docker compose up --build -d
+```
+
+- **Health check**: `GET /actuator/health` → `{"status":"UP"}` (esposti anche i
+  gruppi `/actuator/health/liveness` e `/actuator/health/readiness`; gli altri
+  endpoint actuator restano nascosti).
+- **Persistenza**: i dati H2 vivono in un file (`jdbc:h2:file:./data/librarydb`)
+  mountato nel volume `library-data` (`/app/data`): sopravvivono a
+  `docker compose down && up`. L'URL è overridibile via env
+  `SPRING_DATASOURCE_URL`.
+- **Swagger UI**: raggiungibile dal container su `http://localhost:8080/swagger-ui.html`.
+
 ## Dipendenze principali
 
 - **Spring Boot 3.2.5** - Framework web
 - **Spring Data JPA** - Accesso al database H2
-- **H2 Database** - Database in-memory per sviluppo
+- **H2 Database** - Database file-based per persistenza (in-memory per i test)
 - **springdoc-openapi** - Documentazione Swagger/OpenAPI automatica
+- **spring-boot-starter-actuator** - Health check per il deploy container
 
 ## Funzionalità principali
 
