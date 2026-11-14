@@ -65,18 +65,20 @@ M0 baseline ──► M1 refactor ──► M2 dominio ──► M3 test ──�
 **Obiettivo**: le regole di business sono complete e atomiche. L'API può cambiare qui: gli endpoint si normalizzano.
 
 ### Task
-- [ ] **T2.1** (B-9): `Loan` riferisce `bookId`/`memberId` (Long) e smette di duplicare `bookTitle`/`memberName` nel DB; `LoanResponse` arricchito con titoli/nomi in lettura; `GET /api/loans/member/{name}` → `GET /api/members/{id}/loans` (vecchio endpoint mantenuto come alias deprecato, rimosso in M5)
-- [ ] **T2.2** (B-7): check-out atomico: verifica libro esista → stato `AVAILABLE` → imposta `CHECKED_OUT` + crea prestito in **una transazione**; return: imposta `AVAILABLE` + `returnDate` nella stessa transazione
-- [ ] **T2.3** (B-8): validazioni di dominio — prestito solo su libri esistenti e disponibili; solo su iscritti esistenti e `active`
-- [ ] **T2.4**: stato di **overdue**: `LoanResponse.overdue = (status == PENDING && dueDate < today)`; endpoint `GET /api/loans?status=PENDING&overdue=true` (query params)
-- [ ] **T2.5**: `DELETE` di un libro con prestiti `PENDING` → 400 `BusinessException`; `DELETE` di un iscritto con prestiti attivi → 400
-- [ ] **T2.6**: ricerca/paginazione — `GET /api/books?title=&status=&page=&size=` (stesso pattern per members e loans)
+- [x] **T2.1** (B-9): `Loan` riferisce `bookId`/`memberId` (Long) e smette di duplicare `bookTitle`/`memberName` nel DB; `LoanResponse` arricchito con titoli/nomi in lettura; `GET /api/loans/member/{name}` → `GET /api/members/{id}/loans` (vecchio endpoint mantenuto come alias deprecato, rimosso in M5) ✅ S8
+- [x] **T2.2** (B-7): check-out atomico: verifica libro esista → stato `AVAILABLE` → imposta `CHECKED_OUT` + crea prestito in **una transazione**; return: imposta `AVAILABLE` + `returnDate` nella stessa transazione ✅ S8
+- [x] **T2.3** (B-8): validazioni di dominio — prestito solo su libri esistenti e disponibili; solo su iscritti esistenti e `active` ✅ S8
+- [x] **T2.4**: stato di **overdue**: `LoanResponse.overdue = (status == PENDING && dueDate < today)`; endpoint `GET /api/loans?status=PENDING&overdue=true` (query params) ✅ S8
+- [x] **T2.5**: `DELETE` di un libro con prestiti `PENDING` → 400 `BusinessException`; `DELETE` di un iscritto con prestiti attivi → 400 ✅ S8
+- [x] **T2.6**: ricerca/paginazione — `GET /api/books?title=&status=&page=&size=` (stesso pattern per members e loans) ✅ S8
 
 ### Criteri di accettazione
-- [ ] Scenario completo via API: crea libro → crea iscritto → check-out (libro passa a CHECKED_OUT) → return (torna AVAILABLE); ogni passo verifica lo stato via `GET`
-- [ ] Prestito su libro assente/non disponibile o iscritto inattivo → 400
-- [ ] Eliminare libro/isritto con prestiti attivi → 400
-- [ ] Paginazione e filtri rispondono correttamente
+- [x] Scenario completo via API: crea libro → crea iscritto → check-out (libro passa a CHECKED_OUT) → return (torna AVAILABLE); ogni passo verifica lo stato via `GET`
+- [x] Prestito su libro assente/non disponibile o iscritto inattivo → 400
+- [x] Eliminare libro/isritto con prestiti attivi → 400
+- [x] Paginazione e filtri rispondono correttamente
+
+> **Milestone M2: CHIUSA** (verificata in sessione S8, 2026-11-14: scenario E2E via curl — check-out/return con sincronizzazione stati, 404/400 su libro assente/non disponibile/iscritto inattivo, 400 su delete con prestiti in corso, paginazione e filtri (incluso `overdue`) verificati; doc README/swagger.yaml/docs.html allineate).
 
 **Dipendenze**: M1. **Stima**: 1-2 sessioni.
 
