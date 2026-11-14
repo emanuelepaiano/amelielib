@@ -1,0 +1,360 @@
+openapi: 3.0.2
+info:
+  title: Spring Controller - Gestione Biblioteca
+  description: >
+    Applicazione Spring Boot per la gestione di una biblioteca con libri, iscritti e prestiti.
+    Questa API supporta CRUD per libri, iscritti e prestiti con documentazione Swagger.
+  version: "1.0.0"
+servers:
+  - url: http://localhost:8080
+    description: Server locale
+
+paths:
+  /api/books:
+    get:
+      summary: Elenco di tutti i libri
+      operationId: listBooks
+      tags:
+        - Libri
+      responses:
+        '200':
+          description: Lista di libri
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Book'
+    post:
+      summary: Aggiungi un nuovo libro
+      operationId: createBook
+      tags:
+        - Libri
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Book'
+      responses:
+        '201':
+          description: Libro creato
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Book'
+        '400':
+          description: Dati non validi
+  /api/books/{id}:
+    get:
+      summary: Ottieni un libro per ID
+      operationId: getBookById
+      tags:
+        - Libri
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Libro trovato
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Book'
+        '404':
+          description: Libro non trovato
+    put:
+      summary: Aggiorna un libro
+      operationId: updateBook
+      tags:
+        - Libri
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Book'
+      responses:
+        '200':
+          description: Libro aggiornato
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Book'
+        '404':
+          description: Libro non trovato
+    delete:
+      summary: Elimina un libro
+      operationId: deleteBook
+      tags:
+        - Libri
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '204':
+          description: Libro eliminato
+  /api/members:
+    get:
+      summary: Elenco di tutti gli iscritti
+      operationId: listMembers
+      tags:
+        - Iscritti
+      responses:
+        '200':
+          description: Lista iscritti
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Member'
+    post:
+      summary: Aggiungi un nuovo iscritto
+      operationId: createMember
+      tags:
+        - Iscritti
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Member'
+      responses:
+        '201':
+          description: Iscritto creato
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Member'
+  /api/members/{id}:
+    get:
+      summary: Ottieni un iscritto per ID
+      operationId: getMemberById
+      tags:
+        - Iscritti
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Iscritto trovato
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Member'
+        '404':
+          description: Iscritto non trovato
+    put:
+      summary: Aggiorna un iscritto
+      operationId: updateMember
+      tags:
+        - Iscritti
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Member'
+      responses:
+        '200':
+          description: Iscritto aggiornato
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Member'
+        '404':
+          description: Iscritto non trovato
+    delete:
+      summary: Elimina un iscritto
+      operationId: deleteMember
+      tags:
+        - Iscritti
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '204':
+          description: Iscritto eliminato
+  /api/loans:
+    get:
+      summary: Elenco di tutti i prestiti
+      operationId: listLoans
+      tags:
+        - Prestiti
+      responses:
+        '200':
+          description: Lista prestiti
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Loan'
+    post:
+      summary: Crea un nuovo prestito (check-out)
+      operationId: createLoan
+      tags:
+        - Prestiti
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Loan'
+      responses:
+        '201':
+          description: Prestito creato
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Loan'
+        '400':
+          description: Prestito duplicato o dati non validi
+  /api/loans/{id}/return:
+    post:
+      summary: Restituisci un prestito
+      operationId: returnLoan
+      tags:
+        - Prestiti
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Prestito restituito
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Loan'
+        '404':
+          description: Prestito non trovato
+  /api/loans/member/{name}:
+    get:
+      summary: Prestiti per iscritto
+      operationId: loansByMember
+      tags:
+        - Prestiti
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Prestiti trovati
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Loan'
+
+components:
+  schemas:
+    Book:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        title:
+          type: string
+        author:
+          type: string
+        isbn:
+          type: string
+        publishedDate:
+          type: string
+          format: date
+        genre:
+          type: string
+        status:
+          type: string
+      required:
+        - id
+        - title
+        - author
+    Member:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        firstName:
+          type: string
+        lastName:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+        registrationDate:
+          type: string
+          format: date
+        active:
+          type: boolean
+      required:
+        - id
+        - firstName
+        - lastName
+        - email
+    Loan:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        bookId:
+          type: integer
+        bookTitle:
+          type: string
+        memberName:
+          type: string
+        checkoutDate:
+          type: string
+          format: date
+        dueDate:
+          type: string
+          format: date
+        returnDate:
+          type: string
+          format: date
+        status:
+          type: string
+      required:
+        - id
+        - bookId
+        - bookTitle
+        - memberName
+        - checkoutDate
+        - dueDate
+        - status

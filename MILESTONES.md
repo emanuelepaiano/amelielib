@@ -1,0 +1,161 @@
+# MILESTONES — Roadmap di refactor e deploy
+
+> Roadmap per portare il progetto dal **non compilabile** a un'API **testata e deployabile in Docker**, in 6 milestone a dipendenza crescente. Ogni task riporta i defetti di `PROGRESS.md` che risolve. Una milestone si considera chiusa solo se tutti i criteri di accettazione passano.
+
+```
+M0 baseline ──► M1 refactor ──► M2 dominio ──► M3 test ──► M4 docker ──► M5 release
+(compila e    (struttura       (regole di     (copertura  (deploy      (doc e
+ si avvia)     pulita)         di business)    verificata)  container)  consegna)
+```
+
+---
+
+## M0 — Baseline compilabile e funzionante 🔴→🟢
+
+**Obiettivo**: far compilare e avviarsi l'app, con tutti gli endpoint esistenti operativi. Nessuna rifattorizzazione estetica: solo riparare.
+
+### Task
+- [x] **T0.1** (B-1): creare `src/main/java/com/example/library/model/Book.java` — `@Entity`, campi `id, title, author, isbn, publishedDate (LocalDate), genre, status`; correggere gli import in `BookRepository`, `BookService`, `BookController` a `com.example.library.model.Book`
+- [x] **T0.2** (B-4): aggiungere `@Entity` (e `@Table` dove utile) a `Member` e `Loan`
+- [x] **T0.3** (B-2, B-6): riscrivere `LoanRepository.findByBookIdAndStatus` → `Optional<Loan> findActiveByBookId(Long bookId)` con query JPQL corretta (parametro o costante, nessun parametro orfano)
+- [x] **T0.4** (B-5): correggere la query di ricerca per nome → `LIKE CONCAT('%', :name, '%')`
+- [x] **T0.5** (B-2): allineare `LoanService.save` al nuovo repository (check `Optional`, throws su prestito attivo)
+- [x] **T0.6** (B-3): correggere i due `catch` in `LoanController` — nel M0 basta restituire `ResponseEntity.badRequest().build()`; la risposta strutturata arriva in M1
+
+### Criteri di accettazione
+- [x] `mvn -DskipTests package` termina 0
+- [x] `mvn spring-boot:run` avvia senza errori su `:8080`
+- [x] CRUD completo di books/members funzionante via Swagger UI (`/swagger-ui.html`)
+- [x] `POST /api/loans` + `POST /api/loans/{id}/return` funzionanti; doppio prestito sullo stesso libro → 400
+
+> **Milestone M0: CHIUSA** (verificata in sessione S3, 2026-11-14: build verde, app avviata, tutti i criteri di accettazione soddisfatti via curl + Swagger UI).
+
+**Dipendenze**: nessuna. **Stima**: 1 sessione.
+
+---
+
+## M1 — Refactor strutturale
+
+**Obiettivo**: struttura del codice conforme alle convenzioni di `AGENTS.md` §7. L'API REST esterna non cambia (stessi endpoint, stesso JSON a parità di dati).
+
+### Task
+- [ ] **T1.1** (B-10): enum `BookStatus` (`AVAILABLE`, `CHECKED_OUT`, `RETURNED`) e `LoanStatus` (`PENDING`, `RETURNED`); `@Enumerated(STRING)` sulle entità; eliminare le stringhe magiche
+- [ ] **T1.2** (B-11): DTO come `record` in package `dto/` — `BookRequest/BookResponse`, `MemberRequest/MemberResponse`, `LoanRequest/LoanResponse`; mappatura entità↔DTO nei service; i controller smettono di esporre entità JPA
+- [ ] **T1.3**: constructor injection in tutti i service e controller (togliere `@Autowired` da campi)
+- [ ] **T1.4** (B-12): package `exception/` — `ResourceNotFoundException` (404), `BusinessException` (400), `GlobalExceptionHandler` con `@RestControllerAdvice` + body JSON `{timestamp, status, error, message}`; i controller non fanno più `try/catch`
+- [ ] **T1.5**: `spring-boot-starter-validation` in `pom.xml`; `@NotBlank` su title/author/email, `@Email` su email, `@NotNull` sui campi obbligatori; `@Valid` sui body
+- [ ] **T1.6** (B-14): `BookService.update` → accetta un DTO completo, non 7 parametri
+- [ ] **T1.7** (B-13): `MemberRepository.findActive()` derivato da `findAllByActive(true)`; `MemberService.findActive` delega al repository
+- [ ] **T1.8**: `@Transactional` sui service writer; `spring.jpa.show-sql=false` mantenuto
+- [ ] **T1.9** (B-19): `publishedDate` come `LocalDate` end-to-end (entità, DTO, doc)
+
+### Criteri di accettazione
+- [ ] `mvn -DskipTests package` verde; nessun `@Autowired` su campi, nessuna stringa di stato, nessun `try/catch` nei controller
+- [ ] Risorse inesistenti → 404 con body JSON; body invalidi → 400 con body JSON (verificati via Swagger)
+- [ ] Il JSON in/out degli endpoint è identico al pre-refactor (campo per campo)
+
+**Dipendenze**: M0. **Stima**: 1-2 sessioni.
+
+---
+
+## M2 — Logica di dominio corretta
+
+**Obiettivo**: le regole di business sono complete e atomiche. L'API può cambiare qui: gli endpoint si normalizzano.
+
+### Task
+- [ ] **T2.1** (B-9): `Loan` riferisce `bookId`/`memberId` (Long) e smette di duplicare `bookTitle`/`memberName` nel DB; `LoanResponse` arricchito con titoli/nomi in lettura; `GET /api/loans/member/{name}` → `GET /api/members/{id}/loans` (vecchio endpoint mantenuto come alias deprecato, rimosso in M5)
+- [ ] **T2.2** (B-7): check-out atomico: verifica libro esista → stato `AVAILABLE` → imposta `CHECKED_OUT` + crea prestito in **una transazione**; return: imposta `AVAILABLE` + `returnDate` nella stessa transazione
+- [ ] **T2.3** (B-8): validazioni di dominio — prestito solo su libri esistenti e disponibili; solo su iscritti esistenti e `active`
+- [ ] **T2.4**: stato di **overdue**: `LoanResponse.overdue = (status == PENDING && dueDate < today)`; endpoint `GET /api/loans?status=PENDING&overdue=true` (query params)
+- [ ] **T2.5**: `DELETE` di un libro con prestiti `PENDING` → 400 `BusinessException`; `DELETE` di un iscritto con prestiti attivi → 400
+- [ ] **T2.6**: ricerca/paginazione — `GET /api/books?title=&status=&page=&size=` (stesso pattern per members e loans)
+
+### Criteri di accettazione
+- [ ] Scenario completo via API: crea libro → crea iscritto → check-out (libro passa a CHECKED_OUT) → return (torna AVAILABLE); ogni passo verifica lo stato via `GET`
+- [ ] Prestito su libro assente/non disponibile o iscritto inattivo → 400
+- [ ] Eliminare libro/isritto con prestiti attivi → 400
+- [ ] Paginazione e filtri rispondono correttamente
+
+**Dipendenze**: M1. **Stima**: 1-2 sessioni.
+
+---
+
+## M3 — Test
+
+**Obiettivo**: il comportamento è bloccato da test; `mvn test` è il gate per ogni modifica futura.
+
+### Task
+- [ ] **T3.1** (B-16): `spring-boot-starter-test` in `pom.xml`; directory `src/test/java`
+- [ ] **T3.2**: unit test dei service (Mockito) — copertura di tutte le regole di M2: check-out/return atomici, conflitti, validationi di dominio, overdue
+- [ ] **T3.3**: test di slice dei repository (`@DataJpaTest`) — query di ricerca, `findActiveByBookId`, `findAllByActive`
+- [ ] **T3.4**: test di integrazione API (`@SpringBootTest` + `MockMvc`) — un percorso per endpoint: 200/201, 400, 404 con body JSON atteso
+- [ ] **T3.5**: `jacoco` opzionale in `pom.xml`; soglia suggerita: ≥ 80% line coverage sui service
+
+### Criteri di accettazione
+- [ ] `mvn test` verde, 0 fallimenti
+- [ ] Ogni regola di business di M2 ha almeno un test nominativo
+- [ ] Il percorso E2E "libro → iscritto → check-out → return" è un test eseguibile
+
+**Dipendenze**: M2. **Stima**: 1-2 sessioni.
+
+---
+
+## M4 — Docker e deploy
+
+**Obiettivo**: `docker compose up --build` produce l'API funzionante con dati persistenti e health check.
+
+### Task
+- [ ] **T4.1** (B-18): `Dockerfile` multi-stage — stage 1: `maven:3.9-eclipse-temurin-17` + `mvn package`; stage 2: `eclipse-temurin:17-jre-alpine` + solo jar + `EXPOSE 8080`; entrypoint `java -jar`
+- [ ] **T4.2**: `.dockerignore` (target/, .git/, .DS_Store, *.md opzionale)
+- [ ] **T4.3**: `spring-boot-starter-actuator` — endpoint `/actuator/health` esposto, altri endpoint nascosti; `management.health.livenessgroup`/`readinessgroup`
+- [ ] **T4.4** (B-18): persistenza — passare H2 da in-memory a file-based (`jdbc:h2:file:./data/librarydb`) con volume Docker `library-data:/app/data`; in `application.properties` i valori H2 diventano overridabili via env (`SPRING_DATASOURCE_URL`); **decisione da prendere in questa milestone**: H2 file (semplice) vs PostgreSQL (se il deploy è reale) — se PostgreSQL: container `postgres:16`, schema con `ddl-auto=validate` + Flyway (task T4.5)
+- [ ] **T4.5** (opzionale, solo se scelta PostgreSQL): `docker-compose.yml` con servizi `app` + `db`, `healthcheck` sull'app verso `/actuator/health`, `depends_on` con condition, env per credenziali, rete interna
+- [ ] **T4.6**: verifica manuale — `docker compose up --build`, `curl localhost:8080/actuator/health` → `UP`, CRUD via container, restart del container → dati ancora presenti
+
+### Criteri di accettazione
+- [ ] Build dell'immagine < 10 min, immagine finale < 250 MB
+- [ ] `docker compose up --build && curl /actuator/health` → `{"status":"UP"}`
+- [ ] I dati sopravvivono a `docker compose down && docker compose up`
+- [ ] Swagger UI raggiungibile a `localhost:8080/swagger-ui.html` dal container
+
+**Dipendenze**: M3 (i test corrono anche in Docker opzionalmente: target `docker-test` con `docker compose run --rm app mvn test`). **Stima**: 1 sessione (+1 se scelta PostgreSQL).
+
+---
+
+## M5 — Documentazione, igiene e release
+
+**Obiettivo**: chi arriva da zero (umano o agente) può clonare, costruire e operare senza indovinare.
+
+### Task
+- [ ] **T5.1** (B-15): README riscritto — struttura, setup locale, **setup Docker**, tabella completa endpoint con esempi curl, sezioni test e deployment
+- [ ] **T5.2** (B-15): allineare `swagger.yaml` alla spec reale di springdoc (`/v3/api-docs`), oppure eliminarlo e usare solo le annotazioni `@Operation`/`@ApiResponse` sui controller (scelta: **annotazioni**, il yaml statico è un secondo canale di verità); `docs.html` eliminato o ricondotto a un redirect a Swagger UI
+- [ ] **T5.3** (B-17): `.gitignore` (`target/`, `.DS_Store`, `data/`, IDE); inizializzare `git init` + commit iniziale; tag `v1.0.0`
+- [ ] **T5.4**: rimuovere l'alias deprecato `GET /api/loans/member/{name}` (promesso in T2.1) — solo dopo che i test di M3 usano l'endpoint normale
+- [ ] **T5.5**: opzionale — CI GitHub Actions: `mvn test` + `docker build` su push
+
+### Criteri di accettazione
+- [ ] Clone fresco → `docker compose up --build` → app UP, zero istruzioni non documentate usate
+- [ ] Una sola sorgente di verità per l'API (Swagger UI / `/v3/api-docs`)
+- [ ] `git log` coerente, `.DS_Store` e `target/` fuori dal repo
+
+**Dipendenze**: M4. **Stima**: 1 sessione.
+
+---
+
+## Piano operativo
+
+| Milestone | Defetti risolti | Stima | Gate (DoD) |
+|---|---|---|---|
+| M0 Baseline | B-1…B-6 | 1 sessione | `mvn package` verde + CRUD via Swagger |
+| M1 Refactor | B-10…B-14, B-19 | 1-2 sessioni | Convenzioni §7 rispettate, API invariata |
+| M2 Dominio | B-7…B-9 | 1-2 sessioni | Scenari E2E verificati via API |
+| M3 Test | B-16 | 1-2 sessioni | `mvn test` verde |
+| M4 Docker | B-18 | 1 (+1) sessione | Health UP, dati persistenti |
+| M5 Release | B-15, B-17 | 1 sessione | Clone→deploy da zero senza guide |
+
+**Totale stimato: 6-9 sessioni.**
+
+### Regole operative
+- Una sessione = un massimo di 2 task; mai saltare milestone (le dipendenze sono reali: il test di M3 presuppone gli enum di M1).
+- A fine sessione: spuntare i task qui, aggiungere la riga in `PROGRESS.md` §3, aggiornare §1/§2 se il set di file cambia.
+- Se una milestone si rivela più grande del previsto, si spezza in task più piccoli qui dentro — non si allarga in silenzio.
