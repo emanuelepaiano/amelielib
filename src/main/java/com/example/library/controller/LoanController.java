@@ -3,6 +3,7 @@ package com.example.library.controller;
 import com.example.library.dto.LoanRequest;
 import com.example.library.dto.LoanResponse;
 import com.example.library.service.LoanService;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -35,7 +36,7 @@ public class LoanController {
     // POST /api/loans - crea un nuovo prestito (check-out)
     // T1.4: nessun try/catch — gli errori sono gestiti dal GlobalExceptionHandler
     @PostMapping
-    public ResponseEntity<LoanResponse> createLoan(@RequestBody LoanRequest loan) {
+    public ResponseEntity<LoanResponse> createLoan(@Valid @RequestBody LoanRequest loan) {
         LoanResponse saved = loanService.save(loan);
         return ResponseEntity.status(HttpStatus.CREATED).body(saved);
     }

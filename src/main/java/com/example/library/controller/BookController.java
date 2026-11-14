@@ -3,6 +3,7 @@ package com.example.library.controller;
 import com.example.library.dto.BookRequest;
 import com.example.library.dto.BookResponse;
 import com.example.library.service.BookService;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -34,7 +35,7 @@ public class BookController {
 
     // POST /api/books - crea un nuovo libro
     @PostMapping
-    public ResponseEntity<BookResponse> createBook(@RequestBody BookRequest book) {
+    public ResponseEntity<BookResponse> createBook(@Valid @RequestBody BookRequest book) {
         BookResponse saved = bookService.save(book);
         return ResponseEntity.status(HttpStatus.CREATED).body(saved);
     }
@@ -42,10 +43,8 @@ public class BookController {
     // PUT /api/books/{id} - aggiorna un libro esistente
     @PutMapping("/{id}")
     public ResponseEntity<BookResponse> updateBook(@PathVariable Long id,
-                                                    @RequestBody BookRequest book) {
-        BookResponse updated = bookService.update(id, book.title(), book.author(),
-                                                   book.isbn(), book.publishedDate(),
-                                                   book.genre(), book.status());
+                                                    @Valid @RequestBody BookRequest book) {
+        BookResponse updated = bookService.update(id, book);
         return ResponseEntity.ok(updated);
     }
 
