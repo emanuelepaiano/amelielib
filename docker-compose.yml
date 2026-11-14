@@ -1,0 +1,21 @@
+# T4.4: deploy container con persistenza dei dati H2 in un volume
+services:
+  app:
+    build: .
+    image: spring-controller:1.0.0
+    ports:
+      - "8080:8080"
+    environment:
+      # Overriding esplicito del datasource (T4.4): file H2 nel volume
+      SPRING_DATASOURCE_URL: "jdbc:h2:file:./data/librarydb"
+    volumes:
+      - library-data:/app/data
+    healthcheck:
+      test: ["CMD", "/usr/bin/wget", "--spider", "-q", "http://localhost:8080/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+
+volumes:
+  library-data:

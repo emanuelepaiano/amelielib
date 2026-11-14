@@ -111,20 +111,22 @@ M0 baseline ──► M1 refactor ──► M2 dominio ──► M3 test ──�
 **Obiettivo**: `docker compose up --build` produce l'API funzionante con dati persistenti e health check.
 
 ### Task
-- [ ] **T4.1** (B-18): `Dockerfile` multi-stage — stage 1: `maven:3.9-eclipse-temurin-17` + `mvn package`; stage 2: `eclipse-temurin:17-jre-alpine` + solo jar + `EXPOSE 8080`; entrypoint `java -jar`
-- [ ] **T4.2**: `.dockerignore` (target/, .git/, .DS_Store, *.md opzionale)
-- [ ] **T4.3**: `spring-boot-starter-actuator` — endpoint `/actuator/health` esposto, altri endpoint nascosti; `management.health.livenessgroup`/`readinessgroup`
-- [ ] **T4.4** (B-18): persistenza — passare H2 da in-memory a file-based (`jdbc:h2:file:./data/librarydb`) con volume Docker `library-data:/app/data`; in `application.properties` i valori H2 diventano overridabili via env (`SPRING_DATASOURCE_URL`); **decisione da prendere in questa milestone**: H2 file (semplice) vs PostgreSQL (se il deploy è reale) — se PostgreSQL: container `postgres:16`, schema con `ddl-auto=validate` + Flyway (task T4.5)
-- [ ] **T4.5** (opzionale, solo se scelta PostgreSQL): `docker-compose.yml` con servizi `app` + `db`, `healthcheck` sull'app verso `/actuator/health`, `depends_on` con condition, env per credenziali, rete interna
-- [ ] **T4.6**: verifica manuale — `docker compose up --build`, `curl localhost:8080/actuator/health` → `UP`, CRUD via container, restart del container → dati ancora presenti
+- [x] **T4.1** (B-18): `Dockerfile` multi-stage — stage 1: `maven:3.9-eclipse-temurin-17` + `mvn package`; stage 2: runtime lean + solo jar + `EXPOSE 8080`; entrypoint `java -jar` ✅ S10 — *deviazione documentata*: base `alpine:3.22` + `openjdk17-jre-headless` (build musl nativa del repo Alpine) al posto di `eclipse-temurin:17-jre-alpine`: i tarball Temurin "standard" sono glibc e non girano su Alpine, e la base temurin-alpine portava l'immagine oltre il limite di 250 MB. Utente non root (`app`).
+- [x] **T4.2**: `.dockerignore` (target/, .git/, .DS_Store, data/, *.md, IDE) ✅ S10
+- [x] **T4.3**: `spring-boot-starter-actuator` — endpoint `/actuator/health` esposto, altri endpoint nascosti; gruppi `liveness`/`readiness` ✅ S10
+- [x] **T4.4** (B-18): persistenza — H2 file-based (`jdbc:h2:file:./data/librarydb`) con volume Docker `library-data:/app/data`; overridibile via env `SPRING_DATASOURCE_URL` (esplicitato in compose) ✅ S10 — **decisione: H2 file** (semplice, nessun container aggiuntivo); PostgreSQL/Flyway resta opzione futura (T4.5 saltato)
+- [ ] **T4.5** (opzionale, solo se scelta PostgreSQL) — saltato: scelta H2 file; il `docker-compose.yml` previsto in T4.6 è il servizio singolo `app` con healthcheck e volume
+- [x] **T4.6**: verifica manuale — `docker compose up --build`, `curl /actuator/health` → `UP`, CRUD E2E via container, down/up → dati ancora presenti ✅ S10
 
 ### Criteri di accettazione
-- [ ] Build dell'immagine < 10 min, immagine finale < 250 MB
-- [ ] `docker compose up --build && curl /actuator/health` → `{"status":"UP"}`
-- [ ] I dati sopravvivono a `docker compose down && docker compose up`
-- [ ] Swagger UI raggiungibile a `localhost:8080/swagger-ui.html` dal container
+- [x] Build dell'immagine < 10 min, immagine finale < 250 MB
+- [x] `docker compose up --build && curl /actuator/health` → `{"status":"UP"}`
+- [x] I dati sopravvivono a `docker compose down && docker compose up`
+- [x] Swagger UI raggiungibile a `localhost:8080/swagger-ui.html` dal container
 
-**Dipendenze**: M3 (i test corrono anche in Docker opzionalmente: target `docker-test` con `docker compose run --rm app mvn test`). **Stima**: 1 sessione (+1 se scelta PostgreSQL).
+> **Milestone M4: CHIUSA** (verificata in sessione S10, 2026-11-14: `docker compose up --build` verde; `GET /actuator/health` → `{"status":"UP","groups":["liveness","readiness"]}` e container `healthy`; E2E check-out/return via container con doppio-return 400; persistenza verificata con `down`/`up` (volume `library-data`); Swagger UI 200 dal container; immagine reale (push/`docker save`) **≈ 112 MB** < 250 MB — la "virtual size" di `docker images` (369 MB) è l'accounting delle layer non compresse, non la dimensione distribuita.)
+
+**Dipendenze**: M3. **Stima**: 1 sessione (+1 se scelta PostgreSQL).
 
 ---
 

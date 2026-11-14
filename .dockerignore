@@ -1,0 +1,12 @@
+# T4.2: esclusioni dal contesto di build Docker
+target/
+.git/
+.gitignore
+.DS_Store
+data/
+*.md
+docs.html
+Dockerfile
+docker-compose.yml
+.idea/
+.vscode/
