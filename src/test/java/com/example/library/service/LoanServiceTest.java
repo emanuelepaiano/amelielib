@@ -231,22 +231,6 @@ class LoanServiceTest {
     }
 
     @Test
-    void findByMember_aliasPerNome_trovaPrestitiDeiMembriMatching() {
-        Member matching = member(1L, "Mario", "Rossi", true);
-        Member other = member(2L, "Anna", "Neri", true);
-        Loan loan = pendingLoan(1L, 1L, 1L, TODAY);
-        when(memberRepository.findAll()).thenReturn(List.of(matching, other));
-        when(loanRepository.findAllByMemberIdIn(List.of(1L))).thenReturn(List.of(loan));
-        when(bookRepository.findAllById(anyList())).thenReturn(List.of());
-        when(memberRepository.findAllById(anyList())).thenReturn(List.of(matching));
-
-        List<LoanResponse> result = loanService.findByMember("rossi");
-
-        assertThat(result).hasSize(1);
-        assertThat(result.get(0).memberName()).isEqualTo("Mario Rossi");
-    }
-
-    @Test
     void findAll_overdueTrue_filtraSoloScaduti() {
         Loan due = pendingLoan(1L, 1L, 1L, TODAY.minusDays(1));
         Loan notDue = pendingLoan(2L, 2L, 1L, TODAY.plusDays(1));

@@ -4,6 +4,8 @@ import com.example.library.dto.BookRequest;
 import com.example.library.dto.BookResponse;
 import com.example.library.model.BookStatus;
 import com.example.library.service.BookService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
@@ -11,6 +13,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 // T2.6: l'elenco libri supporta filtri (title, status) e paginazione (page, size)
+@Tag(name = "Libri", description = "CRUD dei libri con stato (AVAILABLE, CHECKED_OUT, RETURNED)")
 @RestController
 @RequestMapping("/api/books")
 public class BookController {
@@ -23,6 +26,7 @@ public class BookController {
     }
 
     // GET /api/books?title=&status=&page=&size= - elenco (paginato) di libri
+    @Operation(summary = "Elenco libri (paginato)", description = "Filtri: title (sottoset, case-insensitive), status. Parametri di pagina: page (default 0), size (default 10).")
     @GetMapping
     public ResponseEntity<Page<BookResponse>> getAllBooks(
             @RequestParam(required = false) String title,
@@ -33,12 +37,14 @@ public class BookController {
     }
 
     // GET /api/books/{id} - singolo libro per ID
+    @Operation(summary = "Libro per ID")
     @GetMapping("/{id}")
     public ResponseEntity<BookResponse> getBookById(@PathVariable Long id) {
         return ResponseEntity.ok(bookService.findById(id));
     }
 
     // POST /api/books - crea un nuovo libro
+    @Operation(summary = "Crea un libro", description = "title e author sono obbligatori; status di default AVAILABLE; publishedDate in formato ISO-8601 (yyyy-MM-dd).")
     @PostMapping
     public ResponseEntity<BookResponse> createBook(@Valid @RequestBody BookRequest book) {
         BookResponse saved = bookService.save(book);
@@ -46,6 +52,7 @@ public class BookController {
     }
 
     // PUT /api/books/{id} - aggiorna un libro esistente
+    @Operation(summary = "Aggiorna un libro")
     @PutMapping("/{id}")
     public ResponseEntity<BookResponse> updateBook(@PathVariable Long id,
                                                      @Valid @RequestBody BookRequest book) {
@@ -54,6 +61,7 @@ public class BookController {
     }
 
     // DELETE /api/books/{id} - elimina un libro (400 se ha prestiti in corso, T2.5)
+    @Operation(summary = "Elimina un libro", description = "400 se il libro ha prestiti PENDING (in corso).")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteBook(@PathVariable Long id) {
         bookService.delete(id);

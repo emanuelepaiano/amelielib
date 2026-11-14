@@ -5,6 +5,8 @@ import com.example.library.dto.MemberRequest;
 import com.example.library.dto.MemberResponse;
 import com.example.library.service.LoanService;
 import com.example.library.service.MemberService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
@@ -13,6 +15,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
+@Tag(name = "Iscritti", description = "CRUD degli iscritti della biblioteca")
 @RestController
 @RequestMapping("/api/members")
 public class MemberController {
@@ -27,6 +30,7 @@ public class MemberController {
     }
 
     // T2.6: GET /api/members?firstName=&lastName=&active=&page=&size=
+    @Operation(summary = "Elenco iscritti (paginato)", description = "Filtri: firstName, lastName (sottoset), active. Parametri di pagina: page (default 0), size (default 10).")
     @GetMapping
     public ResponseEntity<Page<MemberResponse>> getAllMembers(
             @RequestParam(required = false) String firstName,
@@ -38,19 +42,21 @@ public class MemberController {
     }
 
     // GET /api/members/{id} - singolo iscritto per ID
+    @Operation(summary = "Iscritto per ID")
     @GetMapping("/{id}")
     public ResponseEntity<MemberResponse> getMemberById(@PathVariable Long id) {
         return ResponseEntity.ok(memberService.findById(id));
     }
 
-    // T2.1: GET /api/members/{id}/loans - prestiti di un iscritto (sostituisce
-    // l'alias /api/loans/member/{name}, deprecato e rimosso in M5)
+    // T2.1: GET /api/members/{id}/loans - prestiti di un iscritto
+    @Operation(summary = "Prestiti di un iscritto", description = "Restituisce la lista (non paginata) dei prestiti dell'iscritto, arricchita con titolo del libro e nome dell'iscritto.")
     @GetMapping("/{id}/loans")
     public ResponseEntity<List<LoanResponse>> getLoansByMember(@PathVariable Long id) {
         return ResponseEntity.ok(loanService.findByMemberId(id));
     }
 
     // POST /api/members - crea un nuovo iscritto
+    @Operation(summary = "Crea un iscritto", description = "firstName, lastName ed email (valida) sono obbligatori; di default attivo=true e registrationDate=oggi.")
     @PostMapping
     public ResponseEntity<MemberResponse> createMember(@Valid @RequestBody MemberRequest member) {
         MemberResponse saved = memberService.save(member);
@@ -58,6 +64,7 @@ public class MemberController {
     }
 
     // PUT /api/members/{id} - aggiorna un iscritto
+    @Operation(summary = "Aggiorna un iscritto")
     @PutMapping("/{id}")
     public ResponseEntity<MemberResponse> updateMember(@PathVariable Long id,
                                                          @Valid @RequestBody MemberRequest member) {
@@ -69,6 +76,7 @@ public class MemberController {
     }
 
     // DELETE /api/members/{id} - elimina un iscritto (400 se ha prestiti in corso, T2.5)
+    @Operation(summary = "Elimina un iscritto", description = "400 se l'iscritto ha prestiti PENDING (in corso).")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteMember(@PathVariable Long id) {
         memberService.delete(id);

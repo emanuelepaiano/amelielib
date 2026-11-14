@@ -367,22 +367,12 @@ class LibraryApiIntegrationTest {
     }
 
     @Test
-    void loansDeprecatedAliasPerNome() throws Exception {
-        // cognome univoco: altri test creano membri con cognomi comuni
-        String u = unique("Z");
-        long bookId = createBook("Dune Alias", "AVAILABLE");
-        long memberId = createMember("Alias", u, null);
-        long loanId = createLoan(bookId, memberId, null, null);
-
-        JsonNode loans = getJson("/api/loans/member/" + u);
-        boolean found = false;
-        for (JsonNode loan : loans) {
-            if (loan.get("id").asLong() == loanId) {
-                found = true;
-                assertThat(loan.get("bookTitle").asText()).isEqualTo("Dune Alias");
-            }
-        }
-        assertThat(found).as("il prestito creato deve essere restituito dall'alias deprecato").isTrue();
+    void loansAliasDeprecatoRimosso() throws Exception {
+        // T5.4: l'alias GET /api/loans/member/{name} è stato rimosso in M5
+        // → 404 JSON (NoResourceFoundException gestita dall'handler globale)
+        mockMvc.perform(get("/api/loans/member/Rossi"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404));
     }
 
     @Test
