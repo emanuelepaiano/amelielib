@@ -135,16 +135,18 @@ M0 baseline ──► M1 refactor ──► M2 dominio ──► M3 test ──�
 **Obiettivo**: chi arriva da zero (umano o agente) può clonare, costruire e operare senza indovinare.
 
 ### Task
-- [ ] **T5.1** (B-15): README riscritto — struttura, setup locale, **setup Docker**, tabella completa endpoint con esempi curl, sezioni test e deployment
-- [ ] **T5.2** (B-15): allineare `swagger.yaml` alla spec reale di springdoc (`/v3/api-docs`), oppure eliminarlo e usare solo le annotazioni `@Operation`/`@ApiResponse` sui controller (scelta: **annotazioni**, il yaml statico è un secondo canale di verità); `docs.html` eliminato o ricondotto a un redirect a Swagger UI
-- [ ] **T5.3** (B-17): `.gitignore` (`target/`, `.DS_Store`, `data/`, IDE); inizializzare `git init` + commit iniziale; tag `v1.0.0`
-- [ ] **T5.4**: rimuovere l'alias deprecato `GET /api/loans/member/{name}` (promesso in T2.1) — solo dopo che i test di M3 usano l'endpoint normale
-- [ ] **T5.5**: opzionale — CI GitHub Actions: `mvn test` + `docker build` su push
+- [x] **T5.1** (B-15): README riscritto — struttura, setup locale, **setup Docker**, tabella completa endpoint con esempi curl, sezioni test e deployment ✅ S11
+- [x] **T5.2** (B-15): `swagger.yaml` e `docs.html` **eliminati**; annotazioni `@Operation`/`@Tag` sui 3 controller; Swagger UI / `/v3/api-docs` è l'unica sorgente di verità ✅ S11
+- [x] **T5.3** (B-17): `.gitignore` verificato (`target/`, `data/`, `.DS_Store`, IDE — già creato in S3); `git init`/commit già presenti (ripostoria attiva da S3); **tag `v1.0.0`** ✅ S11
+- [x] **T5.4**: rimosso l'alias deprecato `GET /api/loans/member/{name}` (controller, service, test); percorso sconosciuto → 404 JSON nuovo handler `NoResourceFoundException` ✅ S11
+- [ ] **T5.5**: opzionale — CI GitHub Actions: saltato (fuori scope della v1.0.0)
 
 ### Criteri di accettazione
-- [ ] Clone fresco → `docker compose up --build` → app UP, zero istruzioni non documentate usate
-- [ ] Una sola sorgente di verità per l'API (Swagger UI / `/v3/api-docs`)
-- [ ] `git log` coerente, `.DS_Store` e `target/` fuori dal repo
+- [x] Clone fresco → `docker compose up --build` → app UP, zero istruzioni non documentate usate
+- [x] Una sola sorgente di verità per l'API (Swagger UI / `/v3/api-docs`)
+- [x] `git log` coerente, `.DS_Store` e `target/` fuori dal repo
+
+> **Milestone M5: CHIUSA** (verificata in sessione S11, 2026-11-15: spec springdoc unica con 8 path e 3 tag (Libri, Iscritti, Prestiti); alias deprecato rimosso (404 JSON); `mvn test` verde (61 test); README completo (setup locale/Docker, endpoint, errori, curl, test, deploy); tag `v1.0.0` su `develop`. Nota tecnica: Spring 6.1 lancia `NoResourceFoundException` per i percorsi sconosciuti — gestita esplicitamente come 404 per non essere catturata dall'handler generico 500.)
 
 **Dipendenze**: M4. **Stima**: 1 sessione.
 

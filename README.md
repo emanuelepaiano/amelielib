@@ -1,224 +1,152 @@
-# Spring Controller - Gestione Biblioteca
+# spring-controller — API REST Biblioteca
 
-Un'applicazione Spring Boot per la gestione di una biblioteca: libri, iscritti e prestiti.
+API REST Spring Boot per la gestione di una biblioteca: **libri**, **iscritti** e **prestiti**.
+
+- **Java 17** · **Spring Boot 3.2.5** · **Spring Data JPA** · **H2** (file-based per il deploy, in-memory per i test) · **springdoc-openapi 2.5.0** · **Maven**
+- **Versione**: 1.0.0 (tag `v1.0.0`)
 
 ## Struttura del progetto
 
 ```
-spring-controller/
-├── pom.xml                          # Dipendenze Maven
-├── src/main/java/com/example/library/
-│   ├── LibraryApplication.java      # Entry point
-│   ├── model/
-│   │   ├── Book.java                # Libro (id, title, author, isbn, publishedDate, genre, status)
-│   │   ├── Member.java              # Iscritto (nome, cognome, email, telefono, registrazione)
-│   │   └── Loan.java                # Prestito (bookId, bookTitle, memberName, checkoutDate, dueDate, returnDate, status)
-│   ├── repository/
-│   │   ├── BookRepository.java
-│   │   ├── MemberRepository.java
-│   │   └── LoanRepository.java
-│   ├── dto/
-│   │   ├── BookRequest.java, BookResponse.java
-│   │   ├── MemberRequest.java, MemberResponse.java
-│   │   └── LoanRequest.java, LoanResponse.java
-│   ├── exception/
-│   │   ├── ResourceNotFoundException.java
-│   │   ├── BusinessException.java
-│   │   └── GlobalExceptionHandler.java
-│   ├── service/
-│   │   ├── BookService.java
-│   │   ├── MemberService.java
-│   │   └── LoanService.java
-│   └── controller/
-│       ├── BookController.java
-│       ├── MemberController.java
-│       └── LoanController.java
-└── src/main/resources/
-    └── application.properties
+src/main/java/com/example/library/
+├── LibraryApplication.java       # entry point
+├── model/                        # entità JPA: Book, Member, Loan + enum BookStatus, LoanStatus
+├── dto/                          # record di richiesta/risposta (le entità non escono dai controller)
+├── repository/                   # 3 interfacce JpaRepository (+ JpaSpecificationExecutor)
+├── service/                      # logica di dominio, @Transactional sui writer
+├── controller/                   # 3@RestController, constructor injection
+└── exception/                    # GlobalExceptionHandler (@RestControllerAdvice)
+src/main/resources/application.properties
+src/test/java/…                   # unit test (Mockito), slice (@DataJpaTest), integrazione (MockMvc)
+Dockerfile · docker-compose.yml · .dockerignore
 ```
 
-## API Endpoints
-
-> **Formato delle date**: tutti i campi datati (`publishedDate`, `registrationDate`, `checkoutDate`, `dueDate`, `returnDate`)
-> viaggiano nel JSON come stringhe ISO-8601 (`yyyy-MM-dd`) e sono mappati end-to-end
-> sull'entità `LocalDate`.
-
-### Libri (Books)
-
-| Metodo | Endpoint | Descrizione |
-|--------|----------|-------------|
-| GET | `/api/books?title=&status=&page=&size=` | Elenco paginato di libri (filtri: titolo contiene, stato) |
-| POST | `/api/books` | Aggiungi un nuovo libro |
-| GET | `/api/books/{id}` | Ottieni un libro per ID |
-| PUT | `/api/books/{id}` | Aggiorna un libro esistente |
-| DELETE | `/api/books/{id}` | Elimina un libro (400 se ha prestiti in corso) |
-
-**Esempio POST libro:**
-```json
-{
-  "title": "Il nome della foresta",
-  "author": "Mikhail Bulgakov",
-  "isbn": "978-0060978198",
-  "publishedDate": "1963-06-01",
-  "genre": "Fiction",
-  "status": "AVAILABLE"
-}
-```
-
-### Iscritti (Members)
-
-| Metodo | Endpoint | Descrizione |
-|--------|----------|-------------|
-| GET | `/api/members?firstName=&lastName=&active=&page=&size=` | Elenco paginato di iscritti (filtri: nome, cognome, attivo) |
-| GET | `/api/members/{id}` | Ottieni un iscritto per ID |
-| GET | `/api/members/{id}/loans` | Prestiti di un iscritto (sostituisce l'alias deprecato) |
-| POST | `/api/members` | Aggiungi un nuovo iscritto |
-| PUT | `/api/members/{id}` | Aggiorna un iscritto |
-| DELETE | `/api/members/{id}` | Elimina un iscritto (400 se ha prestiti in corso) |
-
-**Esempio POST iscritto:**
-```json
-{
-  "firstName": "Mario",
-  "lastName": "Rossi",
-  "email": "mario.rossi@example.com",
-  "phone": "+39 333 1234567"
-}
-```
-
-### Prestiti (Loans)
-
-| Metodo | Endpoint | Descrizione |
-|--------|----------|-------------|
-| GET | `/api/loans?status=&overdue=&page=&size=` | Elenco paginato di prestiti (filtri: stato, `overdue=true` per scaduti) |
-| GET | `/api/loans/{id}` | Ottieni un prestito per ID |
-| POST | `/api/loans` | Crea un nuovo prestito (check-out) |
-| POST | `/api/loans/{id}/return` | Restituisci un prestito |
-| GET | `/api/loans/member/{name}` | ⚠️ **DEPRECATO** — usare `GET /api/members/{id}/loans`; rimosso nella release v1.0.0 |
-
-Il check-out è **atomico**: verifica che il libro esista e sia `AVAILABLE` e che
-l'iscritto esista e sia attivo, poi imposta il libro a `CHECKED_OUT` e crea il
-prestito in una sola transazione. Il return riporta il libro ad `AVAILABLE` nella
-stessa transazione.
-
-Il prestito riferisce libro e iscritto **per ID**; `bookTitle` e `memberName`
-nella risposta sono derivati in lettura dalle entità. Il campo `overdue` è `true`
-quando il prestito è `PENDING` e la scadenza è anteriore a oggi.
-Date opzionali al check-out: senza `checkoutDate` si usa oggi; senza `dueDate` si usa
-checkout + 14 giorni.
-
-**Esempio POST prestito:**
-```json
-{
-  "bookId": 1,
-  "memberId": 1
-}
-```
-
-## Validazione dei dati
-
-I body di richiesta sono validati con Bean Validation (`spring-boot-starter-validation`).
-Un body non valido restituisce **400** con il corpo standard di errore (vedi sotto).
-
-| Risorsa | Campi obbligatori | Regole |
-|---------|-------------------|--------|
-| Libro | `title`, `author` | non vuoti (`@NotBlank`) |
-| Iscritto | `firstName`, `lastName`, `email` | non vuoti (`@NotBlank`); `email` valida (`@Email`) |
-| Prestito | `bookId`, `memberId` | non nulli (`@NotNull`) |
-
-> **Risposte di elenco**: gli endpoint `GET /api/books`, `GET /api/members` e
-> `GET /api/loans` restituiscono una struttura **paginata** Spring Data `Page`
-> (`content`, `totalElements`, `totalPages`, `size`, `number`, …) con
-> `page` (default 0) e `size` (default 10).
-
-## Risposte di errore
-
-Gli errori sono gestiti centralmente da un `@RestControllerAdvice` (`GlobalExceptionHandler` nel package `exception/`).
-Le risposte di errore usano sempre questo formato JSON:
-
-```json
-{
-  "timestamp": "2026-11-14T12:00:00.000000",
-  "status": 404,
-  "error": "Not Found",
-  "message": "Libro non trovato con ID 999"
-}
-```
-
-| Stato | Causa |
-|-------|-------|
-| 400 | Violazione di una regola di business (libro non disponibile, iscritto inattivo, prestito già restituito, delete con prestiti in corso), body non valido (Bean Validation) o parametro di query non convertibile |
-| 404 | Risorsa inesistente (libro, iscritto o prestito con ID non presente) |
-| 500 | Errore interno imprevisto |
-
-## Documentazione Swagger/OpenAPI
-
-L'applicazione è configurata con **springdoc-openapi** (versione 2.5.0). La documentazione interattiva è disponibile in due modi:
-
-1. **UI web**: `http://localhost:8080/swagger-ui.html`
-2. **JSON spec**: `http://localhost:8080/v3/api-docs`
-
-### Esempio di richiesta Swagger UI
-- Vai su `http://localhost:8080/swagger-ui.html`
-- Clicca su "Try it out" per testare le API
-- I parametri vengono automaticamente generati dalle operazioni REST
-
-### Esempio di specifica OpenAPI (swagger.json)
-```json
-{
-  "openapi": "3.0.2",
-  "info": {
-    "title": "Spring Controller - Biblioteca",
-    "version": "1.0.0"
-  },
-  "paths": {
-    "/api/books": {
-      "get": { "summary": "Elenco libri" }
-    }
-  }
-}
-```
-
-## Avvio
+## Setup locale
 
 ```bash
-cd /Users/emanuelepaiano/Documents/deepseek-harness/default-workspace/spring-controller
-mvn spring-boot:run
+mvn spring-boot:run        # app su http://localhost:8080
 ```
 
-L'applicazione sarà disponibile su `http://localhost:8080`.
+- **Swagger UI**: <http://localhost:8080/swagger-ui.html> — è l'unica fonte di verità della spec (JSON su `/v3/api-docs`).
+- **H2 console** (solo dev): <http://localhost:8080/h2-console>, JDBC URL `jdbc:h2:file:./data/librarydb`.
+- Le date in input/output sono **ISO-8601** (`yyyy-MM-dd`).
+
+## Endpoint
+
+Elenco completo con stati HTTP attesi. Gli elenchi restituiscono un oggetto `Page`
+(`content`, `totalElements`, `totalPages`, `number`, `size`, …) con `page` (default 0)
+e `size` (default 10).
+
+### Libri
+
+| Metodo | Path | Note |
+|---|---|---|
+| GET | `/api/books` | filtri: `title` (sottoset, case-insensitive), `status`; paginato |
+| GET | `/api/books/{id}` | 404 se assente |
+| POST | `/api/books` | 201; `title`/`author` obbligatori |
+| PUT | `/api/books/{id}` | 404 se assente |
+| DELETE | `/api/books/{id}` | 204; 404 se assente; **400 se ha prestiti PENDING** |
+
+### Iscritti
+
+| Metodo | Path | Note |
+|---|---|---|
+| GET | `/api/members` | filtri: `firstName`, `lastName` (sottoset), `active`; paginato |
+| GET | `/api/members/{id}` | 404 se assente |
+| GET | `/api/members/{id}/loans` | lista (non paginata) dei prestiti dell'iscritto |
+| POST | `/api/members` | 201; `firstName`/`lastName`/`email` (valida) obbligatori; default `active=true`, `registrationDate`=oggi |
+| PUT | `/api/members/{id}` | 404 se assente |
+| DELETE | `/api/members/{id}` | 204; 404 se assente; **400 se ha prestiti PENDING** |
+
+### Prestiti
+
+| Metodo | Path | Note |
+|---|---|---|
+| GET | `/api/loans` | filtri: `status` (PENDING, RETURNED), `overdue=true`; paginato |
+| GET | `/api/loans/{id}` | arricchito: `bookTitle`, `memberName`, `overdue` |
+| POST | `/api/loans` | 201; `bookId`/`memberId` obbligatori; default `checkoutDate`=oggi, `dueDate`=oggi+14gg; il libro passa a `CHECKED_OUT`. 404 libro/iscritto assenti, 400 iscritto inattivo, 400 libro già in prestito |
+| POST | `/api/loans/{id}/return` | il libro torna `AVAILABLE`, `returnDate` impostato; 400 se già restituito |
+
+### Operativo
+
+| Metodo | Path | Note |
+|---|---|---|
+| GET | `/actuator/health` | `{"status":"UP","groups":["liveness","readiness"]}`; usato dal healthcheck del container (gli altri endpoint actuator sono nascosti) |
+
+## Errori
+
+Tutti gli errori hanno lo stesso corpo JSON:
+
+```json
+{
+  "timestamp": "2026-11-14T12:00:00.000+00:00",
+  "status": 400,
+  "error": "Bad Request",
+  "message": "Dati di richiesta non validi: title (titolo obbligatorio)"
+}
+```
+
+| Status | Causa |
+|---|---|
+| 400 | Validazione Bean (`Dati di richiesta non validi: campo (motivo)`); query param enum non valido (`Parametro status non valido: FOO`); regole di dominio (libro già in prestito, iscritto inattivo, delete con prestiti in corso, doppio return) |
+| 404 | `Libro non trovato`, `Iscritto non trovato`, `Prestito non trovato` |
+| 500 | Errore interno imprevisto |
+
+## Esempi curl
+
+```bash
+# Crea un libro
+curl -X POST localhost:8080/api/books -H 'Content-Type: application/json' \
+  -d '{"title":"Dune","author":"Frank Herbert","isbn":"9780441172719","publishedDate":"1965-08-01","genre":"Fantasy"}'
+
+# Crea un iscritto
+curl -X POST localhost:8080/api/members -H 'Content-Type: application/json' \
+  -d '{"firstName":"Mario","lastName":"Rossi","email":"mario@example.com"}'
+
+# Check-out (libro 1, iscritto 1)
+curl -X POST localhost:8080/api/loans -H 'Content-Type: application/json' -d '{"bookId":1,"memberId":1}'
+
+# Elenco prestiti in scadenza
+curl 'localhost:8080/api/loans?status=PENDING&overdue=true'
+
+# Restituzione
+curl -X POST localhost:8080/api/loans/1/return
+
+# Libri disponibili con filtro per titolo
+curl 'localhost:8080/api/books?title=Dune&status=AVAILABLE'
+
+# Health
+curl localhost:8080/actuator/health
+```
+
+## Test
+
+```bash
+mvn test        # 61 test: unit (Mockito), slice (@DataJpaTest), integrazione (@SpringBootTest + MockMvc)
+mvn verify      # aggiunge il report JaCoCo e il check ≥ 80% line coverage sui service
+```
+
+Report di copertura: `target/site/jacoco/index.html`.
 
 ## Deploy Docker
-
-L'app è containerizzata con un `Dockerfile` multi-stage (build Maven → runtime
-alpine con solo il JRE Temurin 17, utente non root) e avviata con
-`docker-compose.yml`:
 
 ```bash
 docker compose up --build -d
 ```
 
-- **Health check**: `GET /actuator/health` → `{"status":"UP"}` (esposti anche i
-  gruppi `/actuator/health/liveness` e `/actuator/health/readiness`; gli altri
-  endpoint actuator restano nascosti).
-- **Persistenza**: i dati H2 vivono in un file (`jdbc:h2:file:./data/librarydb`)
-  mountato nel volume `library-data` (`/app/data`): sopravvivono a
-  `docker compose down && up`. L'URL è overridibile via env
-  `SPRING_DATASOURCE_URL`.
-- **Swagger UI**: raggiungibile dal container su `http://localhost:8080/swagger-ui.html`.
+- **Immagine**: build multi-stage (`Dockerfile`) — stage di build Maven, runtime Alpine con solo il JRE 17 headless, utente non root; dimensione reale ≈ 112 MB.
+- **Health check**: `GET /actuator/health` (configurato in `docker-compose.yml`, gruppo `liveness`/`readiness`).
+- **Persistenza**: H2 file-based (`jdbc:h2:file:./data/librarydb`) in un volume Docker (`library-data` → `/app/data`): i dati sopravvivono a `docker compose down && docker compose up`. L'URL è overridibile via env `SPRING_DATASOURCE_URL` (PostgreSQL è un'evoluzione futura).
+- **Swagger UI** raggiungibile dal container su <http://localhost:8080/swagger-ui.html>.
 
-## Dipendenze principali
+## Convenzioni di sviluppo (estratto da AGENTS.md)
 
-- **Spring Boot 3.2.5** - Framework web
-- **Spring Data JPA** - Accesso al database H2
-- **H2 Database** - Database file-based per persistenza (in-memory per i test)
-- **springdoc-openapi** - Documentazione Swagger/OpenAPI automatica
-- **spring-boot-starter-actuator** - Health check per il deploy container
+- Constructor injection (mai `@Autowired` sui campi); stati come enum, mai stringhe magiche.
+- Le entità JPA non escono dai controller: solo record DTO, con Bean Validation sui request.
+- Un unico `@RestControllerAdvice` per gli errori; `@Transactional` sui writer.
+- Ogni cambio di endpoint va riflesso nella spec springdoc nella stessa sessione (Swagger UI è l'unica fonte di verità).
+- Flusso git: una milestone = un branch `features/implementazione_mX` da `develop`; merge in `develop` solo a `mvn -DskipTests package` e criteri di accettazione verdi.
 
-## Funzionalità principali
+## Roadmap / stato
 
-- **Gestione libri**: CRUD completo con stato (AVAILABLE, CHECKED_OUT, RETURNED)
-- **Iscritti**: CRUD con data di iscrizione
-- **Prestiti**: Creazione, restituzione e ricerca
-- **Validazione**: Non è possibile creare un prestito per un libro già in prestito
-- **Documentazione**: API interattiva Swagger/OpenAPI
+Vedi `MILESTONES.md` (roadmap M0–M5, tutte chiuse) e `PROGRESS.md` (log di sessione, defetti, stato).
