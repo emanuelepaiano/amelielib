@@ -45,6 +45,10 @@ paths:
                 $ref: '#/components/schemas/Book'
         '400':
           description: Dati non validi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/books/{id}:
     get:
       summary: Ottieni un libro per ID
@@ -66,6 +70,10 @@ paths:
                 $ref: '#/components/schemas/Book'
         '404':
           description: Libro non trovato
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
     put:
       summary: Aggiorna un libro
       operationId: updateBook
@@ -92,6 +100,10 @@ paths:
                 $ref: '#/components/schemas/Book'
         '404':
           description: Libro non trovato
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
     delete:
       summary: Elimina un libro
       operationId: deleteBook
@@ -160,6 +172,10 @@ paths:
                 $ref: '#/components/schemas/Member'
         '404':
           description: Iscritto non trovato
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
     put:
       summary: Aggiorna un iscritto
       operationId: updateMember
@@ -186,6 +202,10 @@ paths:
                 $ref: '#/components/schemas/Member'
         '404':
           description: Iscritto non trovato
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
     delete:
       summary: Elimina un iscritto
       operationId: deleteMember
@@ -235,6 +255,10 @@ paths:
                 $ref: '#/components/schemas/Loan'
         '400':
           description: Prestito duplicato o dati non validi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/loans/{id}/return:
     post:
       summary: Restituisci un prestito
@@ -256,6 +280,10 @@ paths:
                 $ref: '#/components/schemas/Loan'
         '404':
           description: Prestito non trovato
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/loans/member/{name}:
     get:
       summary: Prestiti per iscritto
@@ -327,6 +355,24 @@ components:
         - firstName
         - lastName
         - email
+    ErrorResponse:
+      type: object
+      description: Corpo di errore standard (GlobalExceptionHandler)
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+        status:
+          type: integer
+        error:
+          type: string
+        message:
+          type: string
+      required:
+        - timestamp
+        - status
+        - error
+        - message
     Loan:
       type: object
       properties:

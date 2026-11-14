@@ -39,10 +39,10 @@ M0 baseline ──► M1 refactor ──► M2 dominio ──► M3 test ──�
 **Obiettivo**: struttura del codice conforme alle convenzioni di `AGENTS.md` §7. L'API REST esterna non cambia (stessi endpoint, stesso JSON a parità di dati).
 
 ### Task
-- [ ] **T1.1** (B-10): enum `BookStatus` (`AVAILABLE`, `CHECKED_OUT`, `RETURNED`) e `LoanStatus` (`PENDING`, `RETURNED`); `@Enumerated(STRING)` sulle entità; eliminare le stringhe magiche
-- [ ] **T1.2** (B-11): DTO come `record` in package `dto/` — `BookRequest/BookResponse`, `MemberRequest/MemberResponse`, `LoanRequest/LoanResponse`; mappatura entità↔DTO nei service; i controller smettono di esporre entità JPA
-- [ ] **T1.3**: constructor injection in tutti i service e controller (togliere `@Autowired` da campi)
-- [ ] **T1.4** (B-12): package `exception/` — `ResourceNotFoundException` (404), `BusinessException` (400), `GlobalExceptionHandler` con `@RestControllerAdvice` + body JSON `{timestamp, status, error, message}`; i controller non fanno più `try/catch`
+- [x] **T1.1** (B-10): enum `BookStatus` (`AVAILABLE`, `CHECKED_OUT`, `RETURNED`) e `LoanStatus` (`PENDING`, `RETURNED`); `@Enumerated(STRING)` sulle entità; eliminare le stringhe magiche ✅ S4
+- [x] **T1.2** (B-11): DTO come `record` in package `dto/` — `BookRequest/BookResponse`, `MemberRequest/MemberResponse`, `LoanRequest/LoanResponse`; mappatura entità↔DTO nei service; i controller smettono di esporre entità JPA ✅ S4
+- [x] **T1.3**: constructor injection in tutti i service e controller (togliere `@Autowired` da campi) ✅ S5
+- [x] **T1.4** (B-12): package `exception/` — `ResourceNotFoundException` (404), `BusinessException` (400), `GlobalExceptionHandler` con `@RestControllerAdvice` + body JSON `{timestamp, status, error, message}`; i controller non fanno più `try/catch` ✅ S5
 - [ ] **T1.5**: `spring-boot-starter-validation` in `pom.xml`; `@NotBlank` su title/author/email, `@Email` su email, `@NotNull` sui campi obbligatori; `@Valid` sui body
 - [ ] **T1.6** (B-14): `BookService.update` → accetta un DTO completo, non 7 parametri
 - [ ] **T1.7** (B-13): `MemberRepository.findActive()` derivato da `findAllByActive(true)`; `MemberService.findActive` delega al repository

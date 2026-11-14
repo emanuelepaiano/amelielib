@@ -15,7 +15,9 @@ public class Loan {
     private LocalDate checkoutDate;
     private LocalDate dueDate;
     private LocalDate returnDate;
-    private String status; // PENDING, RETURNED
+
+    @Enumerated(EnumType.STRING)
+    private LoanStatus status;
 
     public Loan() {}
 
@@ -27,10 +29,10 @@ public class Loan {
         this.checkoutDate = checkoutDate;
         this.dueDate = dueDate;
         this.returnDate = null;
-        this.status = "PENDING";
+        this.status = LoanStatus.PENDING;
     }
 
-    // Getters and setters
+    // Getters e setters
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 
@@ -52,6 +54,6 @@ public class Loan {
     public LocalDate getReturnDate() { return returnDate; }
     public void setReturnDate(LocalDate returnDate) { this.returnDate = returnDate; }
 
-    public String getStatus() { return status; }
-    public void setStatus(String status) { this.status = status; }
+    public LoanStatus getStatus() { return status; }
+    public void setStatus(LoanStatus status) { this.status = status; }
 }

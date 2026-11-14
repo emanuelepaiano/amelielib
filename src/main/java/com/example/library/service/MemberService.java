@@ -1,8 +1,10 @@
 package com.example.library.service;
 
+import com.example.library.dto.MemberRequest;
+import com.example.library.dto.MemberResponse;
+import com.example.library.exception.ResourceNotFoundException;
 import com.example.library.model.Member;
 import com.example.library.repository.MemberRepository;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
@@ -11,41 +13,64 @@ import java.util.List;
 @Service
 public class MemberService {
 
-    @Autowired
-    private MemberRepository memberRepository;
+    private final MemberRepository memberRepository;
 
-    public List<Member> findAll() {
-        return memberRepository.findAll();
+    // T1.3: constructor injection, nessun @Autowired sui campi
+    public MemberService(MemberRepository memberRepository) {
+        this.memberRepository = memberRepository;
     }
 
-    public Member findById(Long id) {
-        return memberRepository.findById(id).orElse(null);
+    public List<MemberResponse> findAll() {
+        return memberRepository.findAll().stream().map(this::toResponse).toList();
     }
 
-    public Member save(Member member) {
-        return memberRepository.save(member);
+    public MemberResponse findById(Long id) {
+        return memberRepository.findById(id).map(this::toResponse)
+                .orElseThrow(() -> new ResourceNotFoundException("Iscritto non trovato con ID " + id));
     }
 
-    public Member update(Long id, String firstName, String lastName,
-                        String email, String phone) {
-        Member member = findById(id);
-        if (member == null) {
-            return null;
-        }
+    public MemberResponse save(MemberRequest request) {
+        Member member = new Member();
+        member.setFirstName(request.firstName());
+        member.setLastName(request.lastName());
+        member.setEmail(request.email());
+        member.setPhone(request.phone());
+        // Default (B-22): senza valori espliciti l'iscritto nasce attivo e registrato oggi
+        member.setRegistrationDate(request.registrationDate() != null
+                ? request.registrationDate() : LocalDate.now());
+        member.setActive(request.active() != null ? request.active() : true);
+        return toResponse(memberRepository.save(member));
+    }
+
+    public MemberResponse update(Long id, String firstName, String lastName,
+                                 String email, String phone) {
+        Member member = memberRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Iscritto non trovato con ID " + id));
         member.setFirstName(firstName);
         member.setLastName(lastName);
         member.setEmail(email);
         member.setPhone(phone);
-        return save(member);
+        return toResponse(memberRepository.save(member));
     }
 
     public void delete(Long id) {
+        if (!memberRepository.existsById(id)) {
+            throw new ResourceNotFoundException("Iscritto non trovato con ID " + id);
+        }
         memberRepository.deleteById(id);
     }
 
-    public List<Member> findActive() {
+    // Da rifattorizzare in T1.7 su MemberRepository.findAllByActive(true) (B-13)
+    public List<MemberResponse> findActive() {
         return memberRepository.findAll().stream()
-                .filter(m -> m.isActive())
+                .filter(Member::isActive)
+                .map(this::toResponse)
                 .toList();
+    }
+
+    private MemberResponse toResponse(Member member) {
+        return new MemberResponse(member.getId(), member.getFirstName(), member.getLastName(),
+                                  member.getEmail(), member.getPhone(),
+                                  member.getRegistrationDate(), member.isActive());
     }
 }
