@@ -220,6 +220,39 @@ paths:
       responses:
         '204':
           description: Iscritto eliminato
+        '400':
+          description: Iscritto con prestiti in corso
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/members/{id}/loans:
+    get:
+      summary: Prestiti di un iscritto
+      operationId: loansByMemberId
+      tags:
+        - Iscritti
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Lista dei prestiti dell'iscritto
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Loan'
+        '404':
+          description: Iscritto non trovato
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/loans:
     get:
       summary: Elenco di tutti i prestiti
@@ -245,7 +278,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Loan'
+              $ref: '#/components/schemas/LoanRequest'
       responses:
         '201':
           description: Prestito creato
@@ -254,7 +287,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/Loan'
         '400':
-          description: Prestito duplicato o dati non validi
+          description: Libro non disponibile, iscritto inattivo o dati non validi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Libro o iscritto non trovato
           content:
             application/json:
               schema:
@@ -284,10 +323,37 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/loans/{id}:
+    get:
+      summary: Ottieni un prestito per ID
+      operationId: getLoanById
+      tags:
+        - Prestiti
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Prestito trovato
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Loan'
+        '404':
+          description: Prestito non trovato
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/loans/member/{name}:
     get:
-      summary: Prestiti per iscritto
-      operationId: loansByMember
+      summary: Prestiti per nome dell'iscritto
+      description: DEPRECATO — usare GET /api/members/{id}/loans; verrà rimosso nella release v1.0.0
+      deprecated: true
+      operationId: loansByMemberName
       tags:
         - Prestiti
       parameters:
@@ -375,16 +441,22 @@ components:
         - message
     Loan:
       type: object
+      description: >
+        Prestito in lettura: bookTitle e memberName sono derivati dalle entità
+        Book/Member di riferimento. overdue = true se PENDING con scadenza passata.
       properties:
         id:
           type: integer
           format: int64
         bookId:
           type: integer
+          format: int64
         bookTitle:
           type: string
+          nullable: true
         memberName:
           type: string
+          nullable: true
         checkoutDate:
           type: string
           format: date
@@ -394,13 +466,35 @@ components:
         returnDate:
           type: string
           format: date
+          nullable: true
         status:
           type: string
+          enum: [PENDING, RETURNED]
+        overdue:
+          type: boolean
       required:
         - id
         - bookId
-        - bookTitle
-        - memberName
-        - checkoutDate
-        - dueDate
         - status
+        - overdue
+    LoanRequest:
+      type: object
+      description: Corpo di richiesta del check-out (T2.1): riferisce libro e iscritto per ID
+      properties:
+        bookId:
+          type: integer
+          format: int64
+        memberId:
+          type: integer
+          format: int64
+        checkoutDate:
+          type: string
+          format: date
+          description: opzionale, default oggi
+        dueDate:
+          type: string
+          format: date
+          description: opzionale, default checkout + 14 giorni
+      required:
+        - bookId
+        - memberId

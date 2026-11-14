@@ -19,16 +19,25 @@
     
     <h2>Endpoint disponibili</h2>
     
+    <p>Le risposte di elenco sono <strong>paginate</strong> (Spring Data <code>Page</code>): parametri
+    <code>page</code> (default 0) e <code>size</code> (default 10) più i filtri specifici di ogni risorsa.</p>
+
     <div class="endpoint">
         <span class="method">GET</span>
-        <span class="summary">GET /api/books</span>
-        <div class="summary">Elenco di tutti i libri</div>
+        <span class="summary">GET /api/books?title=&amp;status=&amp;page=&amp;size=</span>
+        <div class="summary">Elenco paginato di libri (filtri: titolo contiene, stato)</div>
     </div>
     
     <div class="endpoint">
         <span class="method">POST</span>
         <span class="summary">POST /api/books</span>
         <div class="summary">Aggiungi un nuovo libro</div>
+    </div>
+    
+    <div class="endpoint">
+        <span class="method">GET</span>
+        <span class="summary">GET /api/books/{id}</span>
+        <div class="summary">Ottieni un libro per ID</div>
     </div>
     
     <div class="endpoint">
@@ -40,13 +49,13 @@
     <div class="endpoint">
         <span class="method">DELETE</span>
         <span class="summary">DELETE /api/books/{id}</span>
-        <div class="summary">Elimina un libro</div>
+        <div class="summary">Elimina un libro (400 se ha prestiti in corso)</div>
     </div>
     
     <div class="endpoint">
         <span class="method">GET</span>
-        <span class="summary">GET /api/members</span>
-        <div class="summary">Elenco di tutti gli iscritti</div>
+        <span class="summary">GET /api/members?firstName=&amp;lastName=&amp;active=&amp;page=&amp;size=</span>
+        <div class="summary">Elenco paginato di iscritti (filtri: nome, cognome, attivo)</div>
     </div>
     
     <div class="endpoint">
@@ -57,8 +66,32 @@
     
     <div class="endpoint">
         <span class="method">GET</span>
-        <span class="summary">GET /api/loans</span>
-        <div class="summary">Elenco di tutti i prestiti</div>
+        <span class="summary">GET /api/members/{id}</span>
+        <div class="summary">Ottieni un iscritto per ID</div>
+    </div>
+    
+    <div class="endpoint">
+        <span class="method">GET</span>
+        <span class="summary">GET /api/members/{id}/loans</span>
+        <div class="summary">Prestiti di un iscritto</div>
+    </div>
+    
+    <div class="endpoint">
+        <span class="method">PUT</span>
+        <span class="summary">PUT /api/members/{id}</span>
+        <div class="summary">Aggiorna un iscritto</div>
+    </div>
+    
+    <div class="endpoint">
+        <span class="method">DELETE</span>
+        <span class="summary">DELETE /api/members/{id}</span>
+        <div class="summary">Elimina un iscritto (400 se ha prestiti in corso)</div>
+    </div>
+    
+    <div class="endpoint">
+        <span class="method">GET</span>
+        <span class="summary">GET /api/loans?status=&amp;overdue=&amp;page=&amp;size=</span>
+        <div class="summary">Elenco paginato di prestiti (filtri: stato, overdue)</div>
     </div>
     
     <div class="endpoint">
@@ -68,9 +101,21 @@
     </div>
     
     <div class="endpoint">
+        <span class="method">GET</span>
+        <span class="summary">GET /api/loans/{id}</span>
+        <div class="summary">Ottieni un prestito per ID</div>
+    </div>
+    
+    <div class="endpoint">
         <span class="method">POST</span>
         <span class="summary">POST /api/loans/{id}/return</span>
         <div class="summary">Restituisci un prestito</div>
+    </div>
+    
+    <div class="endpoint">
+        <span class="method">GET</span>
+        <span class="summary">GET /api/loans/member/{name}</span>
+        <div class="summary">DEPRECATO — usare GET /api/members/{id}/loans (rimosso nella release v1.0.0)</div>
     </div>
     
     <h2>Documentazione Swagger</h2>
@@ -103,13 +148,12 @@
     </pre>
     
     <h2>Esempio di prestito (JSON)</h2>
+    <p>Il prestito riferisce libro e iscritto per ID; <code>bookTitle</code> e <code>memberName</code>
+    nella risposta sono derivati in lettura. Date opzionali: senza <code>dueDate</code> si usa checkout + 14 giorni.</p>
     <pre>
 {
   "bookId": 1,
-  "bookTitle": "Il nome della foresta",
-  "memberName": "Mario Rossi",
-  "checkoutDate": "2024-01-15",
-  "dueDate": "2024-02-15"
+  "memberId": 1
 }
     </pre>
 </body>

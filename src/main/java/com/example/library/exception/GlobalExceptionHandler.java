@@ -5,6 +5,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.time.LocalDateTime;
 import java.util.stream.Collectors;
@@ -34,6 +35,13 @@ public class GlobalExceptionHandler {
                 .map(fe -> fe.getField() + " (" + fe.getDefaultMessage() + ")")
                 .collect(Collectors.joining(", "));
         return buildResponse(HttpStatus.BAD_REQUEST, "Dati di richiesta non validi: " + details);
+    }
+
+    // T2.6: valore non convertibile per un parametro di query (es. status=FOO) -> 400
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ErrorResponse> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
+        return buildResponse(HttpStatus.BAD_REQUEST,
+                "Parametro " + ex.getName() + " non valido: " + ex.getValue());
     }
 
     // Ultima difesa: qualsiasi altro errore non previsto risponde 500 con body JSON

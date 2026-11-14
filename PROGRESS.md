@@ -1,6 +1,6 @@
 # PROGRESS — Stato attuale del progetto
 
-> Aggiornato: **2026-11-14** — sessione S7 (M1: T1.5–T1.9, milestone chiusa).
+> Aggiornato: **2026-11-14** — sessione S8 (M2: T2.1–T2.6, milestone chiusa).
 > Regola: ogni sessione aggiorna questo file (nuova riga in §3 + stato task) prima di terminare.
 
 ## 1. Inventario dei file
@@ -11,31 +11,31 @@
 | `LibraryApplication.java` | Entry point | ✅ OK |
 | `model/Book.java` | Entità libro | ✅ `status` come enum `BookStatus`, `@Enumerated(STRING)` (S4) |
 | `model/Member.java` | Entità iscritto | ✅ `@Entity` (S3) |
-| `model/Loan.java` | Entità prestito | ✅ `status` come enum `LoanStatus`, `@Enumerated(STRING)` (S4) |
+| `model/Loan.java` | Entità prestito | ✅ riferisce `bookId`/`memberId` (S8, B-9); `status` enum `LoanStatus` (S4) |
 | `model/BookStatus.java` | Enum stato libro | ✅ creato S4 (AVAILABLE, CHECKED_OUT, RETURNED) |
 | `model/LoanStatus.java` | Enum stato prestito | ✅ creato S4 (PENDING, RETURNED) |
 | `dto/BookRequest`, `dto/BookResponse` | DTO libro | ✅ record creati S4 |
 | `dto/MemberRequest`, `dto/MemberResponse` | DTO iscritto | ✅ record creati S4 |
-| `dto/LoanRequest`, `dto/LoanResponse` | DTO prestito | ✅ record creati S4 |
+| `dto/LoanRequest`, `dto/LoanResponse` | DTO prestito | ✅ request `bookId`/`memberId`; response arricchito (titolo/nome) + `overdue` (S8) |
 | `exception/ResourceNotFoundException` | Eccezione 404 | ✅ creato S5 |
 | `exception/BusinessException` | Eccezione 400 | ✅ creato S5 |
 | `exception/GlobalExceptionHandler` | `@RestControllerAdvice`, body `{timestamp, status, error, message}` | ✅ creato S5 (B-12) |
-| `repository/BookRepository.java` | JpaRepository | ✅ import corretto (S3) |
-| `repository/MemberRepository.java` | JpaRepository | ✅ `findAllByActive(boolean)` derivato (S7, B-13) |
-| `repository/LoanRepository.java` | JpaRepository | ✅ query JPQL corrette, `Optional<Loan>` (S3) |
-| `service/BookService.java` | Logica libri | ✅ espone DTO, `update` via `BookRequest` (S7), `@Transactional` sui writer (S7); stato libro non sincronizzato al check-out (B-7, M2) |
-| `service/MemberService.java` | Logica iscritti | ✅ espone DTO; default B-22 applicati nel `save` (S4); `findActive` delegato al repository (S7); `@Transactional` sui writer (S7) |
-| `service/LoanService.java` | Logica prestiti | ✅ espone DTO, stati come enum (S4), `@Transactional` sui writer (S7); stato libro non sincronizzato (B-7, M2) |
+| `repository/BookRepository.java` | JpaRepository | ✅ `JpaSpecificationExecutor` per filtri+paginazione (S8) |
+| `repository/MemberRepository.java` | JpaRepository | ✅ `findAllByActive(boolean)` (S7) + `JpaSpecificationExecutor` (S8) |
+| `repository/LoanRepository.java` | JpaRepository | ✅ `findActiveByBookId`, `findAllByMemberId(In)`, `findAllByStatusAndDueDateBefore`, pagina per stato (S8) |
+| `service/BookService.java` | Logica libri | ✅ paginazione/filtri (S8); delete bloccato con prestiti PENDING (S8, T2.5); `update` via `BookRequest` (S7) |
+| `service/MemberService.java` | Logica iscritti | ✅ paginazione/filtri (S8); delete bloccato con prestiti PENDING (S8, T2.5); `findActive` nel repository (S7) |
+| `service/LoanService.java` | Logica prestiti | ✅ check-out/return atomici con sincronizzazione stato libro (S8, B-7); validazioni dominio (S8, B-8); enrichment titolo/nome (S8, B-9); overdue (S8, T2.4) |
 | `controller/BookController.java` | REST libri | ✅ espone solo DTO, constructor injection (S5) |
 | `controller/MemberController.java` | REST iscritti | ✅ espone solo DTO, constructor injection (S5) |
 | `controller/LoanController.java` | REST prestiti | ✅ espone solo DTO, constructor injection, nessun `try/catch` (S5) |
 | `application.properties` | Config H2 | ✅ OK per dev |
-| `swagger.yaml` | Spec OpenAPI statica | ⚠️ **non collegata a springdoc** (non viene usata dall'app) |
-| `README.md` / `docs.html` | Documentazione | ⚠️ incompleti/incoerenti |
+| `swagger.yaml` | Spec OpenAPI statica | ⚠️ **non collegata a springdoc** (non viene usata dall'app); allineata a M2 (S8), da eliminare in M5 |
+| `README.md` / `docs.html` | Documentazione | ✅ allineate a M2 (S8); da consolidare in M5 (docs.html → redirect) |
 | `.gitignore` | Esclusioni repo | ✅ creato S3 (`target/`, `.DS_Store`, `data/`, IDE) |
 | — | Test, Docker, CI, repository git | 🔴 **assenti** |
 
-**Stato complessivo: 🟢 COMPILA E AVVIA** — M0 chiusa (S3); **M1 chiusa (S7)**: tutti i task T1.1–T1.9 completati. Restano i defetti B-7…B-9 (M2) e i defetti M3–M5 (vedi §2).
+**Stato complessivo: 🟢 COMPILA E AVVIA** — M0 chiusa (S3), **M1 chiusa (S7)**, **M2 chiusa (S8)**. Restano i defetti M3–M5 (B-15…B-18, vedi §2).
 
 ## 2. Defetti noti (in ordine di gravità)
 
@@ -47,9 +47,9 @@
 | B-4 | 🔴 runtime | `model/Member.java`, `model/Loan.java` | Manca l'annotazione `@Entity`: anche compilando, Hibernate non li riconosce | M0 | ✅ risolto S3 |
 | B-5 | 🔴 runtime | `LoanRepository.java:15` | `LIKE %:name%` non è JPQL valida → errore di parsing al boot | M0 | ✅ risolto S3 |
 | B-6 | 🟠 logica | `LoanRepository.java:12-13` | `@Query` fija `status = 'PENDING'` ma il parametro `status` è ignorato; ritorna `List` dove serve uno stato singolo | M0 | ✅ risolto S3 |
-| B-7 | 🟠 logica | `LoanService.java:25-46` | Il check-out non imposta `Book.status = CHECKED_OUT`; il return non ripristina `AVAILABLE` | M2 | 🔴 aperto |
-| B-8 | 🟠 logica | `LoanService.java` | Nessun controllo che il libro esista o che l'iscritto sia attivo prima di creare il prestito | M2 | 🔴 aperto |
-| B-9 | 🟠 design | `model/Loan.java:11-13` | `bookTitle`/`memberName` come stringhe invece di riferimento a `Book`/`Member` (dati duplicati e mai coerenti) | M2 | 🔴 aperto |
+| B-7 | 🟠 logica | `LoanService.java:25-46` | Il check-out non imposta `Book.status = CHECKED_OUT`; il return non ripristina `AVAILABLE` | M2 | ✅ risolto S8 (check-out/return atomici, `@Transactional`) |
+| B-8 | 🟠 logica | `LoanService.java` | Nessun controllo che il libro esista o che l'iscritto sia attivo prima di creare il prestito | M2 | ✅ risolto S8 (404 libro/iscritto assente, 400 iscritto inattivo, 400 libro non disponibile) |
+| B-9 | 🟠 design | `model/Loan.java:11-13` | `bookTitle`/`memberName` come stringhe invece di riferimento a `Book`/`Member` (dati duplicati e mai coerenti) | M2 | ✅ risolto S8 (`Loan` riferisce `bookId`/`memberId`; enrichment in lettura) |
 | B-10 | 🟠 design | tutto | Stati come stringhe magiche (`"PENDING"`, `"AVAILABLE"`, …); nessun enum | M1 | ✅ risolto S4 (enum `BookStatus`/`LoanStatus`, `@Enumerated(STRING)`, JPQL senza letterale) |
 | B-11 | 🟠 design | controller | Entità JPA usate direttamente come body JSON; nessun DTO, nessuna validazione Bean | M1 | ✅ risolto S4 per i DTO (record in `dto/`, mappatura nei service); la validazione Bean resta in T1.5 |
 | B-12 | 🟡 robustezza | — | Nessuna gestione globale degli errori: eccezioni non gestite → 500 senza corpo utile | M1 | ✅ risolto S5 (package `exception/`, `GlobalExceptionHandler`, 404/400/500 con body JSON) |
@@ -75,12 +75,13 @@
 | 2026-11-14 | S5 (M1 refactor) | **T1.3**: constructor injection in tutti i 3 service e 3 controller, nessun `@Autowired` sui campi. **T1.4**: nuovo package `exception/` — `ResourceNotFoundException` (404), `BusinessException` (400), `GlobalExceptionHandler` (`@RestControllerAdvice`) con body JSON `{timestamp, status, error, message}`; i service lanciano le eccezioni di dominio al posto di restituire `null`, i controller non fanno più `try/catch` né null-check. Note di comportamento: `DELETE` di risorsa inesistente ora risponde 404 (prima 204) e i corpi di errore 400/404 sono ora JSON strutturati (prima corpo vuoto o 500). Build verde, app avviata, smoke test via curl: 404 libri/iscritti/prestiti con body JSON, 400 doppio prestito e doppio return, 200 invariato campo per campo. Doc aggiornate nella stessa sessione (README + swagger.yaml: schema `ErrorResponse`). | ✅ |
 | 2026-11-14 | S6 (processo) | Aggiunta convenzione di git flow (AGENTS.md §7 "Flusso branch per milestone" + §8 regola d'oro + vincolo in PROMPT.md): ogni milestone si sviluppa su branch `features/implementazione_mX` staccato da `develop`, commit solo lì, merge in `develop` solo a build e criteri di accettazione verificati; `develop` sempre compilabile. Nota: M1 era stata completata su `features/m1` (pre-naming unificato). | ✅ |
 | 2026-11-14 | S7 (M1 refactor) | **M1 completata e chiusa** sul branch `features/implementazione_m1` (staccato da `develop`, poi merge): **T1.5** — `spring-boot-starter-validation` in `pom.xml`, `@NotBlank`/`@Email`/`@NotNull` sui DTO, `@Valid` sui body, nuovo handler `MethodArgumentNotValidException` → 400 JSON nel `GlobalExceptionHandler`. **T1.6** — `BookService.update(Long, BookRequest)` (B-14). **T1.7** — `MemberRepository.findAllByActive(true)` + delega in `MemberService.findActive` (B-13). **T1.8** — `@Transactional` sui metodi writer dei 3 service. **T1.9** — `LocalDate` end-to-end già in codice; formato date (ISO-8601 `yyyy-MM-dd`) documentato nel README; swagger.yaml già allineato (`format: date`). Smoke test via curl: 201/200/204/404/400 tutti con i body JSON attesi, JSON in/out identico campo per campo, Swagger UI UP. Nota: l'utente ha chiesto di procedere in autonomia su tutte le milestone, derogando al limite "max 2 task per sessione" del PROMPT.md per questa sessione. | ✅ |
+| 2026-11-14 | S8 (M2 dominio) | **M2 completata e chiusa** sul branch `features/implementazione_m2` (staccato da `develop`, poi merge). **T2.1** (B-9): `Loan` riferisce `bookId`/`memberId`, eliminati `bookTitle`/`memberName` dal DB; `LoanResponse` arricchito in lettura (batch `findAllById`); nuovo endpoint `GET /api/members/{id}/loans`, alias `GET /api/loans/member/{name}` marcato `@Deprecated` (rimozione in M5); `LoanRequest` = `bookId`/`memberId` (+ date opzionali: checkout default oggi, dueDate default +14gg). **T2.2** (B-7): check-out atomico (libro `AVAILABLE` → `CHECKED_OUT` + prestito `PENDING` in una transazione); return → libro `AVAILABLE` + `returnDate` nella stessa transazione. **T2.3** (B-8): 404 libro/iscritto assente, 400 iscritto inattivo, 400 libro non disponibile. **T2.4**: campo `overdue` su `LoanResponse` (PENDING e `dueDate < today`); `GET /api/loans?status=&overdue=true&page=&size=` (overdue: query `findAllByStatusAndDueDateBefore` + paginazione in memoria via `PageImpl`). **T2.5**: `DELETE` libro/iscritto con prestiti `PENDING` → 400. **T2.6**: paginazione+filtri — books (`title`, `status`), members (`firstName`, `lastName`, `active`) via `JpaSpecificationExecutor`; loans (`status`, `overdue`). Le liste restituiscono `Page` JSON (cambia il formato rispetto a M1, ammesso da M2: "gli endpoint si normalizzano"). Handler `MethodArgumentTypeMismatchException` → 400 per enum invalidi nei query param. Doc allineate nella stessa sessione (README, swagger.yaml — incluso il path mancante `GET /api/loans/{id}`, docs.html). Scenario E2E via curl: libro → iscritto → check-out (CHECKED_OUT) → return (AVAILABLE); doppio prestito/return, libri/iscritti assenti, iscritto inattivo, delete con prestiti → tutti gli stati HTTP attesi. | ✅ |
 
 ## 4. Prossimi passi (ordine vincolato da MILESTONES.md)
 
 1. ~~**M0 — Baseline compilabile**~~ ✅ chiusa (S3).
 2. ~~**M1 — Refactor strutturale**~~ ✅ chiusa (S7): tutti i task T1.1–T1.9 completati.
-3. **M2 — Logica di dominio**: sincronizzazione stati, riferimenti Libro/Iscritto, overdue.
+3. ~~**M2 — Logica di dominio**~~ ✅ chiusa (S8): stati sincronizzati, riferimenti `bookId`/`memberId`, overdue, paginazione/filtri.
 4. **M3 — Test**: `starter-test`, unit + integration, `mvn test` verde.
 5. **M4 — Docker**: Dockerfile multi-stage, compose, actuator health, persistenza dati.
 6. **M5 — Doc e release**: README, spec allineata, `.gitignore`, git init.
