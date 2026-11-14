@@ -4,11 +4,10 @@ import com.example.library.dto.BookRequest;
 import com.example.library.dto.BookResponse;
 import com.example.library.exception.ResourceNotFoundException;
 import com.example.library.model.Book;
-import com.example.library.model.BookStatus;
 import com.example.library.repository.BookRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDate;
 import java.util.List;
 
 @Service
@@ -30,26 +29,29 @@ public class BookService {
                 .orElseThrow(() -> new ResourceNotFoundException("Libro non trovato con ID " + id));
     }
 
+    // T1.8: transazione sui metodi writer
+    @Transactional
     public BookResponse save(BookRequest request) {
         Book book = new Book(request.title(), request.author(), request.isbn(),
                               request.publishedDate(), request.genre(), request.status());
         return toResponse(bookRepository.save(book));
     }
 
-    // Firma ancora con parametri singoli: diventa un unico DTO nel task T1.6 (B-14)
-    public BookResponse update(Long id, String title, String author, String isbn,
-                               LocalDate publishedDate, String genre, BookStatus status) {
+    // T1.6 (B-14): l'aggiornamento accetta un unico DTO, non 7 parametri
+    @Transactional
+    public BookResponse update(Long id, BookRequest request) {
         Book book = bookRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Libro non trovato con ID " + id));
-        book.setTitle(title);
-        book.setAuthor(author);
-        book.setIsbn(isbn);
-        book.setPublishedDate(publishedDate);
-        book.setGenre(genre);
-        book.setStatus(status);
+        book.setTitle(request.title());
+        book.setAuthor(request.author());
+        book.setIsbn(request.isbn());
+        book.setPublishedDate(request.publishedDate());
+        book.setGenre(request.genre());
+        book.setStatus(request.status());
         return toResponse(bookRepository.save(book));
     }
 
+    @Transactional
     public void delete(Long id) {
         if (!bookRepository.existsById(id)) {
             throw new ResourceNotFoundException("Libro non trovato con ID " + id);
