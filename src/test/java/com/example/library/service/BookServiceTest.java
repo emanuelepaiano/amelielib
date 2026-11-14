@@ -1,0 +1,157 @@
+package com.example.library.service;
+
+import com.example.library.dto.BookRequest;
+import com.example.library.dto.BookResponse;
+import com.example.library.exception.BusinessException;
+import com.example.library.exception.ResourceNotFoundException;
+import com.example.library.model.Book;
+import com.example.library.model.BookStatus;
+import com.example.library.model.Loan;
+import com.example.library.model.LoanStatus;
+import com.example.library.repository.BookRepository;
+import com.example.library.repository.LoanRepository;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.jpa.domain.Specification;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+/**
+ * T3.2: unit test (Mockito) di BookService — guard di delete (T2.5),
+ * update via DTO (T1.6), paginazione/filtri (T2.6).
+ */
+@ExtendWith(MockitoExtension.class)
+class BookServiceTest {
+
+    @Mock
+    private BookRepository bookRepository;
+    @Mock
+    private LoanRepository loanRepository;
+
+    @InjectMocks
+    private BookService bookService;
+
+    private Book book(Long id, String title, BookStatus status) {
+        Book book = new Book(title, "Autore", "isbn", LocalDate.now(), "Fantasy", status);
+        book.setId(id);
+        return book;
+    }
+
+    private Loan loan(Long id, Long bookId, LoanStatus status) {
+        Loan loan = new Loan(bookId, 1L, LocalDate.now(), LocalDate.now().plusDays(14));
+        loan.setId(id);
+        loan.setStatus(status);
+        return loan;
+    }
+
+    @Test
+    void delete_conPrestitiPending_lanciaBusiness() {
+        when(bookRepository.existsById(1L)).thenReturn(true);
+        when(loanRepository.findActiveByBookId(1L)).thenReturn(Optional.of(loan(1L, 1L, LoanStatus.PENDING)));
+
+        assertThatThrownBy(() -> bookService.delete(1L))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("prestiti in corso");
+    }
+
+    @Test
+    void delete_inesistente_lanciaResourceNotFound() {
+        when(bookRepository.existsById(99L)).thenReturn(false);
+        assertThatThrownBy(() -> bookService.delete(99L))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessageContaining("Libro non trovato");
+    }
+
+    @Test
+    void delete_senzaPrestitiAttivi_eliminaIlLibro() {
+        when(bookRepository.existsById(1L)).thenReturn(true);
+        when(loanRepository.findActiveByBookId(1L)).thenReturn(Optional.empty());
+
+        bookService.delete(1L);
+
+        verify(bookRepository).deleteById(1L);
+    }
+
+    @Test
+    void save_creaLibroConIValoriDelDTO() {
+        when(bookRepository.save(any(Book.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        BookResponse response = bookService.save(
+                new BookRequest("Dune", "Frank Herbert", "123",
+                        LocalDate.of(1965, 8, 1), "Fantasy", BookStatus.AVAILABLE));
+
+        assertThat(response.title()).isEqualTo("Dune");
+        assertThat(response.status()).isEqualTo(BookStatus.AVAILABLE);
+    }
+
+    @Test
+    void update_aggiornaTuttiICampiDalDTO() {
+        Book book = book(1L, "Old", BookStatus.AVAILABLE);
+        when(bookRepository.findById(1L)).thenReturn(Optional.of(book));
+        when(bookRepository.save(book)).thenReturn(book);
+
+        BookResponse response = bookService.update(1L,
+                new BookRequest("New", "New Author", "999",
+                        LocalDate.of(2000, 1, 1), "Sci-Fi", BookStatus.AVAILABLE));
+
+        assertThat(response.title()).isEqualTo("New");
+        assertThat(response.author()).isEqualTo("New Author");
+        assertThat(response.isbn()).isEqualTo("999");
+        assertThat(response.genre()).isEqualTo("Sci-Fi");
+        assertThat(book.getTitle()).isEqualTo("New");
+    }
+
+    @Test
+    void update_inesistente_lanciaResourceNotFound() {
+        when(bookRepository.findById(99L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> bookService.update(99L,
+                new BookRequest("X", "Y", null, null, null, BookStatus.AVAILABLE)))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void findById_inesistente_lanciaResourceNotFound() {
+        when(bookRepository.findById(99L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> bookService.findById(99L))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void findAll_conFiltri_delegaAlRepositoryEPaginato() {
+        Book book = book(1L, "Dune", BookStatus.AVAILABLE);
+        when(bookRepository.findAll(any(Specification.class), eq(PageRequest.of(0, 10))))
+                .thenReturn(new PageImpl<>(List.of(book), PageRequest.of(0, 10), 1));
+
+        var page = bookService.findAll("dune", BookStatus.AVAILABLE, 0, 10);
+
+        assertThat(page.getTotalElements()).isEqualTo(1);
+        assertThat(page.getContent().get(0).id()).isEqualTo(1L);
+    }
+
+    @Test
+    void findAll_senzaFiltri_ritornaTutto() {
+        when(bookRepository.findAll(any(Specification.class), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 10), 0));
+
+        var page = bookService.findAll(null, null, 0, 10);
+
+        assertThat(page.getTotalElements()).isZero();
+    }
+}
