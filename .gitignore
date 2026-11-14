@@ -1,0 +1,22 @@
+# Build Maven
+target/
+
+# Dati H2 file-based (dalla Milestone M4)
+data/
+
+# Sistema / OS
+.DS_Store
+Thumbs.db
+
+# Log
+*.log
+hs_err_pid*.log
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.class
+.factorypath
+.project
+.settings/
