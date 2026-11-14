@@ -6,6 +6,7 @@ import com.example.library.exception.ResourceNotFoundException;
 import com.example.library.model.Member;
 import com.example.library.repository.MemberRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -29,6 +30,8 @@ public class MemberService {
                 .orElseThrow(() -> new ResourceNotFoundException("Iscritto non trovato con ID " + id));
     }
 
+    // T1.8: transazione sui metodi writer
+    @Transactional
     public MemberResponse save(MemberRequest request) {
         Member member = new Member();
         member.setFirstName(request.firstName());
@@ -42,6 +45,7 @@ public class MemberService {
         return toResponse(memberRepository.save(member));
     }
 
+    @Transactional
     public MemberResponse update(Long id, String firstName, String lastName,
                                  String email, String phone) {
         Member member = memberRepository.findById(id)
@@ -53,6 +57,7 @@ public class MemberService {
         return toResponse(memberRepository.save(member));
     }
 
+    @Transactional
     public void delete(Long id) {
         if (!memberRepository.existsById(id)) {
             throw new ResourceNotFoundException("Iscritto non trovato con ID " + id);
@@ -60,10 +65,9 @@ public class MemberService {
         memberRepository.deleteById(id);
     }
 
-    // Da rifattorizzare in T1.7 su MemberRepository.findAllByActive(true) (B-13)
+    // T1.7 (B-13): la selezione avviene nel database, non in memoria
     public List<MemberResponse> findActive() {
-        return memberRepository.findAll().stream()
-                .filter(Member::isActive)
+        return memberRepository.findAllByActive(true).stream()
                 .map(this::toResponse)
                 .toList();
     }

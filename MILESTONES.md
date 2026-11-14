@@ -43,16 +43,18 @@ M0 baseline ──► M1 refactor ──► M2 dominio ──► M3 test ──�
 - [x] **T1.2** (B-11): DTO come `record` in package `dto/` — `BookRequest/BookResponse`, `MemberRequest/MemberResponse`, `LoanRequest/LoanResponse`; mappatura entità↔DTO nei service; i controller smettono di esporre entità JPA ✅ S4
 - [x] **T1.3**: constructor injection in tutti i service e controller (togliere `@Autowired` da campi) ✅ S5
 - [x] **T1.4** (B-12): package `exception/` — `ResourceNotFoundException` (404), `BusinessException` (400), `GlobalExceptionHandler` con `@RestControllerAdvice` + body JSON `{timestamp, status, error, message}`; i controller non fanno più `try/catch` ✅ S5
-- [ ] **T1.5**: `spring-boot-starter-validation` in `pom.xml`; `@NotBlank` su title/author/email, `@Email` su email, `@NotNull` sui campi obbligatori; `@Valid` sui body
-- [ ] **T1.6** (B-14): `BookService.update` → accetta un DTO completo, non 7 parametri
-- [ ] **T1.7** (B-13): `MemberRepository.findActive()` derivato da `findAllByActive(true)`; `MemberService.findActive` delega al repository
-- [ ] **T1.8**: `@Transactional` sui service writer; `spring.jpa.show-sql=false` mantenuto
-- [ ] **T1.9** (B-19): `publishedDate` come `LocalDate` end-to-end (entità, DTO, doc)
+- [x] **T1.5**: `spring-boot-starter-validation` in `pom.xml`; `@NotBlank` su title/author/email, `@Email` su email, `@NotNull` sui campi obbligatori; `@Valid` sui body ✅ S7
+- [x] **T1.6** (B-14): `BookService.update` → accetta un DTO completo, non 7 parametri ✅ S7
+- [x] **T1.7** (B-13): `MemberRepository.findActive()` derivato da `findAllByActive(true)`; `MemberService.findActive` delega al repository ✅ S7
+- [x] **T1.8**: `@Transactional` sui service writer; `spring.jpa.show-sql=false` mantenuto ✅ S7
+- [x] **T1.9** (B-19): `publishedDate` come `LocalDate` end-to-end (entità, DTO, doc) ✅ S7
 
 ### Criteri di accettazione
-- [ ] `mvn -DskipTests package` verde; nessun `@Autowired` su campi, nessuna stringa di stato, nessun `try/catch` nei controller
-- [ ] Risorse inesistenti → 404 con body JSON; body invalidi → 400 con body JSON (verificati via Swagger)
-- [ ] Il JSON in/out degli endpoint è identico al pre-refactor (campo per campo)
+- [x] `mvn -DskipTests package` verde; nessun `@Autowired` su campi, nessuna stringa di stato, nessun `try/catch` nei controller
+- [x] Risorse inesistenti → 404 con body JSON; body invalidi → 400 con body JSON (verificati via Swagger)
+- [x] Il JSON in/out degli endpoint è identico al pre-refactor (campo per campo)
+
+> **Milestone M1: CHIUSA** (verificata in sessione S7, 2026-11-14: build verde; 404/400 JSON verificati via curl e Swagger UI; JSON in/out identico campo per campo; nessun `@Autowired` su campi, nessuna stringa di stato, nessun `try/catch` nei controller).
 
 **Dipendenze**: M0. **Stima**: 1-2 sessioni.
 

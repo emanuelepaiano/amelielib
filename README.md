@@ -39,6 +39,10 @@ spring-controller/
 
 ## API Endpoints
 
+> **Formato delle date**: tutti i campi datati (`publishedDate`, `registrationDate`, `checkoutDate`, `dueDate`, `returnDate`)
+> viaggiano nel JSON come stringhe ISO-8601 (`yyyy-MM-dd`) e sono mappati end-to-end
+> sull'entità `LocalDate`.
+
 ### Libri (Books)
 
 | Metodo | Endpoint | Descrizione |
@@ -100,6 +104,17 @@ spring-controller/
 }
 ```
 
+## Validazione dei dati
+
+I body di richiesta sono validati con Bean Validation (`spring-boot-starter-validation`).
+Un body non valido restituisce **400** con il corpo standard di errore (vedi sotto).
+
+| Risorsa | Campi obbligatori | Regole |
+|---------|-------------------|--------|
+| Libro | `title`, `author` | non vuoti (`@NotBlank`) |
+| Iscritto | `firstName`, `lastName`, `email` | non vuoti (`@NotBlank`); `email` valida (`@Email`) |
+| Prestito | `bookId` | non nullo (`@NotNull`) |
+
 ## Risposte di errore
 
 Gli errori sono gestiti centralmente da un `@RestControllerAdvice` (`GlobalExceptionHandler` nel package `exception/`).
@@ -116,7 +131,7 @@ Le risposte di errore usano sempre questo formato JSON:
 
 | Stato | Causa |
 |-------|-------|
-| 400 | Violazione di una regola di business (es. libro già in prestito, prestito già restituito) |
+| 400 | Violazione di una regola di business (es. libro già in prestito, prestito già restituito) o body di richiesta non valido (Bean Validation) |
 | 404 | Risorsa inesistente (libro, iscritto o prestito con ID non presente) |
 | 500 | Errore interno imprevisto |
 

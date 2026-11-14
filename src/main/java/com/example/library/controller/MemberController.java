@@ -3,6 +3,7 @@ package com.example.library.controller;
 import com.example.library.dto.MemberRequest;
 import com.example.library.dto.MemberResponse;
 import com.example.library.service.MemberService;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -34,7 +35,7 @@ public class MemberController {
 
     // POST /api/members - crea un nuovo iscritto
     @PostMapping
-    public ResponseEntity<MemberResponse> createMember(@RequestBody MemberRequest member) {
+    public ResponseEntity<MemberResponse> createMember(@Valid @RequestBody MemberRequest member) {
         MemberResponse saved = memberService.save(member);
         return ResponseEntity.status(HttpStatus.CREATED).body(saved);
     }
@@ -42,7 +43,7 @@ public class MemberController {
     // PUT /api/members/{id} - aggiorna un iscritto
     @PutMapping("/{id}")
     public ResponseEntity<MemberResponse> updateMember(@PathVariable Long id,
-                                                        @RequestBody MemberRequest member) {
+                                                        @Valid @RequestBody MemberRequest member) {
         MemberResponse updated = memberService.update(id, member.firstName(),
                                                        member.lastName(),
                                                        member.email(),
