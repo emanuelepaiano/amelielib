@@ -14,12 +14,14 @@ public class Book {
     private String isbn;
     private LocalDate publishedDate;
     private String genre;
-    private String status; // AVAILABLE, CHECKED_OUT, RETURNED
+
+    @Enumerated(EnumType.STRING)
+    private BookStatus status;
 
     public Book() {}
 
     public Book(String title, String author, String isbn, LocalDate publishedDate,
-                String genre, String status) {
+                String genre, BookStatus status) {
         this.title = title;
         this.author = author;
         this.isbn = isbn;
@@ -28,7 +30,7 @@ public class Book {
         this.status = status;
     }
 
-    // Getters and setters
+    // Getters e setters
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 
@@ -47,6 +49,6 @@ public class Book {
     public String getGenre() { return genre; }
     public void setGenre(String genre) { this.genre = genre; }
 
-    public String getStatus() { return status; }
-    public void setStatus(String status) { this.status = status; }
+    public BookStatus getStatus() { return status; }
+    public void setStatus(BookStatus status) { this.status = status; }
 }

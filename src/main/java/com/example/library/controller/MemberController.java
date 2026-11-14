@@ -1,8 +1,8 @@
 package com.example.library.controller;
 
-import com.example.library.model.Member;
+import com.example.library.dto.MemberRequest;
+import com.example.library.dto.MemberResponse;
 import com.example.library.service.MemberService;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -13,47 +13,44 @@ import java.util.List;
 @RequestMapping("/api/members")
 public class MemberController {
 
-    @Autowired
-    private MemberService memberService;
+    private final MemberService memberService;
 
-    // GET /api/members - list all members
+    // T1.3: constructor injection, nessun @Autowired sui campi
+    public MemberController(MemberService memberService) {
+        this.memberService = memberService;
+    }
+
+    // GET /api/members - elenco di tutti gli iscritti
     @GetMapping
-    public ResponseEntity<List<Member>> getAllMembers() {
+    public ResponseEntity<List<MemberResponse>> getAllMembers() {
         return ResponseEntity.ok(memberService.findAll());
     }
 
-    // GET /api/members/{id} - get a single member by ID
+    // GET /api/members/{id} - singolo iscritto per ID
     @GetMapping("/{id}")
-    public ResponseEntity<Member> getMemberById(@PathVariable Long id) {
-        Member member = memberService.findById(id);
-        if (member == null) {
-            return ResponseEntity.notFound().build();
-        }
-        return ResponseEntity.ok(member);
+    public ResponseEntity<MemberResponse> getMemberById(@PathVariable Long id) {
+        return ResponseEntity.ok(memberService.findById(id));
     }
 
-    // POST /api/members - create a new member
+    // POST /api/members - crea un nuovo iscritto
     @PostMapping
-    public ResponseEntity<Member> createMember(@RequestBody Member member) {
-        Member saved = memberService.save(member);
+    public ResponseEntity<MemberResponse> createMember(@RequestBody MemberRequest member) {
+        MemberResponse saved = memberService.save(member);
         return ResponseEntity.status(HttpStatus.CREATED).body(saved);
     }
 
-    // PUT /api/members/{id} - update a member
+    // PUT /api/members/{id} - aggiorna un iscritto
     @PutMapping("/{id}")
-    public ResponseEntity<Member> updateMember(@PathVariable Long id,
-                                              @RequestBody Member member) {
-        Member updated = memberService.update(id, member.getFirstName(),
-                                               member.getLastName(),
-                                               member.getEmail(),
-                                               member.getPhone());
-        if (updated == null) {
-            return ResponseEntity.notFound().build();
-        }
+    public ResponseEntity<MemberResponse> updateMember(@PathVariable Long id,
+                                                        @RequestBody MemberRequest member) {
+        MemberResponse updated = memberService.update(id, member.firstName(),
+                                                       member.lastName(),
+                                                       member.email(),
+                                                       member.phone());
         return ResponseEntity.ok(updated);
     }
 
-    // DELETE /api/members/{id} - delete a member
+    // DELETE /api/members/{id} - elimina un iscritto
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteMember(@PathVariable Long id) {
         memberService.delete(id);

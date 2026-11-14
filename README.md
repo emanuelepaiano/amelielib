@@ -17,6 +17,14 @@ spring-controller/
 │   │   ├── BookRepository.java
 │   │   ├── MemberRepository.java
 │   │   └── LoanRepository.java
+│   ├── dto/
+│   │   ├── BookRequest.java, BookResponse.java
+│   │   ├── MemberRequest.java, MemberResponse.java
+│   │   └── LoanRequest.java, LoanResponse.java
+│   ├── exception/
+│   │   ├── ResourceNotFoundException.java
+│   │   ├── BusinessException.java
+│   │   └── GlobalExceptionHandler.java
 │   ├── service/
 │   │   ├── BookService.java
 │   │   ├── MemberService.java
@@ -76,9 +84,10 @@ spring-controller/
 | Metodo | Endpoint | Descrizione |
 |--------|----------|-------------|
 | GET | `/api/loans` | Elenco di tutti i prestiti |
+| GET | `/api/loans/{id}` | Ottieni un prestito per ID |
 | POST | `/api/loans` | Crea un nuovo prestito (check-out) |
-| POST `/api/loans/{id}/return` | Restituisci un prestito |
-| GET `/api/loans/member/{name}` | Prestiti per iscritto |
+| POST | `/api/loans/{id}/return` | Restituisci un prestito |
+| GET | `/api/loans/member/{name}` | Prestiti per iscritto (alias, deprecato) |
 
 **Esempio POST prestito:**
 ```json
@@ -90,6 +99,26 @@ spring-controller/
   "dueDate": "2024-02-15"
 }
 ```
+
+## Risposte di errore
+
+Gli errori sono gestiti centralmente da un `@RestControllerAdvice` (`GlobalExceptionHandler` nel package `exception/`).
+Le risposte di errore usano sempre questo formato JSON:
+
+```json
+{
+  "timestamp": "2026-11-14T12:00:00.000000",
+  "status": 404,
+  "error": "Not Found",
+  "message": "Libro non trovato con ID 999"
+}
+```
+
+| Stato | Causa |
+|-------|-------|
+| 400 | Violazione di una regola di business (es. libro già in prestito, prestito già restituito) |
+| 404 | Risorsa inesistente (libro, iscritto o prestito con ID non presente) |
+| 500 | Errore interno imprevisto |
 
 ## Documentazione Swagger/OpenAPI
 

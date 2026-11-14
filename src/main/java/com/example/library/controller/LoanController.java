@@ -1,8 +1,8 @@
 package com.example.library.controller;
 
-import com.example.library.model.Loan;
+import com.example.library.dto.LoanRequest;
+import com.example.library.dto.LoanResponse;
 import com.example.library.service.LoanService;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -13,53 +13,43 @@ import java.util.List;
 @RequestMapping("/api/loans")
 public class LoanController {
 
-    @Autowired
-    private LoanService loanService;
+    private final LoanService loanService;
 
-    // GET /api/loans - list all loans
+    // T1.3: constructor injection, nessun @Autowired sui campi
+    public LoanController(LoanService loanService) {
+        this.loanService = loanService;
+    }
+
+    // GET /api/loans - elenco di tutti i prestiti
     @GetMapping
-    public ResponseEntity<List<Loan>> getAllLoans() {
+    public ResponseEntity<List<LoanResponse>> getAllLoans() {
         return ResponseEntity.ok(loanService.findAll());
     }
 
-    // GET /api/loans/{id} - get a single loan by ID
+    // GET /api/loans/{id} - singolo prestito per ID
     @GetMapping("/{id}")
-    public ResponseEntity<Loan> getLoanById(@PathVariable Long id) {
-        Loan loan = loanService.findById(id);
-        if (loan == null) {
-            return ResponseEntity.notFound().build();
-        }
-        return ResponseEntity.ok(loan);
+    public ResponseEntity<LoanResponse> getLoanById(@PathVariable Long id) {
+        return ResponseEntity.ok(loanService.findById(id));
     }
 
-    // POST /api/loans - create a new loan
+    // POST /api/loans - crea un nuovo prestito (check-out)
+    // T1.4: nessun try/catch — gli errori sono gestiti dal GlobalExceptionHandler
     @PostMapping
-    public ResponseEntity<Loan> createLoan(@RequestBody Loan loan) {
-        try {
-            Loan saved = loanService.save(loan);
-            return ResponseEntity.status(HttpStatus.CREATED).body(saved);
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().build();
-        }
+    public ResponseEntity<LoanResponse> createLoan(@RequestBody LoanRequest loan) {
+        LoanResponse saved = loanService.save(loan);
+        return ResponseEntity.status(HttpStatus.CREATED).body(saved);
     }
 
-    // POST /api/loans/{id/return} - return a loan
+    // POST /api/loans/{id}/return - restituisce un prestito
+    // T1.4: nessun try/catch — gli errori sono gestiti dal GlobalExceptionHandler
     @PostMapping("/{id}/return")
-    public ResponseEntity<Loan> returnLoan(@PathVariable Long id) {
-        try {
-            Loan returned = loanService.returnLoan(id);
-            if (returned == null) {
-                return ResponseEntity.notFound().build();
-            }
-            return ResponseEntity.ok(returned);
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().build();
-        }
+    public ResponseEntity<LoanResponse> returnLoan(@PathVariable Long id) {
+        return ResponseEntity.ok(loanService.returnLoan(id));
     }
 
-    // GET /api/loans/member/{name} - loans by member name
+    // GET /api/loans/member/{name} - prestiti per nome dell'iscritto (alias, rimosso in M5)
     @GetMapping("/member/{name}")
-    public ResponseEntity<List<Loan>> getLoansByMember(@PathVariable String name) {
+    public ResponseEntity<List<LoanResponse>> getLoansByMember(@PathVariable String name) {
         return ResponseEntity.ok(loanService.findByMember(name));
     }
 }
