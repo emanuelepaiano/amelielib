@@ -89,16 +89,18 @@ M0 baseline ──► M1 refactor ──► M2 dominio ──► M3 test ──�
 **Obiettivo**: il comportamento è bloccato da test; `mvn test` è il gate per ogni modifica futura.
 
 ### Task
-- [ ] **T3.1** (B-16): `spring-boot-starter-test` in `pom.xml`; directory `src/test/java`
-- [ ] **T3.2**: unit test dei service (Mockito) — copertura di tutte le regole di M2: check-out/return atomici, conflitti, validationi di dominio, overdue
-- [ ] **T3.3**: test di slice dei repository (`@DataJpaTest`) — query di ricerca, `findActiveByBookId`, `findAllByActive`
-- [ ] **T3.4**: test di integrazione API (`@SpringBootTest` + `MockMvc`) — un percorso per endpoint: 200/201, 400, 404 con body JSON atteso
-- [ ] **T3.5**: `jacoco` opzionale in `pom.xml`; soglia suggerita: ≥ 80% line coverage sui service
+- [x] **T3.1** (B-16): `spring-boot-starter-test` in `pom.xml`; directory `src/test/java` ✅ S9
+- [x] **T3.2**: unit test dei service (Mockito) — copertura di tutte le regole di M2: check-out/return atomici, conflitti, validationi di dominio, overdue ✅ S9
+- [x] **T3.3**: test di slice dei repository (`@DataJpaTest`) — query di ricerca, `findActiveByBookId`, `findAllByActive` ✅ S9
+- [x] **T3.4**: test di integrazione API (`@SpringBootTest` + `MockMvc`) — un percorso per endpoint: 200/201, 400, 404 con body JSON atteso ✅ S9
+- [x] **T3.5**: `jacoco` opzionale in `pom.xml`; soglia suggerita: ≥ 80% line coverage sui service ✅ S9
 
 ### Criteri di accettazione
-- [ ] `mvn test` verde, 0 fallimenti
-- [ ] Ogni regola di business di M2 ha almeno un test nominativo
-- [ ] Il percorso E2E "libro → iscritto → check-out → return" è un test eseguibile
+- [x] `mvn test` verde, 0 fallimenti
+- [x] Ogni regola di business di M2 ha almeno un test nominativo
+- [x] Il percorso E2E "libro → iscritto → check-out → return" è un test eseguibile
+
+> **Milestone M3: CHIUSA** (verificata in sessione S9, 2026-11-14: `mvn verify` verde — 62 test, 0 fallimenti; unit test service (32), slice repository (13), integrazione API (17); JaCoCo line coverage sui service **97,1%** (≥ 80% soglia, check eseguito in fase `verify`; report `target/site/jacoco/index.html`). Test nominativi per ogni regola M2: `loanCheckoutReturnE2E_sincronizzaStati`, conflitti/validazioni, guard delete, overdue, filtri/paginazione.)
 
 **Dipendenze**: M2. **Stima**: 1-2 sessioni.
 

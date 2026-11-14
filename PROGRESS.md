@@ -1,13 +1,13 @@
 # PROGRESS — Stato attuale del progetto
 
-> Aggiornato: **2026-11-14** — sessione S8 (M2: T2.1–T2.6, milestone chiusa).
+> Aggiornato: **2026-11-14** — sessione S9 (M3: T3.1–T3.5, milestone chiusa).
 > Regola: ogni sessione aggiorna questo file (nuova riga in §3 + stato task) prima di terminare.
 
 ## 1. Inventario dei file
 
 | File | Ruolo | Stato |
 |---|---|---|
-| `pom.xml` | Build, dipendenze | ⚠️ `spring-boot-starter-parent` (S3) + `starter-validation` (S7); manca `starter-test`, `actuator` |
+| `pom.xml` | Build, dipendenze | ⚠️ `spring-boot-starter-parent` (S3) + `starter-validation` (S7) + `starter-test` e JaCoCo (S9); manca `actuator` |
 | `LibraryApplication.java` | Entry point | ✅ OK |
 | `model/Book.java` | Entità libro | ✅ `status` come enum `BookStatus`, `@Enumerated(STRING)` (S4) |
 | `model/Member.java` | Entità iscritto | ✅ `@Entity` (S3) |
@@ -33,9 +33,12 @@
 | `swagger.yaml` | Spec OpenAPI statica | ⚠️ **non collegata a springdoc** (non viene usata dall'app); allineata a M2 (S8), da eliminare in M5 |
 | `README.md` / `docs.html` | Documentazione | ✅ allineate a M2 (S8); da consolidare in M5 (docs.html → redirect) |
 | `.gitignore` | Esclusioni repo | ✅ creato S3 (`target/`, `.DS_Store`, `data/`, IDE) |
-| — | Test, Docker, CI, repository git | 🔴 **assenti** |
+| `src/test/.../service/*Test` | Unit test service (Mockito) | ✅ creati S9: LoanServiceTest (15), BookServiceTest (9), MemberServiceTest (8) |
+| `src/test/.../repository/*Test` | Test slice `@DataJpaTest` | ✅ creati S9: LoanRepositoryTest (7), BookRepositoryTest (4), MemberRepositoryTest (2) |
+| `src/test/.../api/LibraryApiIntegrationTest` | Test integrazione `@SpringBootTest`+MockMvc | ✅ creato S9: 17 test, un percorso per endpoint |
+| — | Docker, CI | 🔴 **assenti** (M4/M5) |
 
-**Stato complessivo: 🟢 COMPILA E AVVIA** — M0 chiusa (S3), **M1 chiusa (S7)**, **M2 chiusa (S8)**. Restano i defetti M3–M5 (B-15…B-18, vedi §2).
+**Stato complessivo: 🟢 COMPILA E AVVIA, TESTATO** — M0 chiusa (S3), M1 chiusa (S7), M2 chiusa (S8), **M3 chiusa (S9)**: 62 test verdi, line coverage service 97,1%. Restano i defetti M4–M5 (B-15…B-18, vedi §2).
 
 ## 2. Defetti noti (in ordine di gravità)
 
@@ -56,7 +59,7 @@
 | B-13 | 🟡 qualità | `MemberService.java:46-50` | `findActive` = `findAll()` + filtro Java (carica tutto, non scala) | M1 | ✅ risolto S7 (`MemberRepository.findAllByActive(true)`, delega nel service) |
 | B-14 | 🟡 qualità | `BookService.java:28-29` | `update` con 7 parametri singoli: fragilità e firma illeggibile | M1 | ✅ risolto S7 (`update(Long, BookRequest)`) |
 | B-15 | 🟡 docs | `swagger.yaml`, `docs.html`, `README.md` | Spec statica non usata da springdoc; `docs.html`/README incompleti (manca `GET /api/loans/{id}`, alcuni DELETE); `docs.html` cita "OpenAPI 3.0.1", springdoc genera 3.0.x | M5 | 🔴 aperto |
-| B-16 | 🟡 dev | `pom.xml` | Nessun `spring-boot-starter-test`, nessun test `src/test` | M3 | 🔴 aperto |
+| B-16 | 🟡 dev | `pom.xml` | Nessun `spring-boot-starter-test`, nessun test `src/test` | M3 | ✅ risolto S9 (`starter-test`, 62 test in `src/test`, `mvn test` verde) |
 | B-17 | 🟡 dev | — | `.gitignore` creato in S3; resta `git init` + commit + tag `v1.0.0` | M5 | 🟡 parziale |
 | B-18 | 🟡 deploy | — | Nessun Dockerfile/compose; H2 in-memory: i dati spariscono a ogni restart del container | M4 | 🔴 aperto |
 | B-19 | 🟡 tipizzazione | `Book` (docs), `publishedDate` | Nelle doc la data è stringa; `Member.registrationDate` è `LocalDate`: incoerente | M1 | ✅ risolto S7 — `LocalDate` end-to-end (entità, DTO, JSON ISO-8601); formato date documentato nel README (S7) |
@@ -75,6 +78,7 @@
 | 2026-11-14 | S5 (M1 refactor) | **T1.3**: constructor injection in tutti i 3 service e 3 controller, nessun `@Autowired` sui campi. **T1.4**: nuovo package `exception/` — `ResourceNotFoundException` (404), `BusinessException` (400), `GlobalExceptionHandler` (`@RestControllerAdvice`) con body JSON `{timestamp, status, error, message}`; i service lanciano le eccezioni di dominio al posto di restituire `null`, i controller non fanno più `try/catch` né null-check. Note di comportamento: `DELETE` di risorsa inesistente ora risponde 404 (prima 204) e i corpi di errore 400/404 sono ora JSON strutturati (prima corpo vuoto o 500). Build verde, app avviata, smoke test via curl: 404 libri/iscritti/prestiti con body JSON, 400 doppio prestito e doppio return, 200 invariato campo per campo. Doc aggiornate nella stessa sessione (README + swagger.yaml: schema `ErrorResponse`). | ✅ |
 | 2026-11-14 | S6 (processo) | Aggiunta convenzione di git flow (AGENTS.md §7 "Flusso branch per milestone" + §8 regola d'oro + vincolo in PROMPT.md): ogni milestone si sviluppa su branch `features/implementazione_mX` staccato da `develop`, commit solo lì, merge in `develop` solo a build e criteri di accettazione verificati; `develop` sempre compilabile. Nota: M1 era stata completata su `features/m1` (pre-naming unificato). | ✅ |
 | 2026-11-14 | S7 (M1 refactor) | **M1 completata e chiusa** sul branch `features/implementazione_m1` (staccato da `develop`, poi merge): **T1.5** — `spring-boot-starter-validation` in `pom.xml`, `@NotBlank`/`@Email`/`@NotNull` sui DTO, `@Valid` sui body, nuovo handler `MethodArgumentNotValidException` → 400 JSON nel `GlobalExceptionHandler`. **T1.6** — `BookService.update(Long, BookRequest)` (B-14). **T1.7** — `MemberRepository.findAllByActive(true)` + delega in `MemberService.findActive` (B-13). **T1.8** — `@Transactional` sui metodi writer dei 3 service. **T1.9** — `LocalDate` end-to-end già in codice; formato date (ISO-8601 `yyyy-MM-dd`) documentato nel README; swagger.yaml già allineato (`format: date`). Smoke test via curl: 201/200/204/404/400 tutti con i body JSON attesi, JSON in/out identico campo per campo, Swagger UI UP. Nota: l'utente ha chiesto di procedere in autonomia su tutte le milestone, derogando al limite "max 2 task per sessione" del PROMPT.md per questa sessione. | ✅ |
+| 2026-11-14 | S9 (M3 test) | **M3 completata e chiusa** sul branch `features/implementazione_m3` (staccato da `develop`, poi merge). **T3.1** (B-16): `spring-boot-starter-test` in `pom.xml` + `src/test/java`. **T3.2**: unit test Mockito — LoanServiceTest (15: check-out atomico con sincronizzazione stato, date di default, 404 libro/iscritto, iscritto inattivo, libro non disponibile, return, doppio return, overdue true/false/returned, findByMemberId, alias per nome, filtri status/overdue), BookServiceTest (9: guard delete, 404, update via DTO, filtri/paginazione), MemberServiceTest (8: default save, guard delete, findActive, 404, update). **T3.3**: slice `@DataJpaTest` — LoanRepositoryTest (7: findActiveByBookId, findAllByMemberId/In, findAllByStatusAndDueDateBefore, pagina per stato), BookRepositoryTest (4: Specification title/status/combinato/paginazione), MemberRepositoryTest (2: findAllByActive true/false). **T3.4**: `LibraryApiIntegrationTest` (@SpringBootTest + MockMvc, 17 test): CRUD books/members con 201/200/204/404 JSON, validazione 400, guard delete 400, scenario E2E check-out/return con verifica stati e date di default, conflitti prestito, overdue + filtri, 400 su enum param invalido, alias deprecato. Nota: il DB H2 è condiviso tra i test nella stessa context → gli asserzioni usano token univoci per test e confronti relativi, non conteggi assoluti. **T3.5**: JaCoCo in `pom.xml` (report + check ≥ 80% line sui service): coverage effettiva **97,1%** (168/173 righe). `mvn verify` verde: 62 test, 0 fallimenti. | ✅ |
 | 2026-11-14 | S8 (M2 dominio) | **M2 completata e chiusa** sul branch `features/implementazione_m2` (staccato da `develop`, poi merge). **T2.1** (B-9): `Loan` riferisce `bookId`/`memberId`, eliminati `bookTitle`/`memberName` dal DB; `LoanResponse` arricchito in lettura (batch `findAllById`); nuovo endpoint `GET /api/members/{id}/loans`, alias `GET /api/loans/member/{name}` marcato `@Deprecated` (rimozione in M5); `LoanRequest` = `bookId`/`memberId` (+ date opzionali: checkout default oggi, dueDate default +14gg). **T2.2** (B-7): check-out atomico (libro `AVAILABLE` → `CHECKED_OUT` + prestito `PENDING` in una transazione); return → libro `AVAILABLE` + `returnDate` nella stessa transazione. **T2.3** (B-8): 404 libro/iscritto assente, 400 iscritto inattivo, 400 libro non disponibile. **T2.4**: campo `overdue` su `LoanResponse` (PENDING e `dueDate < today`); `GET /api/loans?status=&overdue=true&page=&size=` (overdue: query `findAllByStatusAndDueDateBefore` + paginazione in memoria via `PageImpl`). **T2.5**: `DELETE` libro/iscritto con prestiti `PENDING` → 400. **T2.6**: paginazione+filtri — books (`title`, `status`), members (`firstName`, `lastName`, `active`) via `JpaSpecificationExecutor`; loans (`status`, `overdue`). Le liste restituiscono `Page` JSON (cambia il formato rispetto a M1, ammesso da M2: "gli endpoint si normalizzano"). Handler `MethodArgumentTypeMismatchException` → 400 per enum invalidi nei query param. Doc allineate nella stessa sessione (README, swagger.yaml — incluso il path mancante `GET /api/loans/{id}`, docs.html). Scenario E2E via curl: libro → iscritto → check-out (CHECKED_OUT) → return (AVAILABLE); doppio prestito/return, libri/iscritti assenti, iscritto inattivo, delete con prestiti → tutti gli stati HTTP attesi. | ✅ |
 
 ## 4. Prossimi passi (ordine vincolato da MILESTONES.md)
@@ -82,7 +86,7 @@
 1. ~~**M0 — Baseline compilabile**~~ ✅ chiusa (S3).
 2. ~~**M1 — Refactor strutturale**~~ ✅ chiusa (S7): tutti i task T1.1–T1.9 completati.
 3. ~~**M2 — Logica di dominio**~~ ✅ chiusa (S8): stati sincronizzati, riferimenti `bookId`/`memberId`, overdue, paginazione/filtri.
-4. **M3 — Test**: `starter-test`, unit + integration, `mvn test` verde.
+4. ~~**M3 — Test**~~ ✅ chiusa (S9): 62 test verdi (`mvn test`), JaCoCo 97,1% sui service.
 5. **M4 — Docker**: Dockerfile multi-stage, compose, actuator health, persistenza dati.
 6. **M5 — Doc e release**: README, spec allineata, `.gitignore`, git init.
 
