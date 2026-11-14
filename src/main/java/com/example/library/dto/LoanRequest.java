@@ -6,15 +6,17 @@ import java.time.LocalDate;
 
 /**
  * Corpo di richiesta per creare un prestito (check-out).
- * I campi extra eventualmente presenti nel body (es. id, status, returnDate)
- * sono ignorati per compatibilità con i vecchi clienti.
- * Le date sono ISO-8601 (yyyy-MM-dd), deseralizzate in {@link LocalDate}.
+ * Il prestito riferisce libro e iscritto per ID: titoli e nomi non sono più
+ * inviati (vengono derivati in lettura, vedi T2.1). I campi extra del body
+ * (es. id, status, returnDate, bookTitle, memberName) sono ignorati per
+ * compatibilità con i vecchi clienti.
+ * Date opzionali: senza `checkoutDate` si usa oggi; senza `dueDate` si usa
+ * checkout + 14 giorni. Le date sono ISO-8601 (yyyy-MM-dd).
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record LoanRequest(
         @NotNull Long bookId,
-        String bookTitle,
-        String memberName,
+        @NotNull Long memberId,
         LocalDate checkoutDate,
         LocalDate dueDate) {
 }

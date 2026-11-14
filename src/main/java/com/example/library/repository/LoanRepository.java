@@ -1,10 +1,15 @@
 package com.example.library.repository;
 
 import com.example.library.model.Loan;
+import com.example.library.model.LoanStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -15,6 +20,15 @@ public interface LoanRepository extends JpaRepository<Loan, Long> {
            "AND l.status = com.example.library.model.LoanStatus.PENDING")
     Optional<Loan> findActiveByBookId(Long bookId);
 
-    @Query("SELECT l FROM Loan l WHERE l.memberName LIKE CONCAT('%', :name, '%')")
-    List<Loan> findByMemberNameContaining(String name);
+    // T2.1: prestiti di un iscritto (per il nuovo endpoint GET /api/members/{id}/loans)
+    List<Loan> findAllByMemberId(Long memberId);
+
+    // T2.1: prestiti di un insieme di iscritti (usato dall'alias deprecato per nome)
+    List<Loan> findAllByMemberIdIn(Collection<Long> memberIds);
+
+    // T2.4: prestiti in ritardo (PENDING con scadenza passata)
+    List<Loan> findAllByStatusAndDueDateBefore(LoanStatus status, LocalDate dueDate);
+
+    // T2.6: pagina di prestiti filtrata per stato
+    Page<Loan> findAllByStatus(LoanStatus status, Pageable pageable);
 }

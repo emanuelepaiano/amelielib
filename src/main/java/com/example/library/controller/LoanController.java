@@ -2,8 +2,10 @@ package com.example.library.controller;
 
 import com.example.library.dto.LoanRequest;
 import com.example.library.dto.LoanResponse;
+import com.example.library.model.LoanStatus;
 import com.example.library.service.LoanService;
 import jakarta.validation.Valid;
+import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -21,10 +23,14 @@ public class LoanController {
         this.loanService = loanService;
     }
 
-    // GET /api/loans - elenco di tutti i prestiti
+    // T2.4/T2.6: GET /api/loans?status=&overdue=&page=&size=
     @GetMapping
-    public ResponseEntity<List<LoanResponse>> getAllLoans() {
-        return ResponseEntity.ok(loanService.findAll());
+    public ResponseEntity<Page<LoanResponse>> getAllLoans(
+            @RequestParam(required = false) LoanStatus status,
+            @RequestParam(required = false) Boolean overdue,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        return ResponseEntity.ok(loanService.findAll(status, overdue, page, size));
     }
 
     // GET /api/loans/{id} - singolo prestito per ID
@@ -48,7 +54,9 @@ public class LoanController {
         return ResponseEntity.ok(loanService.returnLoan(id));
     }
 
-    // GET /api/loans/member/{name} - prestiti per nome dell'iscritto (alias, rimosso in M5)
+    // T2.1: DEPRECATO — l'endpoint sostitutivo è GET /api/members/{id}/loans.
+    // Mantenuto per compatibilità e rimosso in M5.
+    @Deprecated
     @GetMapping("/member/{name}")
     public ResponseEntity<List<LoanResponse>> getLoansByMember(@PathVariable String name) {
         return ResponseEntity.ok(loanService.findByMember(name));
