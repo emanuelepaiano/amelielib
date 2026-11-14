@@ -8,6 +8,7 @@ import com.example.library.model.Loan;
 import com.example.library.model.LoanStatus;
 import com.example.library.repository.LoanRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -32,6 +33,8 @@ public class LoanService {
                 .orElseThrow(() -> new ResourceNotFoundException("Prestito non trovato con ID " + id));
     }
 
+    // T1.8: transazione sui metodi writer
+    @Transactional
     public LoanResponse save(LoanRequest request) {
         // Verifica: il libro non deve avere già un prestito attivo
         Optional<Loan> existing = loanRepository.findActiveByBookId(request.bookId());
@@ -44,6 +47,7 @@ public class LoanService {
         return toResponse(loanRepository.save(loan));
     }
 
+    @Transactional
     public LoanResponse returnLoan(Long id) {
         Loan loan = loanRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Prestito non trovato con ID " + id));
