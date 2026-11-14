@@ -4,14 +4,15 @@ import com.example.library.dto.LoanRequest;
 import com.example.library.dto.LoanResponse;
 import com.example.library.model.LoanStatus;
 import com.example.library.service.LoanService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
-
+@Tag(name = "Prestiti", description = "Check-out e restituzione dei libri, con stato sincronizzato sul libro")
 @RestController
 @RequestMapping("/api/loans")
 public class LoanController {
@@ -24,6 +25,7 @@ public class LoanController {
     }
 
     // T2.4/T2.6: GET /api/loans?status=&overdue=&page=&size=
+    @Operation(summary = "Elenco prestiti (paginato)", description = "Filtri: status (PENDING, RETURNED), overdue=true (solo PENDING con dueDate nel passato). Parametri di pagina: page (default 0), size (default 10).")
     @GetMapping
     public ResponseEntity<Page<LoanResponse>> getAllLoans(
             @RequestParam(required = false) LoanStatus status,
@@ -34,6 +36,7 @@ public class LoanController {
     }
 
     // GET /api/loans/{id} - singolo prestito per ID
+    @Operation(summary = "Prestito per ID", description = "Arricchito con titolo del libro, nome dell'iscritto e flag overdue.")
     @GetMapping("/{id}")
     public ResponseEntity<LoanResponse> getLoanById(@PathVariable Long id) {
         return ResponseEntity.ok(loanService.findById(id));
@@ -41,6 +44,7 @@ public class LoanController {
 
     // POST /api/loans - crea un nuovo prestito (check-out)
     // T1.4: nessun try/catch — gli errori sono gestiti dal GlobalExceptionHandler
+    @Operation(summary = "Check-out (crea un prestito)", description = "body: bookId e memberId obbligatori; checkoutDate di default oggi, dueDate di default oggi+14 giorni. Il libro passa ad AVAILABLE→CHECKED_OUT. 404 se libro/iscritto assenti, 400 se iscritto inattivo o libro già in prestito.")
     @PostMapping
     public ResponseEntity<LoanResponse> createLoan(@Valid @RequestBody LoanRequest loan) {
         LoanResponse saved = loanService.save(loan);
@@ -49,16 +53,10 @@ public class LoanController {
 
     // POST /api/loans/{id}/return - restituisce un prestito
     // T1.4: nessun try/catch — gli errori sono gestiti dal GlobalExceptionHandler
+    @Operation(summary = "Restituzione", description = "Imposta returnDate e riporta il libro ad AVAILABLE. 400 se il prestito è già stato restituito.")
     @PostMapping("/{id}/return")
     public ResponseEntity<LoanResponse> returnLoan(@PathVariable Long id) {
         return ResponseEntity.ok(loanService.returnLoan(id));
     }
 
-    // T2.1: DEPRECATO — l'endpoint sostitutivo è GET /api/members/{id}/loans.
-    // Mantenuto per compatibilità e rimosso in M5.
-    @Deprecated
-    @GetMapping("/member/{name}")
-    public ResponseEntity<List<LoanResponse>> getLoansByMember(@PathVariable String name) {
-        return ResponseEntity.ok(loanService.findByMember(name));
-    }
 }

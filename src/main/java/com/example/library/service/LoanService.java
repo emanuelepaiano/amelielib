@@ -117,20 +117,6 @@ public class LoanService {
         return enrich(loanRepository.findAllByMemberId(memberId));
     }
 
-    // T2.1: alias deprecato per nome (rimosso in M5): risolve gli iscritti
-    // il cui nome completo contiene il termine, poi i loro prestiti.
-    public List<LoanResponse> findByMember(String name) {
-        String term = name.toLowerCase();
-        List<Long> memberIds = memberRepository.findAll().stream()
-                .filter(m -> fullName(m).toLowerCase().contains(term))
-                .map(Member::getId)
-                .toList();
-        if (memberIds.isEmpty()) {
-            return List.of();
-        }
-        return enrich(loanRepository.findAllByMemberIdIn(memberIds));
-    }
-
     private Page<LoanResponse> sliceToPage(List<Loan> loans, Pageable pageable) {
         int from = (int) Math.min((long) pageable.getPageNumber() * pageable.getPageSize(), loans.size());
         int to = (int) Math.min(from + (long) pageable.getPageSize(), loans.size());
