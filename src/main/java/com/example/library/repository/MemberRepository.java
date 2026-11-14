@@ -2,12 +2,13 @@ package com.example.library.repository;
 
 import com.example.library.model.Member;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
 
 @Repository
-public interface MemberRepository extends JpaRepository<Member, Long> {
+public interface MemberRepository extends JpaRepository<Member, Long>, JpaSpecificationExecutor<Member> {
     // T1.7: la selezione degli iscritti attivi avviene a livello di query (B-13)
     List<Member> findAllByActive(boolean active);
 }

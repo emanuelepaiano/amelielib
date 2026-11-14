@@ -2,27 +2,60 @@ package com.example.library.service;
 
 import com.example.library.dto.MemberRequest;
 import com.example.library.dto.MemberResponse;
+import com.example.library.exception.BusinessException;
 import com.example.library.exception.ResourceNotFoundException;
+import com.example.library.model.LoanStatus;
 import com.example.library.model.Member;
+import com.example.library.repository.LoanRepository;
 import com.example.library.repository.MemberRepository;
+import jakarta.persistence.criteria.Predicate;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
 public class MemberService {
 
     private final MemberRepository memberRepository;
+    private final LoanRepository loanRepository;
 
     // T1.3: constructor injection, nessun @Autowired sui campi
-    public MemberService(MemberRepository memberRepository) {
+    public MemberService(MemberRepository memberRepository, LoanRepository loanRepository) {
         this.memberRepository = memberRepository;
+        this.loanRepository = loanRepository;
     }
 
-    public List<MemberResponse> findAll() {
-        return memberRepository.findAll().stream().map(this::toResponse).toList();
+    // T2.6: ricerca con filtri (firstName/lastName contiene, active) e paginazione
+    public Page<MemberResponse> findAll(String firstName, String lastName, Boolean active,
+                                        int page, int size) {
+        Specification<Member> spec = buildSpecification(firstName, lastName, active);
+        Page<Member> members = memberRepository.findAll(spec, PageRequest.of(page, size));
+        return members.map(this::toResponse);
+    }
+
+    private Specification<Member> buildSpecification(String firstName, String lastName, Boolean active) {
+        return (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            if (firstName != null && !firstName.isBlank()) {
+                predicates.add(cb.like(cb.lower(root.get("firstName")),
+                        "%" + firstName.trim().toLowerCase() + "%"));
+            }
+            if (lastName != null && !lastName.isBlank()) {
+                predicates.add(cb.like(cb.lower(root.get("lastName")),
+                        "%" + lastName.trim().toLowerCase() + "%"));
+            }
+            if (active != null) {
+                predicates.add(cb.equal(root.get("active"), active));
+            }
+            return predicates.isEmpty() ? cb.conjunction()
+                    : cb.and(predicates.toArray(new Predicate[0]));
+        };
     }
 
     public MemberResponse findById(Long id) {
@@ -47,7 +80,7 @@ public class MemberService {
 
     @Transactional
     public MemberResponse update(Long id, String firstName, String lastName,
-                                 String email, String phone) {
+                                  String email, String phone) {
         Member member = memberRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Iscritto non trovato con ID " + id));
         member.setFirstName(firstName);
@@ -57,10 +90,17 @@ public class MemberService {
         return toResponse(memberRepository.save(member));
     }
 
+    // T2.5: un iscritto con prestiti attivi (PENDING) non può essere eliminato
     @Transactional
     public void delete(Long id) {
         if (!memberRepository.existsById(id)) {
             throw new ResourceNotFoundException("Iscritto non trovato con ID " + id);
+        }
+        boolean hasActiveLoan = loanRepository.findAllByMemberId(id).stream()
+                .anyMatch(loan -> loan.getStatus() == LoanStatus.PENDING);
+        if (hasActiveLoan) {
+            throw new BusinessException(
+                    "Impossibile eliminare l'iscritto con ID " + id + ": ha prestiti in corso.");
         }
         memberRepository.deleteById(id);
     }

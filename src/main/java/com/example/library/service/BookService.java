@@ -2,26 +2,54 @@ package com.example.library.service;
 
 import com.example.library.dto.BookRequest;
 import com.example.library.dto.BookResponse;
+import com.example.library.exception.BusinessException;
 import com.example.library.exception.ResourceNotFoundException;
 import com.example.library.model.Book;
+import com.example.library.model.BookStatus;
 import com.example.library.repository.BookRepository;
+import com.example.library.repository.LoanRepository;
+import jakarta.persistence.criteria.Predicate;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
 public class BookService {
 
     private final BookRepository bookRepository;
+    private final LoanRepository loanRepository;
 
     // T1.3: constructor injection, nessun @Autowired sui campi
-    public BookService(BookRepository bookRepository) {
+    public BookService(BookRepository bookRepository, LoanRepository loanRepository) {
         this.bookRepository = bookRepository;
+        this.loanRepository = loanRepository;
     }
 
-    public List<BookResponse> findAll() {
-        return bookRepository.findAll().stream().map(this::toResponse).toList();
+    // T2.6: ricerca con filtri (title contiene, status) e paginazione
+    public Page<BookResponse> findAll(String title, BookStatus status, int page, int size) {
+        Specification<Book> spec = buildSpecification(title, status);
+        Page<Book> books = bookRepository.findAll(spec, PageRequest.of(page, size));
+        return books.map(this::toResponse);
+    }
+
+    private Specification<Book> buildSpecification(String title, BookStatus status) {
+        return (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            if (title != null && !title.isBlank()) {
+                predicates.add(cb.like(cb.lower(root.get("title")),
+                        "%" + title.trim().toLowerCase() + "%"));
+            }
+            if (status != null) {
+                predicates.add(cb.equal(root.get("status"), status));
+            }
+            return predicates.isEmpty() ? cb.conjunction()
+                    : cb.and(predicates.toArray(new Predicate[0]));
+        };
     }
 
     public BookResponse findById(Long id) {
@@ -51,10 +79,15 @@ public class BookService {
         return toResponse(bookRepository.save(book));
     }
 
+    // T2.5: un libro con prestiti attivi (PENDING) non può essere eliminato
     @Transactional
     public void delete(Long id) {
         if (!bookRepository.existsById(id)) {
             throw new ResourceNotFoundException("Libro non trovato con ID " + id);
+        }
+        if (loanRepository.findActiveByBookId(id).isPresent()) {
+            throw new BusinessException(
+                    "Impossibile eliminare il libro con ID " + id + ": ha prestiti in corso.");
         }
         bookRepository.deleteById(id);
     }
