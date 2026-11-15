@@ -84,17 +84,7 @@ export function LoansPage() {
             <option value="yes">Solo scaduti</option>
           </Select>
         </div>
-        <Button
-          onClick={() => {
-            const avail = books.data?.content?.filter(b => b.status === 'AVAILABLE') ?? []
-            const act = members.data ?? []
-            if (!avail.length || !act.length) {
-              toast('Nessun prestito possibile', 'Mancano libri disponibili o iscritti attivi.', 'error')
-              return
-            }
-            setShowNew(true)
-          }}
-        >
+        <Button onClick={() => setShowNew(true)}>
           <IconPlus size={14} /> Nuovo prestito
         </Button>
       </div>
@@ -178,7 +168,8 @@ export function LoansPage() {
           key="new"
           ref={formRef}
           books={books.data?.content?.filter(b => b.status === 'AVAILABLE') ?? []}
-          members={members.data ?? []}
+          members={members.data?.content ?? []}
+          loading={books.isPending || members.isPending}
           onSubmit={payload =>
             mutations.create.mutate(payload, {
               onSuccess: res => {
@@ -199,7 +190,7 @@ export function LoansPage() {
           <Button variant="outline" onClick={() => setShowNew(false)}>
             Annulla
           </Button>
-          <Button disabled={mutations.create.isPending} onClick={() => formRef.current?.submit()}>
+          <Button disabled={mutations.create.isPending || books.isPending || members.isPending} onClick={() => formRef.current?.submit()}>
             Consegna
           </Button>
         </DialogFoot>
@@ -223,9 +214,10 @@ const LoanForm = forwardRef<
   {
     books: Book[]
     members: Member[]
+    loading: boolean
     onSubmit: (payload: LoanReq) => void
   }
->(function LoanForm({ books, members, onSubmit }, ref) {
+>(function LoanForm({ books, members, loading, onSubmit }, ref) {
   const { toast } = useToast()
   const [bookId, setBookId] = useState<string>('')
   const [memberId, setMemberId] = useState<string>('')
@@ -243,10 +235,18 @@ const LoanForm = forwardRef<
     }
   }))
 
+  const emptyHint = (list: unknown[], label: string) =>
+    list.length === 0 && !loading ? `Nessun ${label} al momento.` : undefined
+
   return (
     <DialogBody>
-      <Field label="Libro" required hint="Vengono elencati solo i libri nello stato <b>AVAILABLE</b>.">
+      <Field
+        label="Libro"
+        required
+        hint={emptyHint(books, 'libro disponibile') ?? 'Vengono elencati solo i libri nello stato <b>AVAILABLE</b>.'}
+      >
         <Select value={bookId} onChange={e => setBookId(e.target.value)}>
+          {loading && books.length === 0 ? <option value="" disabled>Caricamento…</option> : null}
           {books.map(b => (
             <option key={b.id} value={b.id ?? 0}>
               {b.title} — {b.author}
@@ -254,8 +254,13 @@ const LoanForm = forwardRef<
           ))}
         </Select>
       </Field>
-      <Field label="Iscritto" required hint="Vengono elencati solo gli iscritti <b>attivi</b>.">
+      <Field
+        label="Iscritto"
+        required
+        hint={emptyHint(members, 'iscritto attivo') ?? 'Vengono elencati solo gli iscritti <b>attivi</b>.'}
+      >
         <Select value={memberId} onChange={e => setMemberId(e.target.value)}>
+          {loading && members.length === 0 ? <option value="" disabled>Caricamento…</option> : null}
           {members.map(m => (
             <option key={m.id} value={m.id ?? 0}>
               {m.firstName} {m.lastName}

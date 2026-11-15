@@ -5,7 +5,7 @@
 
 ## 1. Contesto
 
-**spring-controller** è un'API REST Spring Boot che gestisce una biblioteca: libri, iscritti (members) e prestiti (loans). Stato attuale: **🟢 v1.0.0 rilasciata** (M0–M5 chiuse, tag `v1.0.0` su `develop`): API compilabile, testata e deployata in Docker. Prossima fase: **Frontend** (FE1–FE3 in `MILESTONES.md`, proposta da validare).
+**spring-controller** è un'API REST Spring Boot che gestisce una biblioteca: libri, iscritti (members) e prestiti (loans). Stato attuale: **🟢 API v1.0.0 + Frontend 1.0.0** (M0–M5 chiuse, tag `v1.0.0` su `develop`; fase Frontend FE1–FE3 completata): API compilabile, testata e deployata in Docker; SPA React in `frontend/` servita dallo stesso jar in produzione (same origin, zero CORS).
 
 ## 2. Stack
 
@@ -17,7 +17,7 @@
 | Documentazione API | springdoc-openapi 2.5.0 | Swagger UI su `/swagger-ui.html`, spec su `/v3/api-docs` (unica sorgente di verità) |
 | Test | spring-boot-starter-test + JaCoCo | 61 test; gate ≥ 80% line coverage sui service (effettivo: 97,1%) |
 | Build/Deploy | Maven, Docker | jar via spring-boot-maven-plugin; `Dockerfile` multi-stage + `docker-compose.yml` (servizio singolo, healthcheck) |
-| Frontend *(proposta FE1–FE3, S12)* | Vite + React + TS | SPA in `frontend/`; Tailwind CSS + shadcn/ui; TanStack Query; client tipizzato da `/v3/api-docs` |
+| Frontend | Vite 6 + React 18 + TS | SPA in `frontend/`; Tailwind CSS + shadcn/ui; TanStack Query; client tipizzato da `/v3/api-docs`; Vitest + Testing Library; in produzione impacchettata nel jar (`classpath:/static`) |
 
 Assenze note (opzioni future, non bloccanti): CI (T5.5), PostgreSQL/Flyway, test in Docker.
 
@@ -32,7 +32,7 @@ src/main/java/com/example/library/
 ├── dto/                        # record di richiesta/risposta (i controller non espongono entità JPA)
 ├── exception/                  # ResourceNotFoundException, BusinessException, GlobalExceptionHandler
 └── controller/                 # 3 classi @RestController (annotazioni @Operation/@Tag per springdoc)
-frontend/                      # ⏳ proposto S12 (fase FE1–FE3): SPA Vite + React + TS
+frontend/                      # SPA (Vite + React + TS, Tailwind, TanStack Query) — FE1–FE3
 src/main/resources/
 └── application.properties
 src/test/java/com/example/library/   # unit service, slice repository, integrazione API (61 test)
@@ -74,7 +74,7 @@ docker compose up --build  # API completa in container, health su /actuator/heal
 
 ## 6. Stato del codice — nota critica
 
-Stato **🟢 v1.0.0** (M0–M5 tutte chiuse, S3–S11): compilazione verde, 61 test verdi (JaCoCo 97,1% line coverage sui service), `docker compose up --build` funzionante con health `UP` e persistenza H2 file nel volume `library-data`. Nessun defetto aperto; l'elenco dei defetti storici (B-1…B-22, tutti risolti) è completo in `PROGRESS.md` §2.
+Stato **🟢 API v1.0.0 + Frontend 1.0.0** (M0–M5 chiuse in S3–S11, fase Frontend FE1–FE3 completata in S13–S15): backend compilabile, 61 test verdi (JaCoCo 97,1% line coverage sui service); frontend 27 test verdi (Vitest + Testing Library), build `tsc && vite build` verde; `docker compose up --build` funzionante con health `UP`, SPA servita dallo stesso jar su `:8080` (same origin, zero CORS) e persistenza H2 file nel volume `library-data`. Nessun defetto aperto; l'elenco dei defetti storici (B-1…B-22, tutti risolti) è completo in `PROGRESS.md` §2.
 
 ## 7. Convenzioni per chi sviluppa
 

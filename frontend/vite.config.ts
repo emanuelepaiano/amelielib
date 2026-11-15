@@ -7,12 +7,16 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      '/api': { target: 'http://localhost:8080', changeOrigin: true },
-      '/actuator': { target: 'http://localhost:8080', changeOrigin: true }
+      // target esplicito IPv4: su macOS "localhost" può risuolvere su ::1,
+      // dove il binding Docker di :8080 non è sempre raggiungibile
+      '/api': { target: 'http://127.0.0.1:8080', changeOrigin: true },
+      '/actuator': { target: 'http://127.0.0.1:8080', changeOrigin: true }
     }
   },
   test: {
     environment: 'jsdom',
+    // globals necessari per l'auto-cleanup di Testing Library tra i test
+    globals: true,
     setupFiles: ['./src/test/setup.ts'],
     css: false
   }

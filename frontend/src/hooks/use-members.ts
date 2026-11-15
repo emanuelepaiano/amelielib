@@ -43,7 +43,7 @@ export function useMembersTotal() {
 export function useActiveMembers() {
   return useQuery({
     queryKey: ['members', 'active'],
-    queryFn: () => api<Member[]>('/api/members?active=true&page=0&size=1000'),
+    queryFn: () => api<MemberPage>('/api/members?active=true&page=0&size=1000'),
     staleTime: 30_000
   })
 }

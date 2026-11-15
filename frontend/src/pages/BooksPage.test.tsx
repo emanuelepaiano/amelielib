@@ -1,0 +1,162 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { BooksPage } from './BooksPage'
+import { renderWithProviders, page } from '../test/test-utils'
+
+type FetchCall = { url: string; init?: RequestInit }
+
+function mockFetch(
+  handler: (url: string, init?: RequestInit) => { status: number; body?: unknown }
+): { calls: FetchCall[]; fetchMock: ReturnType<typeof vi.fn> } {
+  const calls: FetchCall[] = []
+  const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    calls.push({ url, init })
+    const r = handler(url, init)
+    return {
+      ok: r.status >= 200 && r.status < 300,
+      status: r.status,
+      json: async () => r.body
+    } as unknown as Response
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  return { calls, fetchMock }
+}
+
+const books = [
+  { id: 1, title: 'Il nome della rosa', author: 'Umberto Eco', isbn: '978-88-04-33993-4', publishedDate: '1980-04-01', genre: 'Romanzo', status: 'AVAILABLE' },
+  { id: 2, title: '1984', author: 'George Orwell', isbn: '978-88-04-54802-6', publishedDate: '1949-06-08', genre: 'Distopia', status: 'CHECKED_OUT' }
+]
+
+function booksHandler(overrides?: (url: string, init?: RequestInit) => { status: number; body?: unknown } | undefined) {
+  return (url: string, init?: RequestInit) => {
+    if (overrides) {
+      const r = overrides(url, init)
+      if (r) return r
+    }
+    if (url.startsWith('/api/books?')) return { status: 200, body: page(2, books) }
+    if (url.startsWith('/api/books/') && init?.method === 'GET') return { status: 200, body: books[0] }
+    return { status: 404, body: { message: 'Risorsa non trovata' } }
+  }
+}
+
+beforeEach(() => {
+  vi.unstubAllGlobals()
+})
+
+describe('BooksPage', () => {
+  it('RENDER la tabella con i libri e la paginazione', async () => {
+    mockFetch(booksHandler())
+    renderWithProviders(<BooksPage />)
+
+    expect(await screen.findByText('Il nome della rosa')).toBeInTheDocument()
+    const table = screen.getByRole('table')
+    expect(screen.getByText('Umberto Eco')).toBeInTheDocument()
+    // 'Disponibile' compare anche come <option> del filtro: scopa alla tabella
+    const inTable = (text: string) => within(table).getByText(text)
+    expect(inTable('Disponibile')).toBeInTheDocument()
+    expect(inTable('In prestito')).toBeInTheDocument()
+    expect(screen.getByText('Mostrando 1–2 di 2')).toBeInTheDocument()
+  })
+
+  it('CERCA per titolo con debounce (parametro title)', async () => {
+    const { calls } = mockFetch(booksHandler())
+    renderWithProviders(<BooksPage />)
+
+    const input = await screen.findByLabelText('Cerca per titolo')
+    fireEvent.change(input, { target: { value: 'rosa' } })
+    await waitFor(() => {
+      expect(calls.some(c => c.url.includes('title=rosa'))).toBe(true)
+    })
+  })
+
+  it('FILTRA per stato (parametro status)', async () => {
+    const { calls } = mockFetch(booksHandler())
+    renderWithProviders(<BooksPage />)
+
+    const select = await screen.findByLabelText('Filtra per stato')
+    fireEvent.change(select, { target: { value: 'AVAILABLE' } })
+    await waitFor(() => {
+      expect(calls.some(c => c.url.includes('status=AVAILABLE'))).toBe(true)
+    })
+  })
+
+  it('CREA un nuovo libro (POST /api/books, stato AVAILABLE)', async () => {
+    const created = { ...books[0], id: 3 }
+    const { calls } = mockFetch(
+      booksHandler((url, init) =>
+        url === '/api/books' && init?.method === 'POST' ? { status: 201, body: created } : undefined
+      )
+    )
+    renderWithProviders(<BooksPage />)
+
+    fireEvent.click(await screen.findByText('Nuovo libro'))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.change(dialog.querySelector('input')!, { target: { value: 'Novo titolo' } })
+    const inputs = dialog.querySelectorAll('input')
+    fireEvent.change(inputs[1]!, { target: { value: 'Autore X' } })
+    fireEvent.click(screen.getByText('Aggiungi'))
+
+    await waitFor(() => {
+      const post = calls.find(c => c.url === '/api/books' && c.init?.method === 'POST')
+      expect(post).toBeDefined()
+    })
+    const body = JSON.parse(calls.find(c => c.init?.method === 'POST')!.init!.body as string)
+    expect(body.title).toBe('Novo titolo')
+    expect(body.author).toBe('Autore X')
+    expect(body.status).toBe('AVAILABLE')
+    expect(await screen.findByText('Libro aggiunto')).toBeInTheDocument()
+  })
+
+  it('BLOCCA la creazione senza titolo/autore (validazione client)', async () => {
+    const { calls } = mockFetch(booksHandler())
+    renderWithProviders(<BooksPage />)
+
+    fireEvent.click(await screen.findByText('Nuovo libro'))
+    const dialog = await screen.findByRole('dialog')
+    const inputs = dialog.querySelectorAll('input')
+    fireEvent.change(inputs[1]!, { target: { value: 'Solo autore' } })
+    fireEvent.click(screen.getByText('Aggiungi'))
+
+    expect(await screen.findByText('Dati mancanti')).toBeInTheDocument()
+    expect(calls.some(c => c.init?.method === 'POST')).toBe(false)
+  })
+
+  it('ELIMINA un libro con conferma (DELETE)', async () => {
+    const { calls } = mockFetch(
+      booksHandler((url, init) =>
+        url === '/api/books/1' && init?.method === 'DELETE' ? { status: 204 } : undefined
+      )
+    )
+    renderWithProviders(<BooksPage />)
+
+    const trashButtons = await screen.findAllByTitle('Elimina')
+    fireEvent.click(trashButtons[0]!)
+    await screen.findByText('Eliminare il libro?')
+    fireEvent.click(screen.getByText('Elimina'))
+
+    await waitFor(() => {
+      expect(calls.some(c => c.url === '/api/books/1' && c.init?.method === 'DELETE')).toBe(true)
+    })
+    expect(await screen.findByText('Libro eliminato')).toBeInTheDocument()
+  })
+
+  it('GESTISCE il 400 sul delete (prestiti in corso) con toast', async () => {
+    mockFetch(
+      booksHandler((url, init) =>
+        url === '/api/books/2' && init?.method === 'DELETE'
+          ? { status: 400, body: { message: 'Impossibile eliminare il libro con ID 2: ha prestiti in corso.' } }
+          : undefined
+      )
+    )
+    renderWithProviders(<BooksPage />)
+
+    // elimina il secondo libro (CHECKED_OUT)
+    const trashButtons = await screen.findAllByTitle('Elimina')
+    fireEvent.click(trashButtons[1]!)
+    await screen.findByText('Eliminare il libro?')
+    fireEvent.click(screen.getByText('Elimina'))
+
+    expect(await screen.findByText('Impossibile eliminare')).toBeInTheDocument()
+    expect(screen.getByText('Impossibile eliminare il libro con ID 2: ha prestiti in corso.')).toBeInTheDocument()
+  })
+})
