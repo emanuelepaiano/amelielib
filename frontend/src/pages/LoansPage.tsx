@@ -1,0 +1,271 @@
+import { forwardRef, useImperativeHandle, useRef, useState } from 'react'
+import { ApiError } from '../lib/api'
+import { useToast } from '../lib/toast'
+import { addDaysISO, fmtDate } from '../lib/format'
+import { useLoans, useLoanMutations, LOAN_PAGE_SIZE, type Loan, type LoanReq } from '../hooks/use-loans'
+import { useBooks, type Book } from '../hooks/use-books'
+import { useActiveMembers, type Member } from '../hooks/use-members'
+import { Badge } from '../components/ui/badge'
+import { Button } from '../components/ui/button'
+import { Dialog, DialogBody, DialogFoot, DialogHead, Field } from '../components/ui/dialog'
+import { EmptyRow, Table, TBody, Td, Th, THead, Tr } from '../components/ui/table'
+import { Pagination } from '../components/ui/pagination'
+import { Select } from '../components/ui/select'
+import { Input } from '../components/ui/input'
+import { IconCheck, IconPlus } from '../components/icons'
+
+type StatusFilter = 'ALL' | 'PENDING' | 'RETURNED'
+type OverdueFilter = 'ALL' | 'yes'
+
+/**
+ * Pagina Prestiti: tabella paginata, filtri status/overdue, check-out
+ * (libro + iscritto) e return. Le righe scadute sono evidenziate.
+ */
+export function LoansPage() {
+  const { toast } = useToast()
+  const mutations = useLoanMutations()
+  const formRef = useRef<LoanFormHandle>(null)
+
+  const [status, setStatus] = useState<StatusFilter>('ALL')
+  const [overdue, setOverdue] = useState<OverdueFilter>('ALL')
+  const [page, setPage] = useState(0)
+  const [showNew, setShowNew] = useState(false)
+
+  const { data, isPending, isError, error } = useLoans({
+    status: status === 'ALL' ? undefined : status,
+    overdue: overdue === 'yes',
+    page,
+    size: LOAN_PAGE_SIZE
+  })
+
+  const totalPages = Math.max(1, data?.totalPages ?? 1)
+  const current = Math.min(page, totalPages - 1)
+  const rows = data?.content ?? []
+  const from = rows.length ? current * LOAN_PAGE_SIZE + 1 : 0
+  const to = current * LOAN_PAGE_SIZE + rows.length
+
+  const erroredRef = useRef(false)
+  if (isError && !erroredRef.current) {
+    erroredRef.current = true
+    toast('Errore', (error as ApiError | undefined)?.message ?? 'Impossibile caricare i prestiti.', 'error')
+  }
+  if (!isError) erroredRef.current = false
+
+  const books = useBooks({ page: 0, size: 1000 })
+  const members = useActiveMembers()
+
+  return (
+    <div className="rounded-card border border-line bg-card shadow-card">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-[18px] py-3.5">
+        <div className="flex flex-1 flex-wrap items-center gap-2.5">
+          <Select
+            value={status}
+            onChange={e => {
+              setStatus(e.target.value as StatusFilter)
+              setPage(0)
+            }}
+            className="w-[170px]"
+            aria-label="Filtra per stato"
+          >
+            <option value="ALL">Tutti gli stati</option>
+            <option value="PENDING">In corso</option>
+            <option value="RETURNED">Restituiti</option>
+          </Select>
+          <Select
+            value={overdue}
+            onChange={e => {
+              setOverdue(e.target.value as OverdueFilter)
+              setPage(0)
+            }}
+            className="w-[170px]"
+            aria-label="Filtra per scadenza"
+          >
+            <option value="ALL">Tutte le scadenze</option>
+            <option value="yes">Solo scaduti</option>
+          </Select>
+        </div>
+        <Button
+          onClick={() => {
+            const avail = books.data?.content?.filter(b => b.status === 'AVAILABLE') ?? []
+            const act = members.data ?? []
+            if (!avail.length || !act.length) {
+              toast('Nessun prestito possibile', 'Mancano libri disponibili o iscritti attivi.', 'error')
+              return
+            }
+            setShowNew(true)
+          }}
+        >
+          <IconPlus size={14} /> Nuovo prestito
+        </Button>
+      </div>
+
+      <div className="overflow-x-auto">
+        <Table>
+          <THead>
+            <Tr>
+              <Th className="w-14 hidden mob:table-cell">ID</Th>
+              <Th>Libro</Th>
+              <Th className="hidden mob:table-cell">Iscritto</Th>
+              <Th className="hidden mob:table-cell">Consegnato</Th>
+              <Th>Scadenza</Th>
+              <Th className="hidden mob:table-cell">Restituito</Th>
+              <Th>Stato</Th>
+              <Th className="w-[110px]" />
+            </Tr>
+          </THead>
+          <TBody>
+            {isPending ? (
+              <EmptyRow message="Caricamento…" />
+            ) : rows.length === 0 ? (
+              <EmptyRow message="Nessun prestito corrisponde ai filtri" />
+            ) : (
+              rows.map(loan => (
+                <Tr key={loan.id}>
+                  <Td className="mono w-14 hidden mob:table-cell">#{loan.id}</Td>
+                  <Td className="font-semibold">{loan.bookTitle ?? '—'}</Td>
+                  <Td className="hidden mob:table-cell">{loan.memberName ?? '—'}</Td>
+                  <Td className="mono hidden mob:table-cell">{fmtDate(loan.checkoutDate)}</Td>
+                  <Td className={loan.overdue ? 'mono font-bold text-danger' : 'mono'}>
+                    {fmtDate(loan.dueDate)}
+                  </Td>
+                  <Td className="mono hidden mob:table-cell">{fmtDate(loan.returnDate)}</Td>
+                  <Td>{<LoanStatusBadge loan={loan} />}</Td>
+                  <Td className="text-right">
+                    <div className="flex justify-end gap-1.5">
+                      {loan.status === 'PENDING' ? (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={mutations.retake.isPending}
+                          onClick={() =>
+                            mutations.retake.mutate(loan.id ?? 0, {
+                              onSuccess: res =>
+                                toast('Prestito restituito', `«${res.bookTitle ?? loan.bookTitle ?? '—'}» torna disponibile.`),
+                              onError: e => {
+                                const err = e as ApiError
+                                toast(err.status === 400 ? 'Impossibile restituire' : 'Errore', err.message, 'error')
+                              }
+                            })
+                          }
+                        >
+                          <IconCheck size={13} /> <span className="hidden mob:inline">Rendi</span>
+                        </Button>
+                      ) : (
+                        <span className="text-xs text-muted">—</span>
+                      )}
+                    </div>
+                  </Td>
+                </Tr>
+              ))
+            )}
+          </TBody>
+        </Table>
+      </div>
+
+      <Pagination
+        page={current + 1}
+        pages={totalPages}
+        from={from}
+        to={to}
+        total={data?.totalElements ?? 0}
+        onPage={setPage}
+      />
+
+      {/* Dialog nuovo prestito */}
+      <Dialog open={showNew} onClose={() => setShowNew(false)}>
+        <DialogHead title="Nuovo prestito" onClose={() => setShowNew(false)} />
+        <LoanForm
+          key="new"
+          ref={formRef}
+          books={books.data?.content?.filter(b => b.status === 'AVAILABLE') ?? []}
+          members={members.data ?? []}
+          onSubmit={payload =>
+            mutations.create.mutate(payload, {
+              onSuccess: res => {
+                toast(
+                  'Prestito creato',
+                  `«${res.bookTitle}» consegnato a ${res.memberName} · scadenza ${fmtDate(res.dueDate)}.`
+                )
+                setShowNew(false)
+              },
+              onError: e => {
+                const err = e as ApiError
+                toast(err.status === 400 ? '400 — Prestito non valido' : 'Errore', err.message, 'error')
+              }
+            })
+          }
+        />
+        <DialogFoot>
+          <Button variant="outline" onClick={() => setShowNew(false)}>
+            Annulla
+          </Button>
+          <Button disabled={mutations.create.isPending} onClick={() => formRef.current?.submit()}>
+            Consegna
+          </Button>
+        </DialogFoot>
+      </Dialog>
+    </div>
+  )
+}
+
+function LoanStatusBadge({ loan }: { loan: Loan }) {
+  if (loan.status === 'RETURNED') return <Badge variant="slate">Restituito</Badge>
+  return loan.overdue ? <Badge variant="red">Scaduto</Badge> : <Badge variant="amber">In corso</Badge>
+}
+
+export interface LoanFormHandle {
+  submit: () => void
+}
+
+/** Form check-out: libro (solo AVAILABLE), iscritto (solo attivi), scadenza. */
+const LoanForm = forwardRef<
+  LoanFormHandle,
+  {
+    books: Book[]
+    members: Member[]
+    onSubmit: (payload: LoanReq) => void
+  }
+>(function LoanForm({ books, members, onSubmit }, ref) {
+  const { toast } = useToast()
+  const [bookId, setBookId] = useState<string>('')
+  const [memberId, setMemberId] = useState<string>('')
+  const [dueDate, setDueDate] = useState(addDaysISO(14))
+
+  useImperativeHandle(ref, () => ({
+    submit() {
+      const b = Number(bookId)
+      const m = Number(memberId)
+      if (!b || !m) {
+        toast('Dati mancanti', 'Seleziona libro e iscritto.', 'error')
+        return
+      }
+      onSubmit({ bookId: b, memberId: m, dueDate: dueDate || addDaysISO(14) })
+    }
+  }))
+
+  return (
+    <DialogBody>
+      <Field label="Libro" required hint="Vengono elencati solo i libri nello stato <b>AVAILABLE</b>.">
+        <Select value={bookId} onChange={e => setBookId(e.target.value)}>
+          {books.map(b => (
+            <option key={b.id} value={b.id ?? 0}>
+              {b.title} — {b.author}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <Field label="Iscritto" required hint="Vengono elencati solo gli iscritti <b>attivi</b>.">
+        <Select value={memberId} onChange={e => setMemberId(e.target.value)}>
+          {members.map(m => (
+            <option key={m.id} value={m.id ?? 0}>
+              {m.firstName} {m.lastName}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <Field label="Data di scadenza" hint="Default: 14 giorni dalla consegna.">
+        <Input type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} />
+      </Field>
+    </DialogBody>
+  )
+})
