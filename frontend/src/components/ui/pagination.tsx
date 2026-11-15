@@ -3,6 +3,8 @@ import { cn } from '../../lib/cn'
 /**
  * Barra di paginazione allineata al mockup: "Mostrando x–y di z" a sinistra,
  * pager ‹ n/tot › a destra.
+ * `page` e `pages` sono 1-based (per la visualizzazione); `onPage` riceve
+ * l'indice 0-based (lo stato `page` delle pagine, coerente con l'API).
  */
 export function Pagination({
   page,
@@ -19,19 +21,20 @@ export function Pagination({
   total: number
   onPage: (p: number) => void
 }) {
+  const index = page - 1
   return (
     <div className="flex items-center justify-between gap-3 border-t border-line px-[18px] py-[14px]">
       <span className="text-[12.5px] text-muted">
         Mostrando {from}–{to} di {total}
       </span>
       <div className="flex items-center gap-2.5 text-[12.5px] text-muted">
-        <PagerButton disabled={page <= 1} onClick={() => onPage(page - 1)} aria-label="Pagina precedente">
+        <PagerButton disabled={page <= 1} onClick={() => onPage(index - 1)} aria-label="Pagina precedente">
           ‹
         </PagerButton>
         <span className="font-semibold text-fg">
           {page}/{pages}
         </span>
-        <PagerButton disabled={page >= pages} onClick={() => onPage(page + 1)} aria-label="Pagina successiva">
+        <PagerButton disabled={page >= pages} onClick={() => onPage(index + 1)} aria-label="Pagina successiva">
           ›
         </PagerButton>
       </div>
