@@ -1,0 +1,60 @@
+import { cn } from '../../lib/cn'
+
+/**
+ * Barra di paginazione allineata al mockup: "Mostrando x–y di z" a sinistra,
+ * pager ‹ n/tot › a destra.
+ */
+export function Pagination({
+  page,
+  pages,
+  from,
+  to,
+  total,
+  onPage
+}: {
+  page: number
+  pages: number
+  from: number
+  to: number
+  total: number
+  onPage: (p: number) => void
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3 border-t border-line px-[18px] py-[14px]">
+      <span className="text-[12.5px] text-muted">
+        Mostrando {from}–{to} di {total}
+      </span>
+      <div className="flex items-center gap-2.5 text-[12.5px] text-muted">
+        <PagerButton disabled={page <= 1} onClick={() => onPage(page - 1)} aria-label="Pagina precedente">
+          ‹
+        </PagerButton>
+        <span className="font-semibold text-fg">
+          {page}/{pages}
+        </span>
+        <PagerButton disabled={page >= pages} onClick={() => onPage(page + 1)} aria-label="Pagina successiva">
+          ›
+        </PagerButton>
+      </div>
+    </div>
+  )
+}
+
+function PagerButton({
+  disabled,
+  onClick,
+  className,
+  ...props
+}: React.ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <button
+      disabled={disabled}
+      onClick={onClick}
+      className={cn(
+        'flex h-7 w-7 items-center justify-center rounded-[7px] border border-line-strong bg-card text-sm text-fg',
+        'hover:bg-hover disabled:cursor-not-allowed disabled:opacity-40',
+        className
+      )}
+      {...props}
+    />
+  )
+}

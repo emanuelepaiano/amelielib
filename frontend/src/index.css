@@ -1,0 +1,93 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* =====================================================================
+   Tema — variabili CSS allineate 1:1 al mockup preview/index.html.
+   Il tema scuro è attivato con data-theme="dark" sull'elemento <html>.
+   ===================================================================== */
+:root {
+  --bg: #f8fafc;
+  --card: #ffffff;
+  --border: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --fg: #0f172a;
+  --muted: #64748b;
+  --faint: #94a3b8;
+  --primary: #2563eb;
+  --primary-hover: #1e40af;
+  --primary-soft: #eff6ff;
+  --danger: #dc2626;
+  --danger-soft: #fef2f2;
+  --danger-border: #fecaca;
+  --hover: #f1f5f9;
+  --row-hover: #f8fafc;
+  --thead-bg: #fcfdfe;
+  --b-green-bg: #dcfce7; --b-green-fg: #166534;
+  --b-amber-bg: #fef3c7; --b-amber-fg: #92400e;
+  --b-red-bg: #fee2e2; --b-red-fg: #991b1b;
+  --b-slate-bg: #e2e8f0; --b-slate-fg: #334155;
+  --b-blue-bg: #dbeafe; --b-blue-fg: #1e40af;
+  --shadow: 0 1px 2px rgb(15 23 42 / .05), 0 1px 3px rgb(15 23 42 / .08);
+  --shadow-lg: 0 10px 30px rgb(15 23 42 / .18);
+}
+[data-theme='dark'] {
+  --bg: #0b1220;
+  --card: #121c30;
+  --border: #24324c;
+  --border-strong: #33415e;
+  --fg: #e2e8f0;
+  --muted: #94a3b8;
+  --faint: #64748b;
+  --primary: #3b82f6;
+  --primary-hover: #60a5fa;
+  --primary-soft: rgba(59, 130, 246, .16);
+  --danger: #ef4444;
+  --danger-soft: rgba(239, 68, 68, .12);
+  --danger-border: rgba(239, 68, 68, .4);
+  --hover: rgba(255, 255, 255, .06);
+  --row-hover: rgba(255, 255, 255, .04);
+  --thead-bg: rgba(255, 255, 255, .03);
+  --b-green-bg: rgba(22, 163, 74, .16); --b-green-fg: #4ade80;
+  --b-amber-bg: rgba(217, 119, 6, .18); --b-amber-fg: #fbbf24;
+  --b-red-bg: rgba(239, 68, 68, .16); --b-red-fg: #f87171;
+  --b-slate-bg: rgba(100, 116, 139, .22); --b-slate-fg: #cbd5e1;
+  --b-blue-bg: rgba(59, 130, 246, .18); --b-blue-fg: #93c5fd;
+  --shadow: 0 1px 2px rgb(0 0 0 / .4);
+  --shadow-lg: 0 10px 30px rgb(0 0 0 / .55);
+}
+
+@layer base {
+  * { box-sizing: border-box; }
+  html, body, #root { height: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    color: var(--fg);
+    background: var(--bg);
+    font-size: 14px;
+    -webkit-font-smoothing: antialiased;
+  }
+  /* Numeri in colonne di date/codici: tabellari, come nel mockup */
+  .mono {
+    font-variant-numeric: tabular-nums;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+}
+
+/* Animazioni del mockup (modal e toast) */
+@keyframes pop {
+  from { transform: translateY(8px) scale(.985); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes slidein {
+  from { transform: translateX(16px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+.modal-pop { animation: pop .15s ease-out; }
+.toast-in { animation: slidein .18s ease-out; }
+.toast-out { transition: opacity .3s; }
+
+/* Rispetto dell'area di sicurezza (notch) per la nav mobile */
+.pb-safe { padding-bottom: calc(4px + env(safe-area-inset-bottom)); }
