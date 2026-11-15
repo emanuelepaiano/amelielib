@@ -21,6 +21,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -32,6 +33,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -239,7 +241,7 @@ class LoanServiceTest {
         when(bookRepository.findAllById(anyList())).thenReturn(List.of());
         when(memberRepository.findAllById(anyList())).thenReturn(List.of());
 
-        var page = loanService.findAll(null, true, 0, 1);
+        var page = loanService.findAll(null, true, null, 0, 1);
 
         assertThat(page.getTotalElements()).isEqualTo(2);
         assertThat(page.getContent()).hasSize(1);
@@ -255,9 +257,84 @@ class LoanServiceTest {
         when(bookRepository.findAllById(anyList())).thenReturn(List.of());
         when(memberRepository.findAllById(anyList())).thenReturn(List.of());
 
-        var page = loanService.findAll(LoanStatus.PENDING, null, 0, 10);
+        var page = loanService.findAll(LoanStatus.PENDING, null, null, 0, 10);
 
         assertThat(page.getTotalElements()).isEqualTo(1);
         assertThat(page.getContent().get(0).status()).isEqualTo(LoanStatus.PENDING);
+    }
+
+    // ---- FE5 (S17): filtro q (cerca per libro o iscritto) ----------------------
+
+    @Test
+    void findAll_conQuerySuTitoloLibro_filtraConSpecification() {
+        Loan loan = pendingLoan(1L, 1L, 1L, TODAY);
+        Book book = book(1L, BookStatus.CHECKED_OUT, "Il Nome della Rosa");
+        Pageable pageable = PageRequest.of(0, 10);
+        when(bookRepository.findAllByTitleContainingIgnoreCase("rosa")).thenReturn(List.of(book));
+        when(bookRepository.findAllByAuthorContainingIgnoreCase("rosa")).thenReturn(List.of());
+        when(memberRepository.findAllByFirstNameContainingIgnoreCase("rosa")).thenReturn(List.of());
+        when(memberRepository.findAllByLastNameContainingIgnoreCase("rosa")).thenReturn(List.of());
+        when(loanRepository.findAll(any(Specification.class), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(loan), pageable, 1));
+        when(bookRepository.findAllById(anyList())).thenReturn(List.of());
+        when(memberRepository.findAllById(anyList())).thenReturn(List.of());
+
+        var page = loanService.findAll(null, null, "rosa", 0, 10);
+
+        assertThat(page.getTotalElements()).isEqualTo(1);
+        verify(loanRepository).findAll(any(Specification.class), any(Pageable.class));
+    }
+
+    @Test
+    void findAll_conQuerySuNomeIscritto_eStato_filtraConSpecification() {
+        Loan loan = pendingLoan(1L, 1L, 1L, TODAY);
+        Member member = member(1L, "Mario", "Rossi", true);
+        Pageable pageable = PageRequest.of(0, 10);
+        when(bookRepository.findAllByTitleContainingIgnoreCase("mario")).thenReturn(List.of());
+        when(bookRepository.findAllByAuthorContainingIgnoreCase("mario")).thenReturn(List.of());
+        when(memberRepository.findAllByFirstNameContainingIgnoreCase("mario")).thenReturn(List.of(member));
+        when(memberRepository.findAllByLastNameContainingIgnoreCase("mario")).thenReturn(List.of());
+        when(loanRepository.findAll(any(Specification.class), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(loan), pageable, 1));
+        when(bookRepository.findAllById(anyList())).thenReturn(List.of());
+        when(memberRepository.findAllById(anyList())).thenReturn(List.of());
+
+        var page = loanService.findAll(LoanStatus.PENDING, null, "mario", 0, 10);
+
+        assertThat(page.getTotalElements()).isEqualTo(1);
+        verify(loanRepository).findAll(any(Specification.class), any(Pageable.class));
+    }
+
+    @Test
+    void findAll_conQuerySenzaCorrispondenze_ritornaPaginaVuota() {
+        when(bookRepository.findAllByTitleContainingIgnoreCase("inesistente")).thenReturn(List.of());
+        when(bookRepository.findAllByAuthorContainingIgnoreCase("inesistente")).thenReturn(List.of());
+        when(memberRepository.findAllByFirstNameContainingIgnoreCase("inesistente")).thenReturn(List.of());
+        when(memberRepository.findAllByLastNameContainingIgnoreCase("inesistente")).thenReturn(List.of());
+
+        var page = loanService.findAll(null, null, "inesistente", 0, 10);
+
+        assertThat(page.getTotalElements()).isZero();
+        assertThat(page.getContent()).isEmpty();
+        verify(loanRepository, never()).findAll(any(Specification.class), any(Pageable.class));
+    }
+
+    @Test
+    void findAll_overdueConQuery_filtraInMemoria() {
+        Loan dueMatching = pendingLoan(1L, 1L, 1L, TODAY.minusDays(1));
+        Loan dueOther = pendingLoan(2L, 2L, 2L, TODAY.minusDays(2));
+        when(loanRepository.findAllByStatusAndDueDateBefore(eq(LoanStatus.PENDING), eq(TODAY)))
+                .thenReturn(List.of(dueMatching, dueOther));
+        when(bookRepository.findAllByTitleContainingIgnoreCase("rosa")).thenReturn(List.of(book(1L, BookStatus.CHECKED_OUT, "X")));
+        when(bookRepository.findAllByAuthorContainingIgnoreCase("rosa")).thenReturn(List.of());
+        when(memberRepository.findAllByFirstNameContainingIgnoreCase("rosa")).thenReturn(List.of());
+        when(memberRepository.findAllByLastNameContainingIgnoreCase("rosa")).thenReturn(List.of());
+        when(bookRepository.findAllById(anyList())).thenReturn(List.of());
+        when(memberRepository.findAllById(anyList())).thenReturn(List.of());
+
+        var page = loanService.findAll(null, true, "rosa", 0, 10);
+
+        assertThat(page.getTotalElements()).isEqualTo(1);
+        assertThat(page.getContent().get(0).id()).isEqualTo(1L);
     }
 }

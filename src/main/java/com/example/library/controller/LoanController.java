@@ -24,15 +24,17 @@ public class LoanController {
         this.loanService = loanService;
     }
 
-    // T2.4/T2.6: GET /api/loans?status=&overdue=&page=&size=
-    @Operation(summary = "Elenco prestiti (paginato)", description = "Filtri: status (PENDING, RETURNED), overdue=true (solo PENDING con dueDate nel passato). Parametri di pagina: page (default 0), size (default 10).")
+    // T2.4/T2.6: GET /api/loans?status=&overdue=&q=&page=&size=
+    // FE5 (S17): q = ricerca (sottoset, case-insensitive) su titolo/autore del libro o nome/cognome dell'iscritto
+    @Operation(summary = "Elenco prestiti (paginato)", description = "Filtri: status (PENDING, RETURNED), overdue=true (solo PENDING con dueDate nel passato), q (sottoset case-insensitive su titolo/autore del libro o nome/cognome dell'iscritto). Parametri di pagina: page (default 0), size (default 10).")
     @GetMapping
     public ResponseEntity<Page<LoanResponse>> getAllLoans(
             @RequestParam(required = false) LoanStatus status,
             @RequestParam(required = false) Boolean overdue,
+            @RequestParam(required = false) String q,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
-        return ResponseEntity.ok(loanService.findAll(status, overdue, page, size));
+        return ResponseEntity.ok(loanService.findAll(status, overdue, q, page, size));
     }
 
     // GET /api/loans/{id} - singolo prestito per ID

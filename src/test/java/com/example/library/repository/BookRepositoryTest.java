@@ -79,6 +79,30 @@ class BookRepositoryTest {
     }
 
     @Test
+    void findAllByTitleContainingIgnoreCase_cercaSottosetInsensibileAlCase() {
+        Book match = bookRepository.save(
+                new Book("Il Nome della Rosa", "Umberto Eco", "isbn", LocalDate.now(), "Romanzo", BookStatus.AVAILABLE));
+        bookRepository.save(
+                new Book("Dune", "Frank Herbert", "isbn", LocalDate.now(), "Fantasy", BookStatus.AVAILABLE));
+
+        List<Book> result = bookRepository.findAllByTitleContainingIgnoreCase("Rosa");
+
+        assertThat(result).containsExactly(match);
+    }
+
+    @Test
+    void findAllByAuthorContainingIgnoreCase_cercaSottosetInsensibileAlCase() {
+        Book match = bookRepository.save(
+                new Book("Dune", "Frank Herbert", "isbn", LocalDate.now(), "Fantasy", BookStatus.AVAILABLE));
+        bookRepository.save(
+                new Book("Il Nome della Rosa", "Umberto Eco", "isbn", LocalDate.now(), "Romanzo", BookStatus.AVAILABLE));
+
+        List<Book> result = bookRepository.findAllByAuthorContainingIgnoreCase("herbert");
+
+        assertThat(result).containsExactly(match);
+    }
+
+    @Test
     void findAll_senzaFiltri_conPaginazione_rispettaSize() {
         for (int i = 0; i < 12; i++) {
             saveBook("Libro " + i, BookStatus.AVAILABLE);

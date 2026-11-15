@@ -45,4 +45,20 @@ class MemberRepositoryTest {
 
         assertThat(memberRepository.findAllByActive(false)).containsExactly(inactive);
     }
+
+    @Test
+    void findAllByFirstNameContainingIgnoreCase_cercaSottosetInsensibileAlCase() {
+        Member match = saveMember("Mario", "Rossi", true);
+        saveMember("Luca", "Verdi", false);
+
+        assertThat(memberRepository.findAllByFirstNameContainingIgnoreCase("MA")).containsExactly(match);
+    }
+
+    @Test
+    void findAllByLastNameContainingIgnoreCase_cercaSottosetInsensibileAlCase() {
+        Member match = saveMember("Anna", "Neri", true);
+        saveMember("Luca", "Verdi", false);
+
+        assertThat(memberRepository.findAllByLastNameContainingIgnoreCase("neri")).containsExactly(match);
+    }
 }
