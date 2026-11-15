@@ -1,0 +1,153 @@
+import type { ReactNode } from 'react'
+
+/**
+ * Icone SVG inline, stile lucide — stessi percorsi del mockup
+ * preview/index.html.
+ */
+function Svg({
+  size = 18,
+  className,
+  strokeWidth = 2,
+  children
+}: {
+  size?: number
+  className?: string
+  strokeWidth?: number
+  children: ReactNode
+}) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      {children}
+    </svg>
+  )
+}
+
+type P = { className?: string }
+
+export const IconDashboard = ({ className }: P) => (
+  <Svg className={className}>
+    <rect x="3" y="3" width="7" height="9" rx="1" />
+    <rect x="14" y="3" width="7" height="5" rx="1" />
+    <rect x="14" y="12" width="7" height="9" rx="1" />
+    <rect x="3" y="16" width="7" height="5" rx="1" />
+  </Svg>
+)
+
+export const IconBook = ({ className }: P) => (
+  <Svg className={className}>
+    <path d="M2 4h6a4 4 0 0 1 4 4v12a4 4 0 0 0-4-4H2z" />
+    <path d="M22 4h-6a4 4 0 0 0-4 4v12a4 4 0 0 1 4-4h6z" />
+  </Svg>
+)
+
+export const IconUsers = ({ className }: P) => (
+  <Svg className={className}>
+    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+    <circle cx="9" cy="7" r="4" />
+    <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+  </Svg>
+)
+
+export const IconRepeat = ({ className }: P) => (
+  <Svg className={className}>
+    <path d="m17 2 4 4-4 4" />
+    <path d="M3 11v-1a4 4 0 0 1 4-4h14" />
+    <path d="m7 22-4-4 4-4" />
+    <path d="M21 13v1a4 4 0 0 1-4 4H3" />
+  </Svg>
+)
+
+export const IconSearch = ({ className, size = 15 }: P & { size?: number }) => (
+  <Svg className={className} size={size}>
+    <circle cx="11" cy="11" r="7" />
+    <path d="m21 21-4.3-4.3" />
+  </Svg>
+)
+
+export const IconPlus = ({ className, size = 14 }: P & { size?: number }) => (
+  <Svg className={className} size={size} strokeWidth={2.4}>
+    <path d="M12 5v14M5 12h14" />
+  </Svg>
+)
+
+export const IconPencil = ({ className, size = 13 }: P & { size?: number }) => (
+  <Svg className={className} size={size}>
+    <path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+  </Svg>
+)
+
+export const IconTrash = ({ className, size = 13 }: P & { size?: number }) => (
+  <Svg className={className} size={size}>
+    <path d="M3 6h18" />
+    <path d="M8 6V4h8v2" />
+    <path d="M19 6l-1 14H6L5 6" />
+    <path d="M10 11v6M14 11v6" />
+  </Svg>
+)
+
+export const IconX = ({ className, size = 15 }: P & { size?: number }) => (
+  <Svg className={className} size={size} strokeWidth={2.2}>
+    <path d="M18 6 6 18M6 6l12 12" />
+  </Svg>
+)
+
+export const IconCheck = ({ className, size = 15 }: P & { size?: number }) => (
+  <Svg className={className} size={size} strokeWidth={2.4}>
+    <path d="M20 6 9 17l-5-5" />
+  </Svg>
+)
+
+export const IconAlert = ({ className, size = 15 }: P & { size?: number }) => (
+  <Svg className={className} size={size}>
+    <path d="m21.73 18-8-14a2 2 0 0 0-3.46 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+    <path d="M12 9v4" />
+    <path d="M12 17h.01" />
+  </Svg>
+)
+
+export const IconInfo = ({ className, size = 15 }: P & { size?: number }) => (
+  <Svg className={className} size={size}>
+    <circle cx="12" cy="12" r="10" />
+    <path d="M12 16v-4" />
+    <path d="M12 8h.01" />
+  </Svg>
+)
+
+export const IconLibrary = ({ className, size = 19 }: P & { size?: number }) => (
+  <Svg className={className} size={size}>
+    <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+    <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+  </Svg>
+)
+
+export const IconClock = ({ className, size = 15 }: P & { size?: number }) => (
+  <Svg className={className} size={size}>
+    <circle cx="12" cy="12" r="10" />
+    <path d="M12 6v6l4 2" />
+  </Svg>
+)
+
+export const IconSun = ({ className, size = 16 }: P & { size?: number }) => (
+  <Svg className={className} size={size}>
+    <circle cx="12" cy="12" r="4" />
+    <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
+  </Svg>
+)
+
+export const IconMoon = ({ className, size = 16 }: P & { size?: number }) => (
+  <Svg className={className} size={size}>
+    <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+  </Svg>
+)
