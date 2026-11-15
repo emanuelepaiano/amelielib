@@ -1,0 +1,175 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { LoansPage } from './LoansPage'
+import { addDaysISO } from '../lib/format'
+import { renderWithProviders, page } from '../test/test-utils'
+
+type FetchCall = { url: string; init?: RequestInit }
+
+function mockFetch(
+  handler: (url: string, init?: RequestInit) => { status: number; body?: unknown }
+): { calls: FetchCall[]; fetchMock: ReturnType<typeof vi.fn> } {
+  const calls: FetchCall[] = []
+  const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    calls.push({ url, init })
+    const r = handler(url, init)
+    return {
+      ok: r.status >= 200 && r.status < 300,
+      status: r.status,
+      json: async () => r.body
+    } as unknown as Response
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  return { calls, fetchMock }
+}
+
+const loans = [
+  {
+    id: 2,
+    bookId: 4,
+    bookTitle: 'Cent\'anni di solitudine',
+    memberName: 'Luca Bianchi',
+    checkoutDate: '2026-10-26',
+    dueDate: '2026-11-09',
+    returnDate: null,
+    status: 'PENDING',
+    overdue: true
+  },
+  {
+    id: 4,
+    bookId: 1,
+    bookTitle: 'La Divina Commedia',
+    memberName: 'Sara Greco',
+    checkoutDate: '2026-10-06',
+    dueDate: '2026-10-20',
+    returnDate: '2026-11-15',
+    status: 'RETURNED',
+    overdue: false
+  }
+]
+
+const availBook = { id: 5, title: 'Il piccolo principe', author: 'A. de Saint-Exupéry', status: 'AVAILABLE' }
+const activeMember = { id: 1, firstName: 'Maria', lastName: 'Rossi', email: 'm.rossi@esempio.it', active: true }
+
+function loansHandler(overrides?: (url: string, init?: RequestInit) => { status: number; body?: unknown } | undefined) {
+  return (url: string, init?: RequestInit) => {
+    if (overrides) {
+      const r = overrides(url, init)
+      if (r) return r
+    }
+    if (url.startsWith('/api/loans?')) return { status: 200, body: page(2, loans) }
+    if (url.startsWith('/api/books?')) return { status: 200, body: page(1, [availBook]) }
+    if (url.startsWith('/api/members?')) return { status: 200, body: page(1, [activeMember]) }
+    return { status: 404, body: { message: 'Risorsa non trovata' } }
+  }
+}
+
+/** Apre il dialog di check-out: il form dipende dalle query books/members. */
+async function openNewLoanDialog(calls: FetchCall[]) {
+  await waitFor(() => {
+    expect(calls.some(c => c.url.startsWith('/api/books?'))).toBe(true)
+    expect(calls.some(c => c.url.startsWith('/api/members?'))).toBe(true)
+  })
+  // lascia a React di processare le query risolte
+  await act(async () => {})
+  fireEvent.click(screen.getByText('Nuovo prestito'))
+}
+
+beforeEach(() => {
+  vi.unstubAllGlobals()
+})
+
+describe('LoansPage', () => {
+  it('RENDER la tabella prestiti con badge (scaduto/restituito)', async () => {
+    mockFetch(loansHandler())
+    renderWithProviders(<LoansPage />)
+
+    expect(await screen.findByText("Cent'anni di solitudine")).toBeInTheDocument()
+    const table = screen.getByRole('table')
+    // 'Restituito' compare anche come header di colonna: scopa alla tabella
+    // e verifica che ci sia almeno 1 badge oltre all'header
+    expect(within(table).getAllByText('Restituito').length).toBeGreaterThanOrEqual(2)
+    expect(within(table).getByText('Scaduto')).toBeInTheDocument()
+    expect(screen.getByText('Luca Bianchi')).toBeInTheDocument()
+  })
+
+  it('RESTITUISCE un prestito (POST /api/loans/{id}/return) con toast', async () => {
+    const returned = { ...loans[0], status: 'RETURNED', returnDate: addDaysISO(0), overdue: false }
+    const { calls } = mockFetch(
+      loansHandler((url, init) =>
+        url === '/api/loans/2/return' && init?.method === 'POST' ? { status: 200, body: returned } : undefined
+      )
+    )
+    renderWithProviders(<LoansPage />)
+
+    fireEvent.click(await screen.findByText('Rendi'))
+
+    await waitFor(() => {
+      expect(calls.some(c => c.url === '/api/loans/2/return' && c.init?.method === 'POST')).toBe(true)
+    })
+    expect(await screen.findByText('Prestito restituito')).toBeInTheDocument()
+    expect(screen.getByText("«Cent'anni di solitudine» torna disponibile.")).toBeInTheDocument()
+  })
+
+  it('CREA un prestito con libro disponibile e iscritto attivo (POST /api/loans)', async () => {
+    const created = {
+      id: 9,
+      bookId: 5,
+      bookTitle: 'Il piccolo principe',
+      memberName: 'Maria Rossi',
+      checkoutDate: addDaysISO(0),
+      dueDate: addDaysISO(14),
+      returnDate: null,
+      status: 'PENDING',
+      overdue: false
+    }
+    const { calls } = mockFetch(
+      loansHandler((url, init) =>
+        url === '/api/loans' && init?.method === 'POST' ? { status: 201, body: created } : undefined
+      )
+    )
+    renderWithProviders(<LoansPage />)
+
+    // il form usa le query books/members: attendi che i dati arrivino
+    await screen.findByText("Cent'anni di solitudine")
+    await openNewLoanDialog(calls)
+
+    const dialog = await screen.findByRole('dialog')
+    const selects = dialog.querySelectorAll('select')
+    fireEvent.change(selects[0]!, { target: { value: '5' } })
+    fireEvent.change(selects[1]!, { target: { value: '1' } })
+    fireEvent.click(screen.getByText('Consegna'))
+
+    await waitFor(() => {
+      expect(calls.some(c => c.url === '/api/loans' && c.init?.method === 'POST')).toBe(true)
+    })
+    const body = JSON.parse(calls.find(c => c.init?.method === 'POST')!.init!.body as string)
+    expect(body.bookId).toBe(5)
+    expect(body.memberId).toBe(1)
+    expect(body.dueDate).toBe(addDaysISO(14))
+    expect(await screen.findByText('Prestito creato')).toBeInTheDocument()
+  })
+
+  it('GESTISCE il 400 sul check-out (es. libro non disponibile) con toast', async () => {
+    const { calls } = mockFetch(
+      loansHandler((url, init) =>
+        url === '/api/loans' && init?.method === 'POST'
+          ? { status: 400, body: { message: 'Il libro con ID 5 non è disponibile.' } }
+          : undefined
+      )
+    )
+    renderWithProviders(<LoansPage />)
+
+    await screen.findByText("Cent'anni di solitudine")
+    await openNewLoanDialog(calls)
+
+    const dialog = await screen.findByRole('dialog')
+    const selects = dialog.querySelectorAll('select')
+    fireEvent.change(selects[0]!, { target: { value: '5' } })
+    fireEvent.change(selects[1]!, { target: { value: '1' } })
+    fireEvent.click(screen.getByText('Consegna'))
+
+    expect(await screen.findByText('400 — Prestito non valido')).toBeInTheDocument()
+    expect(screen.getByText('Il libro con ID 5 non è disponibile.')).toBeInTheDocument()
+  })
+})

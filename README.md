@@ -1,9 +1,10 @@
-# spring-controller — API REST Biblioteca
+# spring-controller — API REST Biblioteca + SPA
 
-API REST Spring Boot per la gestione di una biblioteca: **libri**, **iscritti** e **prestiti**.
+API REST Spring Boot per la gestione di una biblioteca: **libri**, **iscritti** e **prestiti**, con SPA web che la consuma.
 
-- **Java 17** · **Spring Boot 3.2.5** · **Spring Data JPA** · **H2** (file-based per il deploy, in-memory per i test) · **springdoc-openapi 2.5.0** · **Maven**
-- **Versione**: 1.0.0 (tag `v1.0.0`)
+- **Backend**: **Java 17** · **Spring Boot 3.2.5** · **Spring Data JPA** · **H2** (file-based per il deploy, in-memory per i test) · **springdoc-openapi 2.5.0** · **Maven**
+- **Frontend**: **Vite** · **React 18** · **TypeScript** · **Tailwind CSS** · **TanStack Query** · client tipizzato generato da `/v3/api-docs` (openapi-typescript) · **Vitest** + Testing Library
+- **Versione**: API 1.0.0 (tag `v1.0.0`), frontend 1.0.0 (FE1–FE3)
 
 ## Struttura del progetto
 
@@ -18,13 +19,25 @@ src/main/java/com/example/library/
 └── exception/                    # GlobalExceptionHandler (@RestControllerAdvice)
 src/main/resources/application.properties
 src/test/java/…                   # unit test (Mockito), slice (@DataJpaTest), integrazione (MockMvc)
+frontend/                        # SPA (Vite + React + TS, Tailwind, TanStack Query)
+├── src/pages/                   # Dashboard, Libri, Iscritti, Prestiti
+├── src/hooks/                  # query/mutazioni TanStack Query per entità
+├── src/components/ui/          # componenti stile shadcn (Button, Dialog, Table, Badge, …)
+├── src/client/types.ts         # tipi generati da /v3/api-docs (npm run gen:types)
+└── scripts/generate-types.mjs  # rigenerazione dei tipi dall'API live
 Dockerfile · docker-compose.yml · .dockerignore
 ```
 
 ## Setup locale
 
 ```bash
+# Backend (primo)
 mvn spring-boot:run        # app su http://localhost:8080
+
+# Frontend (secondo terminale)
+cd frontend
+npm install
+npm run dev                # SPA su http://localhost:5173 (proxy /api → :8080)
 ```
 
 - **Swagger UI**: <http://localhost:8080/swagger-ui.html> — è l'unica fonte di verità della spec (JSON su `/v3/api-docs`).
@@ -128,13 +141,59 @@ mvn verify      # aggiunge il report JaCoCo e il check ≥ 80% line coverage sui
 
 Report di copertura: `target/site/jacoco/index.html`.
 
+## Frontend (SPA)
+
+SPA in `frontend/` che consuma l'API v1.0.0 **senza modificarla**: Dashboard, Libri, Iscritti, Prestiti — CRUD con filtri e paginazione, flussi check-out/return, evidenziazione overdue, tema chiaro/scuro.
+
+### Sviluppo locale
+
+```bash
+# terminale 1 — backend su :8080
+mvn spring-boot:run
+
+# terminale 2 — SPA su :5173 (Vite proxya /api → :8080)
+cd frontend
+npm install
+npm run dev
+```
+
+Apri <http://localhost:5173>.
+
+### Tipi generati dalla spec
+
+`frontend/src/client/types.ts` è generato da `/v3/api-docs` (openapi-typescript, nessun tipo mantenuto a mano). Con il backend in esecuzione:
+
+```bash
+cd frontend
+npm run gen:types
+```
+
+### Test e build del frontend
+
+```bash
+cd frontend
+npm test        # Vitest + Testing Library: percorsi happy/error delle pagine + wrapper fetch
+npm run build   # tsc (tipi) + vite build → dist/
+```
+
+### Produzione locale (senza Docker)
+
+```bash
+cd frontend && npm run build
+cd ..
+cp -r frontend/dist static
+SPRING_WEB_RESOURCES_STATIC_LOCATIONS=file:./static mvn spring-boot:run
+# SPA su http://localhost:8080
+```
+
 ## Deploy Docker
 
 ```bash
 docker compose up --build -d
 ```
 
-- **Immagine**: build multi-stage (`Dockerfile`) — stage di build Maven, runtime Alpine con solo il JRE 17 headless, utente non root; dimensione reale ≈ 112 MB.
+- **Immagine**: build multi-stage (`Dockerfile`) — stage frontend (Node → `dist/`), stage Maven, runtime Alpine con solo il JRE 17 headless, utente non root.
+- **SPA**: in produzione è servita dallo stesso container su <http://localhost:8080> (resorse statiche in `/app/static`, same origin, zero CORS); il `docker-compose.yml` resta invariato (un solo servizio).
 - **Health check**: `GET /actuator/health` (configurato in `docker-compose.yml`, gruppo `liveness`/`readiness`).
 - **Persistenza**: H2 file-based (`jdbc:h2:file:./data/librarydb`) in un volume Docker (`library-data` → `/app/data`): i dati sopravvivono a `docker compose down && docker compose up`. L'URL è overridibile via env `SPRING_DATASOURCE_URL` (PostgreSQL è un'evoluzione futura).
 - **Swagger UI** raggiungibile dal container su <http://localhost:8080/swagger-ui.html>.
@@ -149,4 +208,4 @@ docker compose up --build -d
 
 ## Roadmap / stato
 
-Vedi `MILESTONES.md` (roadmap M0–M5, tutte chiuse) e `PROGRESS.md` (log di sessione, defetti, stato).
+Vedi `MILESTONES.md` (roadmap M0–M5 chiuse, fase Frontend FE1–FE3) e `PROGRESS.md` (log di sessione, defetti, stato).
