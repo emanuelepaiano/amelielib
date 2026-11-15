@@ -1,51 +1,120 @@
 package com.example.library.service;
 
+import com.example.library.dto.MemberRequest;
+import com.example.library.dto.MemberResponse;
+import com.example.library.exception.BusinessException;
+import com.example.library.exception.ResourceNotFoundException;
+import com.example.library.model.LoanStatus;
 import com.example.library.model.Member;
+import com.example.library.repository.LoanRepository;
 import com.example.library.repository.MemberRepository;
-import org.springframework.beans.factory.annotation.Autowired;
+import jakarta.persistence.criteria.Predicate;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
 public class MemberService {
 
-    @Autowired
-    private MemberRepository memberRepository;
+    private final MemberRepository memberRepository;
+    private final LoanRepository loanRepository;
 
-    public List<Member> findAll() {
-        return memberRepository.findAll();
+    // T1.3: constructor injection, nessun @Autowired sui campi
+    public MemberService(MemberRepository memberRepository, LoanRepository loanRepository) {
+        this.memberRepository = memberRepository;
+        this.loanRepository = loanRepository;
     }
 
-    public Member findById(Long id) {
-        return memberRepository.findById(id).orElse(null);
+    // T2.6: ricerca con filtri (firstName/lastName contiene, active) e paginazione
+    public Page<MemberResponse> findAll(String firstName, String lastName, Boolean active,
+                                        int page, int size) {
+        Specification<Member> spec = buildSpecification(firstName, lastName, active);
+        Page<Member> members = memberRepository.findAll(spec, PageRequest.of(page, size));
+        return members.map(this::toResponse);
     }
 
-    public Member save(Member member) {
-        return memberRepository.save(member);
+    private Specification<Member> buildSpecification(String firstName, String lastName, Boolean active) {
+        return (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            if (firstName != null && !firstName.isBlank()) {
+                predicates.add(cb.like(cb.lower(root.get("firstName")),
+                        "%" + firstName.trim().toLowerCase() + "%"));
+            }
+            if (lastName != null && !lastName.isBlank()) {
+                predicates.add(cb.like(cb.lower(root.get("lastName")),
+                        "%" + lastName.trim().toLowerCase() + "%"));
+            }
+            if (active != null) {
+                predicates.add(cb.equal(root.get("active"), active));
+            }
+            return predicates.isEmpty() ? cb.conjunction()
+                    : cb.and(predicates.toArray(new Predicate[0]));
+        };
     }
 
-    public Member update(Long id, String firstName, String lastName,
-                        String email, String phone) {
-        Member member = findById(id);
-        if (member == null) {
-            return null;
-        }
+    public MemberResponse findById(Long id) {
+        return memberRepository.findById(id).map(this::toResponse)
+                .orElseThrow(() -> new ResourceNotFoundException("Iscritto non trovato con ID " + id));
+    }
+
+    // T1.8: transazione sui metodi writer
+    @Transactional
+    public MemberResponse save(MemberRequest request) {
+        Member member = new Member();
+        member.setFirstName(request.firstName());
+        member.setLastName(request.lastName());
+        member.setEmail(request.email());
+        member.setPhone(request.phone());
+        // Default (B-22): senza valori espliciti l'iscritto nasce attivo e registrato oggi
+        member.setRegistrationDate(request.registrationDate() != null
+                ? request.registrationDate() : LocalDate.now());
+        member.setActive(request.active() != null ? request.active() : true);
+        return toResponse(memberRepository.save(member));
+    }
+
+    @Transactional
+    public MemberResponse update(Long id, String firstName, String lastName,
+                                  String email, String phone) {
+        Member member = memberRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Iscritto non trovato con ID " + id));
         member.setFirstName(firstName);
         member.setLastName(lastName);
         member.setEmail(email);
         member.setPhone(phone);
-        return save(member);
+        return toResponse(memberRepository.save(member));
     }
 
+    // T2.5: un iscritto con prestiti attivi (PENDING) non può essere eliminato
+    @Transactional
     public void delete(Long id) {
+        if (!memberRepository.existsById(id)) {
+            throw new ResourceNotFoundException("Iscritto non trovato con ID " + id);
+        }
+        boolean hasActiveLoan = loanRepository.findAllByMemberId(id).stream()
+                .anyMatch(loan -> loan.getStatus() == LoanStatus.PENDING);
+        if (hasActiveLoan) {
+            throw new BusinessException(
+                    "Impossibile eliminare l'iscritto con ID " + id + ": ha prestiti in corso.");
+        }
         memberRepository.deleteById(id);
     }
 
-    public List<Member> findActive() {
-        return memberRepository.findAll().stream()
-                .filter(m -> m.isActive())
+    // T1.7 (B-13): la selezione avviene nel database, non in memoria
+    public List<MemberResponse> findActive() {
+        return memberRepository.findAllByActive(true).stream()
+                .map(this::toResponse)
                 .toList();
+    }
+
+    private MemberResponse toResponse(Member member) {
+        return new MemberResponse(member.getId(), member.getFirstName(), member.getLastName(),
+                                  member.getEmail(), member.getPhone(),
+                                  member.getRegistrationDate(), member.isActive());
     }
 }

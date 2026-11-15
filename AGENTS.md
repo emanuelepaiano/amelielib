@@ -83,6 +83,7 @@ Inoltre query JPQL rotta (`LIKE %:name%`), logica di stato libro/prestito non si
 - **Validazione**: `spring-boot-starter-validation` + annotazioni sui DTO.
 - **Lingua**: identificatori e codice in inglese; commenti, README e doc in italiano.
 - **Commit unitari**: una task = un'unità di lavoro verificabile; mai mescolare milestone.
+- **Flusso branch per milestone**: ogni milestone si sviluppa su un branch dedicato `features/implementazione_mX` (es. `features/implementazione_m2`) staccato da `develop`; tutti i commit della milestone restano su quel branch. A fine milestone, solo se `mvn -DskipTests package` è verde e i criteri di accettazione passano, si merge in `develop` e si elimina il branch. `develop` deve restare sempre in uno stato compilabile. (Nota: M1 è stata completata su `features/m1`; da M2 in poi si usa il naming unificato `features/implementazione_mX`.)
 
 ## 8. Regole d'oro
 
@@ -90,4 +91,5 @@ Inoltre query JPQL rotta (`LIKE %:name%`), logica di stato libro/prestito non si
 - **Sempre** verificare che `mvn -DskipTests package` passi a fine task.
 - **Non** toccare `swagger.yaml` come sorgente di verità: la spec reale è quella generata da springdoc (`/v3/api-docs`); in M1-M5 il file yaml va rallineato o eliminato a favore delle annotazioni.
 - **Non** introdurre PostgreSQL o Flyway prima di M4: sono decisi lì, con la scelta del dato persistente per Docker.
+- **Una milestone = un branch**: mai lavorare direttamente su `develop`; il merge avviene solo a milestone verificata (vedi §7 "Flusso branch per milestone").
 - Aggiornare `PROGRESS.md` (sessioni + stato task) **prima di terminare la sessione**.

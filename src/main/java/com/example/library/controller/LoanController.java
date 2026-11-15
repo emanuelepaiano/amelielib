@@ -1,65 +1,62 @@
 package com.example.library.controller;
 
-import com.example.library.model.Loan;
+import com.example.library.dto.LoanRequest;
+import com.example.library.dto.LoanResponse;
+import com.example.library.model.LoanStatus;
 import com.example.library.service.LoanService;
-import org.springframework.beans.factory.annotation.Autowired;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
-
+@Tag(name = "Prestiti", description = "Check-out e restituzione dei libri, con stato sincronizzato sul libro")
 @RestController
 @RequestMapping("/api/loans")
 public class LoanController {
 
-    @Autowired
-    private LoanService loanService;
+    private final LoanService loanService;
 
-    // GET /api/loans - list all loans
+    // T1.3: constructor injection, nessun @Autowired sui campi
+    public LoanController(LoanService loanService) {
+        this.loanService = loanService;
+    }
+
+    // T2.4/T2.6: GET /api/loans?status=&overdue=&page=&size=
+    @Operation(summary = "Elenco prestiti (paginato)", description = "Filtri: status (PENDING, RETURNED), overdue=true (solo PENDING con dueDate nel passato). Parametri di pagina: page (default 0), size (default 10).")
     @GetMapping
-    public ResponseEntity<List<Loan>> getAllLoans() {
-        return ResponseEntity.ok(loanService.findAll());
+    public ResponseEntity<Page<LoanResponse>> getAllLoans(
+            @RequestParam(required = false) LoanStatus status,
+            @RequestParam(required = false) Boolean overdue,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        return ResponseEntity.ok(loanService.findAll(status, overdue, page, size));
     }
 
-    // GET /api/loans/{id} - get a single loan by ID
+    // GET /api/loans/{id} - singolo prestito per ID
+    @Operation(summary = "Prestito per ID", description = "Arricchito con titolo del libro, nome dell'iscritto e flag overdue.")
     @GetMapping("/{id}")
-    public ResponseEntity<Loan> getLoanById(@PathVariable Long id) {
-        Loan loan = loanService.findById(id);
-        if (loan == null) {
-            return ResponseEntity.notFound().build();
-        }
-        return ResponseEntity.ok(loan);
+    public ResponseEntity<LoanResponse> getLoanById(@PathVariable Long id) {
+        return ResponseEntity.ok(loanService.findById(id));
     }
 
-    // POST /api/loans - create a new loan
+    // POST /api/loans - crea un nuovo prestito (check-out)
+    // T1.4: nessun try/catch — gli errori sono gestiti dal GlobalExceptionHandler
+    @Operation(summary = "Check-out (crea un prestito)", description = "body: bookId e memberId obbligatori; checkoutDate di default oggi, dueDate di default oggi+14 giorni. Il libro passa ad AVAILABLE→CHECKED_OUT. 404 se libro/iscritto assenti, 400 se iscritto inattivo o libro già in prestito.")
     @PostMapping
-    public ResponseEntity<Loan> createLoan(@RequestBody Loan loan) {
-        try {
-            Loan saved = loanService.save(loan);
-            return ResponseEntity.status(HttpStatus.CREATED).body(saved);
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().build();
-        }
+    public ResponseEntity<LoanResponse> createLoan(@Valid @RequestBody LoanRequest loan) {
+        LoanResponse saved = loanService.save(loan);
+        return ResponseEntity.status(HttpStatus.CREATED).body(saved);
     }
 
-    // POST /api/loans/{id/return} - return a loan
+    // POST /api/loans/{id}/return - restituisce un prestito
+    // T1.4: nessun try/catch — gli errori sono gestiti dal GlobalExceptionHandler
+    @Operation(summary = "Restituzione", description = "Imposta returnDate e riporta il libro ad AVAILABLE. 400 se il prestito è già stato restituito.")
     @PostMapping("/{id}/return")
-    public ResponseEntity<Loan> returnLoan(@PathVariable Long id) {
-        try {
-            Loan returned = loanService.returnLoan(id);
-            if (returned == null) {
-                return ResponseEntity.notFound().build();
-            }
-            return ResponseEntity.ok(returned);
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().build();
-        }
+    public ResponseEntity<LoanResponse> returnLoan(@PathVariable Long id) {
+        return ResponseEntity.ok(loanService.returnLoan(id));
     }
 
-    // GET /api/loans/member/{name} - loans by member name
-    @GetMapping("/member/{name}")
-    public ResponseEntity<List<Loan>> getLoansByMember(@PathVariable String name) {
-        return ResponseEntity.ok(loanService.findByMember(name));
-    }
 }

@@ -1,59 +1,82 @@
 package com.example.library.controller;
 
-import com.example.library.model.Member;
+import com.example.library.dto.LoanResponse;
+import com.example.library.dto.MemberRequest;
+import com.example.library.dto.MemberResponse;
+import com.example.library.service.LoanService;
 import com.example.library.service.MemberService;
-import org.springframework.beans.factory.annotation.Autowired;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
+@Tag(name = "Iscritti", description = "CRUD degli iscritti della biblioteca")
 @RestController
 @RequestMapping("/api/members")
 public class MemberController {
 
-    @Autowired
-    private MemberService memberService;
+    private final MemberService memberService;
+    private final LoanService loanService;
 
-    // GET /api/members - list all members
+    // T1.3: constructor injection, nessun @Autowired sui campi
+    public MemberController(MemberService memberService, LoanService loanService) {
+        this.memberService = memberService;
+        this.loanService = loanService;
+    }
+
+    // T2.6: GET /api/members?firstName=&lastName=&active=&page=&size=
+    @Operation(summary = "Elenco iscritti (paginato)", description = "Filtri: firstName, lastName (sottoset), active. Parametri di pagina: page (default 0), size (default 10).")
     @GetMapping
-    public ResponseEntity<List<Member>> getAllMembers() {
-        return ResponseEntity.ok(memberService.findAll());
+    public ResponseEntity<Page<MemberResponse>> getAllMembers(
+            @RequestParam(required = false) String firstName,
+            @RequestParam(required = false) String lastName,
+            @RequestParam(required = false) Boolean active,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        return ResponseEntity.ok(memberService.findAll(firstName, lastName, active, page, size));
     }
 
-    // GET /api/members/{id} - get a single member by ID
+    // GET /api/members/{id} - singolo iscritto per ID
+    @Operation(summary = "Iscritto per ID")
     @GetMapping("/{id}")
-    public ResponseEntity<Member> getMemberById(@PathVariable Long id) {
-        Member member = memberService.findById(id);
-        if (member == null) {
-            return ResponseEntity.notFound().build();
-        }
-        return ResponseEntity.ok(member);
+    public ResponseEntity<MemberResponse> getMemberById(@PathVariable Long id) {
+        return ResponseEntity.ok(memberService.findById(id));
     }
 
-    // POST /api/members - create a new member
+    // T2.1: GET /api/members/{id}/loans - prestiti di un iscritto
+    @Operation(summary = "Prestiti di un iscritto", description = "Restituisce la lista (non paginata) dei prestiti dell'iscritto, arricchita con titolo del libro e nome dell'iscritto.")
+    @GetMapping("/{id}/loans")
+    public ResponseEntity<List<LoanResponse>> getLoansByMember(@PathVariable Long id) {
+        return ResponseEntity.ok(loanService.findByMemberId(id));
+    }
+
+    // POST /api/members - crea un nuovo iscritto
+    @Operation(summary = "Crea un iscritto", description = "firstName, lastName ed email (valida) sono obbligatori; di default attivo=true e registrationDate=oggi.")
     @PostMapping
-    public ResponseEntity<Member> createMember(@RequestBody Member member) {
-        Member saved = memberService.save(member);
+    public ResponseEntity<MemberResponse> createMember(@Valid @RequestBody MemberRequest member) {
+        MemberResponse saved = memberService.save(member);
         return ResponseEntity.status(HttpStatus.CREATED).body(saved);
     }
 
-    // PUT /api/members/{id} - update a member
+    // PUT /api/members/{id} - aggiorna un iscritto
+    @Operation(summary = "Aggiorna un iscritto")
     @PutMapping("/{id}")
-    public ResponseEntity<Member> updateMember(@PathVariable Long id,
-                                              @RequestBody Member member) {
-        Member updated = memberService.update(id, member.getFirstName(),
-                                               member.getLastName(),
-                                               member.getEmail(),
-                                               member.getPhone());
-        if (updated == null) {
-            return ResponseEntity.notFound().build();
-        }
+    public ResponseEntity<MemberResponse> updateMember(@PathVariable Long id,
+                                                         @Valid @RequestBody MemberRequest member) {
+        MemberResponse updated = memberService.update(id, member.firstName(),
+                                                        member.lastName(),
+                                                        member.email(),
+                                                        member.phone());
         return ResponseEntity.ok(updated);
     }
 
-    // DELETE /api/members/{id} - delete a member
+    // DELETE /api/members/{id} - elimina un iscritto (400 se ha prestiti in corso, T2.5)
+    @Operation(summary = "Elimina un iscritto", description = "400 se l'iscritto ha prestiti PENDING (in corso).")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteMember(@PathVariable Long id) {
         memberService.delete(id);

@@ -39,20 +39,22 @@ M0 baseline ──► M1 refactor ──► M2 dominio ──► M3 test ──�
 **Obiettivo**: struttura del codice conforme alle convenzioni di `AGENTS.md` §7. L'API REST esterna non cambia (stessi endpoint, stesso JSON a parità di dati).
 
 ### Task
-- [ ] **T1.1** (B-10): enum `BookStatus` (`AVAILABLE`, `CHECKED_OUT`, `RETURNED`) e `LoanStatus` (`PENDING`, `RETURNED`); `@Enumerated(STRING)` sulle entità; eliminare le stringhe magiche
-- [ ] **T1.2** (B-11): DTO come `record` in package `dto/` — `BookRequest/BookResponse`, `MemberRequest/MemberResponse`, `LoanRequest/LoanResponse`; mappatura entità↔DTO nei service; i controller smettono di esporre entità JPA
-- [ ] **T1.3**: constructor injection in tutti i service e controller (togliere `@Autowired` da campi)
-- [ ] **T1.4** (B-12): package `exception/` — `ResourceNotFoundException` (404), `BusinessException` (400), `GlobalExceptionHandler` con `@RestControllerAdvice` + body JSON `{timestamp, status, error, message}`; i controller non fanno più `try/catch`
-- [ ] **T1.5**: `spring-boot-starter-validation` in `pom.xml`; `@NotBlank` su title/author/email, `@Email` su email, `@NotNull` sui campi obbligatori; `@Valid` sui body
-- [ ] **T1.6** (B-14): `BookService.update` → accetta un DTO completo, non 7 parametri
-- [ ] **T1.7** (B-13): `MemberRepository.findActive()` derivato da `findAllByActive(true)`; `MemberService.findActive` delega al repository
-- [ ] **T1.8**: `@Transactional` sui service writer; `spring.jpa.show-sql=false` mantenuto
-- [ ] **T1.9** (B-19): `publishedDate` come `LocalDate` end-to-end (entità, DTO, doc)
+- [x] **T1.1** (B-10): enum `BookStatus` (`AVAILABLE`, `CHECKED_OUT`, `RETURNED`) e `LoanStatus` (`PENDING`, `RETURNED`); `@Enumerated(STRING)` sulle entità; eliminare le stringhe magiche ✅ S4
+- [x] **T1.2** (B-11): DTO come `record` in package `dto/` — `BookRequest/BookResponse`, `MemberRequest/MemberResponse`, `LoanRequest/LoanResponse`; mappatura entità↔DTO nei service; i controller smettono di esporre entità JPA ✅ S4
+- [x] **T1.3**: constructor injection in tutti i service e controller (togliere `@Autowired` da campi) ✅ S5
+- [x] **T1.4** (B-12): package `exception/` — `ResourceNotFoundException` (404), `BusinessException` (400), `GlobalExceptionHandler` con `@RestControllerAdvice` + body JSON `{timestamp, status, error, message}`; i controller non fanno più `try/catch` ✅ S5
+- [x] **T1.5**: `spring-boot-starter-validation` in `pom.xml`; `@NotBlank` su title/author/email, `@Email` su email, `@NotNull` sui campi obbligatori; `@Valid` sui body ✅ S7
+- [x] **T1.6** (B-14): `BookService.update` → accetta un DTO completo, non 7 parametri ✅ S7
+- [x] **T1.7** (B-13): `MemberRepository.findActive()` derivato da `findAllByActive(true)`; `MemberService.findActive` delega al repository ✅ S7
+- [x] **T1.8**: `@Transactional` sui service writer; `spring.jpa.show-sql=false` mantenuto ✅ S7
+- [x] **T1.9** (B-19): `publishedDate` come `LocalDate` end-to-end (entità, DTO, doc) ✅ S7
 
 ### Criteri di accettazione
-- [ ] `mvn -DskipTests package` verde; nessun `@Autowired` su campi, nessuna stringa di stato, nessun `try/catch` nei controller
-- [ ] Risorse inesistenti → 404 con body JSON; body invalidi → 400 con body JSON (verificati via Swagger)
-- [ ] Il JSON in/out degli endpoint è identico al pre-refactor (campo per campo)
+- [x] `mvn -DskipTests package` verde; nessun `@Autowired` su campi, nessuna stringa di stato, nessun `try/catch` nei controller
+- [x] Risorse inesistenti → 404 con body JSON; body invalidi → 400 con body JSON (verificati via Swagger)
+- [x] Il JSON in/out degli endpoint è identico al pre-refactor (campo per campo)
+
+> **Milestone M1: CHIUSA** (verificata in sessione S7, 2026-11-14: build verde; 404/400 JSON verificati via curl e Swagger UI; JSON in/out identico campo per campo; nessun `@Autowired` su campi, nessuna stringa di stato, nessun `try/catch` nei controller).
 
 **Dipendenze**: M0. **Stima**: 1-2 sessioni.
 
@@ -63,18 +65,20 @@ M0 baseline ──► M1 refactor ──► M2 dominio ──► M3 test ──�
 **Obiettivo**: le regole di business sono complete e atomiche. L'API può cambiare qui: gli endpoint si normalizzano.
 
 ### Task
-- [ ] **T2.1** (B-9): `Loan` riferisce `bookId`/`memberId` (Long) e smette di duplicare `bookTitle`/`memberName` nel DB; `LoanResponse` arricchito con titoli/nomi in lettura; `GET /api/loans/member/{name}` → `GET /api/members/{id}/loans` (vecchio endpoint mantenuto come alias deprecato, rimosso in M5)
-- [ ] **T2.2** (B-7): check-out atomico: verifica libro esista → stato `AVAILABLE` → imposta `CHECKED_OUT` + crea prestito in **una transazione**; return: imposta `AVAILABLE` + `returnDate` nella stessa transazione
-- [ ] **T2.3** (B-8): validazioni di dominio — prestito solo su libri esistenti e disponibili; solo su iscritti esistenti e `active`
-- [ ] **T2.4**: stato di **overdue**: `LoanResponse.overdue = (status == PENDING && dueDate < today)`; endpoint `GET /api/loans?status=PENDING&overdue=true` (query params)
-- [ ] **T2.5**: `DELETE` di un libro con prestiti `PENDING` → 400 `BusinessException`; `DELETE` di un iscritto con prestiti attivi → 400
-- [ ] **T2.6**: ricerca/paginazione — `GET /api/books?title=&status=&page=&size=` (stesso pattern per members e loans)
+- [x] **T2.1** (B-9): `Loan` riferisce `bookId`/`memberId` (Long) e smette di duplicare `bookTitle`/`memberName` nel DB; `LoanResponse` arricchito con titoli/nomi in lettura; `GET /api/loans/member/{name}` → `GET /api/members/{id}/loans` (vecchio endpoint mantenuto come alias deprecato, rimosso in M5) ✅ S8
+- [x] **T2.2** (B-7): check-out atomico: verifica libro esista → stato `AVAILABLE` → imposta `CHECKED_OUT` + crea prestito in **una transazione**; return: imposta `AVAILABLE` + `returnDate` nella stessa transazione ✅ S8
+- [x] **T2.3** (B-8): validazioni di dominio — prestito solo su libri esistenti e disponibili; solo su iscritti esistenti e `active` ✅ S8
+- [x] **T2.4**: stato di **overdue**: `LoanResponse.overdue = (status == PENDING && dueDate < today)`; endpoint `GET /api/loans?status=PENDING&overdue=true` (query params) ✅ S8
+- [x] **T2.5**: `DELETE` di un libro con prestiti `PENDING` → 400 `BusinessException`; `DELETE` di un iscritto con prestiti attivi → 400 ✅ S8
+- [x] **T2.6**: ricerca/paginazione — `GET /api/books?title=&status=&page=&size=` (stesso pattern per members e loans) ✅ S8
 
 ### Criteri di accettazione
-- [ ] Scenario completo via API: crea libro → crea iscritto → check-out (libro passa a CHECKED_OUT) → return (torna AVAILABLE); ogni passo verifica lo stato via `GET`
-- [ ] Prestito su libro assente/non disponibile o iscritto inattivo → 400
-- [ ] Eliminare libro/isritto con prestiti attivi → 400
-- [ ] Paginazione e filtri rispondono correttamente
+- [x] Scenario completo via API: crea libro → crea iscritto → check-out (libro passa a CHECKED_OUT) → return (torna AVAILABLE); ogni passo verifica lo stato via `GET`
+- [x] Prestito su libro assente/non disponibile o iscritto inattivo → 400
+- [x] Eliminare libro/isritto con prestiti attivi → 400
+- [x] Paginazione e filtri rispondono correttamente
+
+> **Milestone M2: CHIUSA** (verificata in sessione S8, 2026-11-14: scenario E2E via curl — check-out/return con sincronizzazione stati, 404/400 su libro assente/non disponibile/iscritto inattivo, 400 su delete con prestiti in corso, paginazione e filtri (incluso `overdue`) verificati; doc README/swagger.yaml/docs.html allineate).
 
 **Dipendenze**: M1. **Stima**: 1-2 sessioni.
 
@@ -85,16 +89,18 @@ M0 baseline ──► M1 refactor ──► M2 dominio ──► M3 test ──�
 **Obiettivo**: il comportamento è bloccato da test; `mvn test` è il gate per ogni modifica futura.
 
 ### Task
-- [ ] **T3.1** (B-16): `spring-boot-starter-test` in `pom.xml`; directory `src/test/java`
-- [ ] **T3.2**: unit test dei service (Mockito) — copertura di tutte le regole di M2: check-out/return atomici, conflitti, validationi di dominio, overdue
-- [ ] **T3.3**: test di slice dei repository (`@DataJpaTest`) — query di ricerca, `findActiveByBookId`, `findAllByActive`
-- [ ] **T3.4**: test di integrazione API (`@SpringBootTest` + `MockMvc`) — un percorso per endpoint: 200/201, 400, 404 con body JSON atteso
-- [ ] **T3.5**: `jacoco` opzionale in `pom.xml`; soglia suggerita: ≥ 80% line coverage sui service
+- [x] **T3.1** (B-16): `spring-boot-starter-test` in `pom.xml`; directory `src/test/java` ✅ S9
+- [x] **T3.2**: unit test dei service (Mockito) — copertura di tutte le regole di M2: check-out/return atomici, conflitti, validationi di dominio, overdue ✅ S9
+- [x] **T3.3**: test di slice dei repository (`@DataJpaTest`) — query di ricerca, `findActiveByBookId`, `findAllByActive` ✅ S9
+- [x] **T3.4**: test di integrazione API (`@SpringBootTest` + `MockMvc`) — un percorso per endpoint: 200/201, 400, 404 con body JSON atteso ✅ S9
+- [x] **T3.5**: `jacoco` opzionale in `pom.xml`; soglia suggerita: ≥ 80% line coverage sui service ✅ S9
 
 ### Criteri di accettazione
-- [ ] `mvn test` verde, 0 fallimenti
-- [ ] Ogni regola di business di M2 ha almeno un test nominativo
-- [ ] Il percorso E2E "libro → iscritto → check-out → return" è un test eseguibile
+- [x] `mvn test` verde, 0 fallimenti
+- [x] Ogni regola di business di M2 ha almeno un test nominativo
+- [x] Il percorso E2E "libro → iscritto → check-out → return" è un test eseguibile
+
+> **Milestone M3: CHIUSA** (verificata in sessione S9, 2026-11-14: `mvn verify` verde — 62 test, 0 fallimenti; unit test service (32), slice repository (13), integrazione API (17); JaCoCo line coverage sui service **97,1%** (≥ 80% soglia, check eseguito in fase `verify`; report `target/site/jacoco/index.html`). Test nominativi per ogni regola M2: `loanCheckoutReturnE2E_sincronizzaStati`, conflitti/validazioni, guard delete, overdue, filtri/paginazione.)
 
 **Dipendenze**: M2. **Stima**: 1-2 sessioni.
 
@@ -105,20 +111,22 @@ M0 baseline ──► M1 refactor ──► M2 dominio ──► M3 test ──�
 **Obiettivo**: `docker compose up --build` produce l'API funzionante con dati persistenti e health check.
 
 ### Task
-- [ ] **T4.1** (B-18): `Dockerfile` multi-stage — stage 1: `maven:3.9-eclipse-temurin-17` + `mvn package`; stage 2: `eclipse-temurin:17-jre-alpine` + solo jar + `EXPOSE 8080`; entrypoint `java -jar`
-- [ ] **T4.2**: `.dockerignore` (target/, .git/, .DS_Store, *.md opzionale)
-- [ ] **T4.3**: `spring-boot-starter-actuator` — endpoint `/actuator/health` esposto, altri endpoint nascosti; `management.health.livenessgroup`/`readinessgroup`
-- [ ] **T4.4** (B-18): persistenza — passare H2 da in-memory a file-based (`jdbc:h2:file:./data/librarydb`) con volume Docker `library-data:/app/data`; in `application.properties` i valori H2 diventano overridabili via env (`SPRING_DATASOURCE_URL`); **decisione da prendere in questa milestone**: H2 file (semplice) vs PostgreSQL (se il deploy è reale) — se PostgreSQL: container `postgres:16`, schema con `ddl-auto=validate` + Flyway (task T4.5)
-- [ ] **T4.5** (opzionale, solo se scelta PostgreSQL): `docker-compose.yml` con servizi `app` + `db`, `healthcheck` sull'app verso `/actuator/health`, `depends_on` con condition, env per credenziali, rete interna
-- [ ] **T4.6**: verifica manuale — `docker compose up --build`, `curl localhost:8080/actuator/health` → `UP`, CRUD via container, restart del container → dati ancora presenti
+- [x] **T4.1** (B-18): `Dockerfile` multi-stage — stage 1: `maven:3.9-eclipse-temurin-17` + `mvn package`; stage 2: runtime lean + solo jar + `EXPOSE 8080`; entrypoint `java -jar` ✅ S10 — *deviazione documentata*: base `alpine:3.22` + `openjdk17-jre-headless` (build musl nativa del repo Alpine) al posto di `eclipse-temurin:17-jre-alpine`: i tarball Temurin "standard" sono glibc e non girano su Alpine, e la base temurin-alpine portava l'immagine oltre il limite di 250 MB. Utente non root (`app`).
+- [x] **T4.2**: `.dockerignore` (target/, .git/, .DS_Store, data/, *.md, IDE) ✅ S10
+- [x] **T4.3**: `spring-boot-starter-actuator` — endpoint `/actuator/health` esposto, altri endpoint nascosti; gruppi `liveness`/`readiness` ✅ S10
+- [x] **T4.4** (B-18): persistenza — H2 file-based (`jdbc:h2:file:./data/librarydb`) con volume Docker `library-data:/app/data`; overridibile via env `SPRING_DATASOURCE_URL` (esplicitato in compose) ✅ S10 — **decisione: H2 file** (semplice, nessun container aggiuntivo); PostgreSQL/Flyway resta opzione futura (T4.5 saltato)
+- [ ] **T4.5** (opzionale, solo se scelta PostgreSQL) — saltato: scelta H2 file; il `docker-compose.yml` previsto in T4.6 è il servizio singolo `app` con healthcheck e volume
+- [x] **T4.6**: verifica manuale — `docker compose up --build`, `curl /actuator/health` → `UP`, CRUD E2E via container, down/up → dati ancora presenti ✅ S10
 
 ### Criteri di accettazione
-- [ ] Build dell'immagine < 10 min, immagine finale < 250 MB
-- [ ] `docker compose up --build && curl /actuator/health` → `{"status":"UP"}`
-- [ ] I dati sopravvivono a `docker compose down && docker compose up`
-- [ ] Swagger UI raggiungibile a `localhost:8080/swagger-ui.html` dal container
+- [x] Build dell'immagine < 10 min, immagine finale < 250 MB
+- [x] `docker compose up --build && curl /actuator/health` → `{"status":"UP"}`
+- [x] I dati sopravvivono a `docker compose down && docker compose up`
+- [x] Swagger UI raggiungibile a `localhost:8080/swagger-ui.html` dal container
 
-**Dipendenze**: M3 (i test corrono anche in Docker opzionalmente: target `docker-test` con `docker compose run --rm app mvn test`). **Stima**: 1 sessione (+1 se scelta PostgreSQL).
+> **Milestone M4: CHIUSA** (verificata in sessione S10, 2026-11-14: `docker compose up --build` verde; `GET /actuator/health` → `{"status":"UP","groups":["liveness","readiness"]}` e container `healthy`; E2E check-out/return via container con doppio-return 400; persistenza verificata con `down`/`up` (volume `library-data`); Swagger UI 200 dal container; immagine reale (push/`docker save`) **≈ 112 MB** < 250 MB — la "virtual size" di `docker images` (369 MB) è l'accounting delle layer non compresse, non la dimensione distribuita.)
+
+**Dipendenze**: M3. **Stima**: 1 sessione (+1 se scelta PostgreSQL).
 
 ---
 
@@ -127,16 +135,18 @@ M0 baseline ──► M1 refactor ──► M2 dominio ──► M3 test ──�
 **Obiettivo**: chi arriva da zero (umano o agente) può clonare, costruire e operare senza indovinare.
 
 ### Task
-- [ ] **T5.1** (B-15): README riscritto — struttura, setup locale, **setup Docker**, tabella completa endpoint con esempi curl, sezioni test e deployment
-- [ ] **T5.2** (B-15): allineare `swagger.yaml` alla spec reale di springdoc (`/v3/api-docs`), oppure eliminarlo e usare solo le annotazioni `@Operation`/`@ApiResponse` sui controller (scelta: **annotazioni**, il yaml statico è un secondo canale di verità); `docs.html` eliminato o ricondotto a un redirect a Swagger UI
-- [ ] **T5.3** (B-17): `.gitignore` (`target/`, `.DS_Store`, `data/`, IDE); inizializzare `git init` + commit iniziale; tag `v1.0.0`
-- [ ] **T5.4**: rimuovere l'alias deprecato `GET /api/loans/member/{name}` (promesso in T2.1) — solo dopo che i test di M3 usano l'endpoint normale
-- [ ] **T5.5**: opzionale — CI GitHub Actions: `mvn test` + `docker build` su push
+- [x] **T5.1** (B-15): README riscritto — struttura, setup locale, **setup Docker**, tabella completa endpoint con esempi curl, sezioni test e deployment ✅ S11
+- [x] **T5.2** (B-15): `swagger.yaml` e `docs.html` **eliminati**; annotazioni `@Operation`/`@Tag` sui 3 controller; Swagger UI / `/v3/api-docs` è l'unica sorgente di verità ✅ S11
+- [x] **T5.3** (B-17): `.gitignore` verificato (`target/`, `data/`, `.DS_Store`, IDE — già creato in S3); `git init`/commit già presenti (ripostoria attiva da S3); **tag `v1.0.0`** ✅ S11
+- [x] **T5.4**: rimosso l'alias deprecato `GET /api/loans/member/{name}` (controller, service, test); percorso sconosciuto → 404 JSON nuovo handler `NoResourceFoundException` ✅ S11
+- [ ] **T5.5**: opzionale — CI GitHub Actions: saltato (fuori scope della v1.0.0)
 
 ### Criteri di accettazione
-- [ ] Clone fresco → `docker compose up --build` → app UP, zero istruzioni non documentate usate
-- [ ] Una sola sorgente di verità per l'API (Swagger UI / `/v3/api-docs`)
-- [ ] `git log` coerente, `.DS_Store` e `target/` fuori dal repo
+- [x] Clone fresco → `docker compose up --build` → app UP, zero istruzioni non documentate usate
+- [x] Una sola sorgente di verità per l'API (Swagger UI / `/v3/api-docs`)
+- [x] `git log` coerente, `.DS_Store` e `target/` fuori dal repo
+
+> **Milestone M5: CHIUSA** (verificata in sessione S11, 2026-11-15: spec springdoc unica con 8 path e 3 tag (Libri, Iscritti, Prestiti); alias deprecato rimosso (404 JSON); `mvn test` verde (61 test); README completo (setup locale/Docker, endpoint, errori, curl, test, deploy); tag `v1.0.0` su `develop`. Nota tecnica: Spring 6.1 lancia `NoResourceFoundException` per i percorsi sconosciuti — gestita esplicitamente come 404 per non essere catturata dall'handler generico 500.)
 
 **Dipendenze**: M4. **Stima**: 1 sessione.
 

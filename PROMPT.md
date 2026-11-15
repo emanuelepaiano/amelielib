@@ -39,6 +39,9 @@ Vincoli:
   in `PROGRESS.md` invece di espandere il task in silenzio.
 - Se ti blocchi su un difetto non documentato, aggiungerlo a `PROGRESS.md` (prossimo ID
   B-xx, con file:riga) prima di procedere.
+- Una milestone = un branch: staccare `features/implementazione_mX` da `develop`,
+  commit solo su quel branch, e merge in `develop` solo se `mvn -DskipTests package`
+  è verde e i criteri di accettazione della milestone passano (vedi AGENTS.md §7).
 
 [TASK]: {opzionale — es. "M0", "M1 — T1.2", "solo T2.1"}
 ```

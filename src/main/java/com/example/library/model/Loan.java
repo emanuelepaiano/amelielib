@@ -9,39 +9,36 @@ public class Loan {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    // T2.1 (B-9): riferimento a Book e Member per ID, nessuna duplicazione di titoli/nomi nel DB
     private Long bookId;
-    private String bookTitle;
-    private String memberName;
+    private Long memberId;
     private LocalDate checkoutDate;
     private LocalDate dueDate;
     private LocalDate returnDate;
-    private String status; // PENDING, RETURNED
+
+    @Enumerated(EnumType.STRING)
+    private LoanStatus status;
 
     public Loan() {}
 
-    public Loan(Long bookId, String bookTitle, String memberName,
-                LocalDate checkoutDate, LocalDate dueDate) {
+    public Loan(Long bookId, Long memberId, LocalDate checkoutDate, LocalDate dueDate) {
         this.bookId = bookId;
-        this.bookTitle = bookTitle;
-        this.memberName = memberName;
+        this.memberId = memberId;
         this.checkoutDate = checkoutDate;
         this.dueDate = dueDate;
         this.returnDate = null;
-        this.status = "PENDING";
+        this.status = LoanStatus.PENDING;
     }
 
-    // Getters and setters
+    // Getters e setters
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 
     public Long getBookId() { return bookId; }
     public void setBookId(Long bookId) { this.bookId = bookId; }
 
-    public String getBookTitle() { return bookTitle; }
-    public void setBookTitle(String bookTitle) { this.bookTitle = bookTitle; }
-
-    public String getMemberName() { return memberName; }
-    public void setMemberName(String memberName) { this.memberName = memberName; }
+    public Long getMemberId() { return memberId; }
+    public void setMemberId(Long memberId) { this.memberId = memberId; }
 
     public LocalDate getCheckoutDate() { return checkoutDate; }
     public void setCheckoutDate(LocalDate checkoutDate) { this.checkoutDate = checkoutDate; }
@@ -52,6 +49,6 @@ public class Loan {
     public LocalDate getReturnDate() { return returnDate; }
     public void setReturnDate(LocalDate returnDate) { this.returnDate = returnDate; }
 
-    public String getStatus() { return status; }
-    public void setStatus(String status) { this.status = status; }
+    public LoanStatus getStatus() { return status; }
+    public void setStatus(LoanStatus status) { this.status = status; }
 }
