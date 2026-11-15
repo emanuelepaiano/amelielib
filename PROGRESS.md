@@ -1,6 +1,6 @@
 # PROGRESS — Stato attuale del progetto
 
-> Aggiornato: **2026-11-15** — sessione S16 (FE4: ricerca libri/iscritti nella modale di check-out via Combobox; test 35/35, build verde).
+> Aggiornato: **2026-11-15** — sessione S17 (FE5: ricerca `q` in Prestiti + fix paginazione B-23/B-24; backend 70 test, frontend 40 test, build verdi).
 > Regola: ogni sessione aggiorna questo file (nuova riga in §3 + stato task) prima di terminare.
 
 ## 1. Inventario dei file
@@ -22,41 +22,43 @@
 | `exception/GlobalExceptionHandler` | `@RestControllerAdvice`, body `{timestamp, status, error, message}` | ✅ creato S5 (B-12) |
 | `repository/BookRepository.java` | JpaRepository | ✅ `JpaSpecificationExecutor` per filtri+paginazione (S8) |
 | `repository/MemberRepository.java` | JpaRepository | ✅ `findAllByActive(boolean)` (S7) + `JpaSpecificationExecutor` (S8) |
-| `repository/LoanRepository.java` | JpaRepository | ✅ `findActiveByBookId`, `findAllByMemberId(In)`, `findAllByStatusAndDueDateBefore`, pagina per stato (S8) |
+| `repository/LoanRepository.java` | JpaRepository | ✅ `findActiveByBookId`, `findAllByMemberId(In)`, `findAllByStatusAndDueDateBefore`, pagina per stato (S8) + `JpaSpecificationExecutor` per il filtro `q` (S17) |
 | `service/BookService.java` | Logica libri | ✅ paginazione/filtri (S8); delete bloccato con prestiti PENDING (S8, T2.5); `update` via `BookRequest` (S7) |
 | `service/MemberService.java` | Logica iscritti | ✅ paginazione/filtri (S8); delete bloccato con prestiti PENDING (S8, T2.5); `findActive` nel repository (S7) |
-| `service/LoanService.java` | Logica prestiti | ✅ check-out/return atomici con sincronizzazione stato libro (S8, B-7); validazioni dominio (S8, B-8); enrichment titolo/nome (S8, B-9); overdue (S8, T2.4) |
+| `service/LoanService.java` | Logica prestiti | ✅ check-out/return atomici con sincronizzazione stato libro (S8, B-7); validazioni dominio (S8, B-8); enrichment titolo/nome (S8, B-9); overdue (S8, T2.4); filtro `q` per libro/iscritto (S17, FE5) |
 | `controller/BookController.java` | REST libri | ✅ espone solo DTO, constructor injection (S5) |
 | `controller/MemberController.java` | REST iscritti | ✅ espone solo DTO, constructor injection (S5) |
-| `controller/LoanController.java` | REST prestiti | ✅ espone solo DTO, constructor injection, nessun `try/catch` (S5) |
+| `controller/LoanController.java` | REST prestiti | ✅ espone solo DTO, constructor injection, nessun `try/catch` (S5); param `q` opzionale (S17, FE5) |
 | `application.properties` | Config H2 | ✅ OK per dev |
 | `swagger.yaml` | Spec OpenAPI statica | ❌ **eliminato S11** (T5.2): la spec reale è quella di springdoc, unica fonte di verità |
 | `docs.html` | Documentazione statica | ❌ **eliminato S11** (T5.2): sostituito da Swagger UI |
 | `README.md` | Documentazione | ✅ riscritto S11 (T5.1): setup locale/Docker, endpoint, errori, esempi curl, test, deploy |
 | `.gitignore` | Esclusioni repo | ✅ creato S3 (`target/`, `.DS_Store`, `data/`, IDE) |
-| `src/test/.../service/*Test` | Unit test service (Mockito) | ✅ creati S9: LoanServiceTest (15), BookServiceTest (9), MemberServiceTest (8) |
-| `src/test/.../repository/*Test` | Test slice `@DataJpaTest` | ✅ creati S9: LoanRepositoryTest (7), BookRepositoryTest (4), MemberRepositoryTest (2) |
-| `src/test/.../api/LibraryApiIntegrationTest` | Test integrazione `@SpringBootTest`+MockMvc | ✅ creato S9: 17 test, un percorso per endpoint |
+| `src/test/.../service/*Test` | Unit test service (Mockito) | ✅ creati S9: LoanServiceTest (15→18 con il filtro `q`, S17), BookServiceTest (9), MemberServiceTest (8) |
+| `src/test/.../repository/*Test` | Test slice `@DataJpaTest` | ✅ creati S9: LoanRepositoryTest (7), BookRepositoryTest (4→6, S17), MemberRepositoryTest (2→4, S17) |
+| `src/test/.../api/LibraryApiIntegrationTest` | Test integrazione `@SpringBootTest`+MockMvc | ✅ creato S9: 17→18 test (ricerca `q`, S17), un percorso per endpoint |
 | `src/test/resources/application.properties` | Config test (H2 in-memory) | ✅ creato S9 (ermeticità suite) |
 | `Dockerfile` | Build multi-stage (Maven → alpine + JRE headless, non root) | ✅ creato S10 (T4.1) |
 | `.dockerignore` | Esclusioni build Docker | ✅ creato S10 (T4.2) |
 | `docker-compose.yml` | Deploy: servizio `app`, volume `library-data`, healthcheck | ✅ creato S10 (T4.4/T4.6) |
-| `controller/*` | Annotazioni `@Tag`/`@Operation` | ✅ aggiunte S11 (T5.2) per la spec springdoc |
+| `controller/*` | Annotazioni `@Tag`/`@Operation` | ✅ aggiunte S11 (T5.2) per la spec springdoc; `q` documentato in `@Operation` (S17) |
 | tag git `v1.0.0` | Release tag | ✅ creato S11 su `develop` |
 | `frontend/package.json` | Build SPA (Vite 6, React 18, TS, Tailwind 3, TanStack Query) | ✅ creato S13 (FE1); devDeps Vitest + Testing Library (S15) |
 | `frontend/vite.config.ts` | Dev server :5173 + proxy `/api` e `/actuator` → `127.0.0.1:8080`; config Vitest (jsdom) | ✅ S13, esteso S15 |
-| `frontend/src/pages/` | Dashboard, Libri, Iscritti, Prestiti + PlaceholderPage | ✅ Libri S13 (FE1); Iscritti/Prestiti/Dashboard S14 (FE2) |
+| `frontend/src/pages/` | Dashboard, Libri, Iscritti, Prestiti + PlaceholderPage | ✅ Libri S13 (FE1); Iscritti/Prestiti/Dashboard S14 (FE2); Prestiti: search box `q` + clamp pagina (S17, FE5) |
 | `frontend/src/hooks/` | query/mutazioni TanStack Query per entità | ✅ S13–S14 |
 | `frontend/src/components/` | componenti UI stile shadcn (Table, Dialog, Badge, …) | ✅ S13 |
 | `frontend/src/components/ui/combobox.tsx` | Selettore con ricerca (input filtrante + dropdown max 10, tastiera e touch) | ✅ creato S16 (FE4) |
+| `frontend/src/components/ui/pagination.tsx` | Barra pager "Mostrando x–y di z" + ‹ n/tot ›; `onPage` riceve l'indice 0-based | ✅ fix off-by-one B-23 (S17, FE5) |
+| `frontend/src/components/ui/pagination.test.tsx` | Test del pager (indici 0-based, bordi disabilitati) | ✅ creato S17 (FE5) |
 | `frontend/src/lib/` | `api.ts` (wrapper fetch + errori → toast), `cn()`, `format.ts`, tema chiaro/scuro, `toast.tsx` | ✅ S13 |
-| `frontend/src/client/types.ts` + `scripts/generate-types.mjs` | Tipi generati da `/v3/api-docs` (openapi-typescript, `npm run gen:types`) | ✅ S13 |
-| `frontend/src/test/` | `setup.ts` + `test-utils.ts`; 7 file test (35 test) | ✅ S15 (TFE3.1); combobox.test.tsx S16 |
+| `frontend/src/client/types.ts` + `scripts/generate-types.mjs` | Tipi generati da `/v3/api-docs` (openapi-typescript, `npm run gen:types`) | ✅ S13; rigenerati S17 (param `q` di `/api/loans`) |
+| `frontend/src/test/` | `setup.ts` + `test-utils.ts`; 8 file test (40 test) | ✅ S15 (TFE3.1); combobox.test.tsx S16; pagination.test.tsx + test ricerca Prestiti S17 |
 | `frontend/.gitignore` | Esclusioni `node_modules/`, `dist/`, `.vite/`, `.openapi.json`, `coverage/` | ✅ S15 (de-traccato `frontend/.vite/`) |
 | `Dockerfile` | 3 stage: `node` (build SPA) → `maven` (jar con `static/` da `dist/`) → runtime alpine | ✅ riscritto S15 (TFE3.2) |
 | `README.md` | Setup locale/Docker, endpoint, errori, curl, test, deploy + **sezione Frontend** (dev, tipi, test, build, prod) | ✅ aggiornato S15 (TFE3.3) |
 
-**Stato complessivo: 🟢 API v1.0.0 + Frontend 1.0.0** — tutte le milestone chiuse: M0 (S3), M1 (S7), M2 (S8), M3 (S9, 61 test verdi, JaCoCo 97,1%), M4 (S10: `docker compose up --build` funzionante, health `UP`, persistenza H2 file), M5 (S11: README completo, spec springdoc unica, tag `v1.0.0`) e **fase Frontend FE1–FE3 (S13–S15: SPA Vite+React+TS, 27 test verdi, servita dallo stesso jar su `:8080`, same origin/zero CORS)**. Nessun defetto aperto.
+**Stato complessivo: 🟢 API v1.0.0 + Frontend 1.0.0** — tutte le milestone chiuse: M0 (S3), M1 (S7), M2 (S8), M3 (S9, 61 test verdi, JaCoCo 97,1%), M4 (S10: `docker compose up --build` funzionante, health `UP`, persistenza H2 file), M5 (S11: README completo, spec springdoc unica, tag `v1.0.0`) e **fase Frontend FE1–FE5 (S13–S17: SPA Vite+React+TS, 40 test verdi, servita dallo stesso jar su `:8080`, same origin/zero CORS; FE5: ricerca `q` in Prestiti + fix paginazione B-23/B-24; backend 70 test verdi, gate JaCoCo soddisfatto)**. Nessun defetto aperto.
 
 ## 2. Defetti noti (in ordine di gravità)
 
@@ -84,11 +86,14 @@
 | B-20 | 🔴 compile | `BookService.java:29,37` | `update` dichiara `String publishedDate` ma l'entità usa `LocalDate` (e il controller passa `LocalDate`): errore di tipo | M0 | ✅ risolto S3 |
 | B-21 | 🔴 build | `pom.xml` | Manca `<parent> spring-boot-starter-parent`: versioni delle dipendenze Spring non gestite, Maven non legge nemmeno il POM | M0 | ✅ risolto S3 |
 | B-22 | 🟠 logica | `model/Member.java:18` | Il costruttore vuoto di `Member` non imposta i default: via `POST /api/members` gli iscritti nascevano `active=false` e `registrationDate=null` | M1 | ✅ risolto S4 — default applicati nel `MemberService.save` (attivo, registrazione di oggi) |
+| B-23 | 🟠 logica | `frontend/src/components/ui/pagination.tsx` | Off-by-one nel pager: la prop `page` è 1-based ma `onPage` passava `page±1` a uno stato 0-based → il pulsante "precedente" era un no-op e il "successivo" saltava sempre una pagina (tutte e 3 le tabelle: Libri, Iscritti, Prestiti) | FE5 | ✅ risolto S17 — `onPage` riceve l'indice 0-based (`index±1`); test `pagination.test.tsx` |
+| B-24 | 🟡 robustezza | `frontend/src/pages/LoansPage.tsx` | Nessun clamp della pagina corrente quando `totalPages` cala (es. dopo un filtro): lo stato `page` restava fuori range (Le pagine Libri/Iscritti avevano già il fix) | FE5 | ✅ risolto S17 — `useEffect` di clamp allineato a BooksPage/MembersPage |
 
 ## 3. Log sessioni
 
 | Data | Sessione | Attività | Esito |
 |---|---|---|---|
+| 2026-11-15 | S17 (FE5 ricerca Prestiti + fix paginazione) | **FE5 — ricerca nella tabella Prestiti e fix dei problemi di paginazione**, sul branch `features/implementazione_fe5` (poi merge in `develop`): **TFE5.1 (backend)** — nuovo parametro opzionale `q` su `GET /api/loans`: sottoset case-insensitive su titolo/autore del libro o nome/cognome dell'iscritto; `LoanService.findAll` risolve gli ID di `Book`/`Member` (4 query derivate: `findAllByTitleContainingIgnoreCase`, `findAllByAuthorContainingIgnoreCase`, `findAllByFirstNameContainingIgnoreCase`, `findAllByLastNameContainingIgnoreCase`) e filtra i prestiti con una `Specification` su `LoanRepository` (nuova `JpaSpecificationExecutor`); con `overdue=true` il filtro `q` si applica in memoria sulla lista scaduta; nessun match → pagina vuota senza query. `@Operation` springdoc e README aggiornati. **TFE5.2 (frontend)** — search box in Prestiti (debounce 300 ms come in Libri/Iscritti, azzera la pagina) + `q` in `useLoans`; tipi client rigenerati da `/v3/api-docs` (`q?: string`). **TFE5.3 (frontend)** — fix **B-23**: off-by-one in `pagination.tsx` (pager passava numeri 1-based a uno stato 0-based: "precedente" no-op, "successivo" saltava una pagina — tutte e 3 le tabelle) → `onPage` riceve l'indice 0-based; fix **B-24**: clamp `page > totalPages-1` in `LoansPage` (allineato a Libri/Iscritti). **TFE5.4 (test/doc)** — 9 test backend nuovi (LoanServiceTest ×4, Book/MemberRepositoryTest ×4, integrazione ×1 con `.param` per gli spazi: MockMvc non decodifica le URL string), 5 test frontend nuovi (`pagination.test.tsx` ×4 + ricerca Prestiti). Verifica: `mvn verify` verde (70 test, gate JaCoCo ≥ 80% soddisfatto), `npm test` 40/40, `npm run build` verde; check live su istanza :8081 — `GET /api/loans?q=…` per titolo/autore/nome/cognome, combinato con `status`, pagina vuota senza match. | ✅ |
 | 2026-11-15 | S16 (FE4 ricerca nel check-out) | **FE4 — ricerca libri/iscritti nella modale "Nuovo prestito"**: nuovo componente `frontend/src/components/ui/combobox.tsx` (input filtrante + dropdown con i primi 10 risultati, mouse/touch e tastiera ↑/↓/Enter/Esc, chiusura su click fuori con `pointerdown`, `role=combobox`/`listbox` + `aria-activedescendant`, stato "Caricamento…" e vuoto, pulsante × per azzzerare). `LoanForm` di `LoansPage.tsx` ora usa due Combobox (libri AVAILABLE: filtro su titolo+autore; iscritti attivi: filtro su nome+cognome) al posto dei `<select>` nativi con centinaia di option — filtro istantaneo lato client, nessun cambio API v1.0.0. Test: `combobox.test.tsx` (8 test: apertura al focus, filtro case-insensitive, selezione click, navigazione tastiera, Escape, stato vuoto, azzera, caricamento) + aggiornati i 2 test di check-out in `LoansPage.test.tsx` (flow tip+select). Verifica: `npm test` 35/35, `npm run build` verde. | ✅ |
 | 2026-11-15 | S15 (FE3 test+Docker+doc) | **FE3 completata e chiusa** sul branch `features/implementazione_fe3`: **TFE3.1** — 6 file di test Vitest + Testing Library (27 test: pagine Libri/Iscritti/Prestiti/Dashboard con render e flussi, wrapper `api.ts` con mapping errori → toast, `format.ts`); **TFE3.2** — `Dockerfile` a 3 stage (node → build SPA; maven → jar con `dist/` in `classpath:/static`; runtime alpine non-root), `docker-compose.yml` invariato; **TFE3.3** — README con sezione Frontend (dev, `gen:types`, test/build, prod locale e Docker), AGENTS.md allineato allo stato reale (Frontend 1.0.0). Verifica: `npm test` 27/27, `npm run build` verde, `docker compose up --build` → `GET /` restituisce la SPA, health `UP`, E2E via container (check-out → CHECKED_OUT, return → AVAILABLE, loan RETURNED, cleanup 204). Igiene: `frontend/.vite/` de-traccato da git e aggiunto a `frontend/.gitignore`. | ✅ |
 | 2026-11-15 | S14 (FE2 Iscritti/Prestiti/Dashboard) | **FE2 completata e chiusa** sul branch `features/implementazione_fe2` (poi merge in `develop`, `c987a2e`): **TFE2.1** pagina Iscritti (tabella, filtri `firstName`/`lastName`/`active`, CRUD, link `GET /api/members/{id}/loans`); **TFE2.2** pagina Prestiti (tabella, filtri `status`/`overdue`, badge overdue, form check-out libro+iscritto, azione return); **TFE2.3** Dashboard (contatori riutilizzando gli endpoint di filtro). Follow-up: fix preview mobile (`4c287f8`). | ✅ |
@@ -118,7 +123,8 @@
 8. ~~**FE2 — Iscritti, Prestiti e Dashboard**~~ ✅ chiusa (S14).
 9. ~~**FE3 — Test, Docker e doc**~~ ✅ chiusa (S15): 27 test frontend verdi, SPA impacchettata nel jar e servita su `:8080`, README/AGENTS allineati.
 10. ~~**FE4 — Ricerca nel check-out**~~ ✅ chiusa (S16): Combobox con filtro istantaneo per libri e iscritti nella modale "Nuovo prestito"; 35 test frontend verdi, nessun cambio API.
+11. ~~**FE5 — Ricerca Prestiti + fix paginazione**~~ ✅ chiusa (S17): parametro `q` su `GET /api/loans` (libro/iscritto), search box in Prestiti, fix B-23 (off-by-one del pager, tutte le tabelle) e B-24 (clamp pagina in Prestiti); backend 70 test + gate JaCoCo verdi, frontend 40 test verdi, build verde.
 
-**Tutte le milestone M0–M5 e la fase Frontend FE1–FE4 sono chiuse (API v1.0.0 + Frontend 1.0.0).** Altre evoluzioni possibili (fuori roadmap originale): CI (T5.5), PostgreSQL/Flyway, test in Docker.
+**Tutte le milestone M0–M5 e la fase Frontend FE1–FE5 sono chiuse (API v1.0.0 + Frontend 1.0.0).** Altre evoluzioni possibili (fuori roadmap originale): CI (T5.5), PostgreSQL/Flyway, test in Docker.
 
 **Definizione di fatto (DoD) per ogni task**: codice compilato, task verificabile con un comando o una chiamata API, doc aggiornate se cambia un endpoint, `PROGRESS.md` aggiornato.

@@ -81,7 +81,7 @@ export interface paths {
         };
         /**
          * Elenco prestiti (paginato)
-         * @description Filtri: status (PENDING, RETURNED), overdue=true (solo PENDING con dueDate nel passato). Parametri di pagina: page (default 0), size (default 10).
+         * @description Filtri: status (PENDING, RETURNED), overdue=true (solo PENDING con dueDate nel passato), q (sottoset case-insensitive su titolo/autore del libro o nome/cognome dell'iscritto). Parametri di pagina: page (default 0), size (default 10).
          */
         get: operations["getAllLoans"];
         put?: never;
@@ -254,31 +254,31 @@ export interface components {
             overdue?: boolean;
         };
         PageMemberResponse: {
-            /** Format: int32 */
-            totalPages?: number;
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
-            size?: number;
-            content?: components["schemas"]["MemberResponse"][];
+            totalPages?: number;
             /** Format: int32 */
             number?: number;
-            pageable?: components["schemas"]["PageableObject"];
-            /** Format: int32 */
-            numberOfElements?: number;
             first?: boolean;
             last?: boolean;
+            /** Format: int32 */
+            numberOfElements?: number;
             sort?: components["schemas"]["SortObject"][];
+            /** Format: int32 */
+            size?: number;
+            content?: components["schemas"]["MemberResponse"][];
+            pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
         PageableObject: {
             /** Format: int64 */
             offset?: number;
+            sort?: components["schemas"]["SortObject"][];
             /** Format: int32 */
             pageNumber?: number;
             /** Format: int32 */
             pageSize?: number;
-            sort?: components["schemas"]["SortObject"][];
             paged?: boolean;
             unpaged?: boolean;
         };
@@ -290,39 +290,39 @@ export interface components {
             ignoreCase?: boolean;
         };
         PageLoanResponse: {
-            /** Format: int32 */
-            totalPages?: number;
             /** Format: int64 */
             totalElements?: number;
+            /** Format: int32 */
+            totalPages?: number;
+            /** Format: int32 */
+            number?: number;
+            first?: boolean;
+            last?: boolean;
+            /** Format: int32 */
+            numberOfElements?: number;
+            sort?: components["schemas"]["SortObject"][];
             /** Format: int32 */
             size?: number;
             content?: components["schemas"]["LoanResponse"][];
-            /** Format: int32 */
-            number?: number;
             pageable?: components["schemas"]["PageableObject"];
-            /** Format: int32 */
-            numberOfElements?: number;
-            first?: boolean;
-            last?: boolean;
-            sort?: components["schemas"]["SortObject"][];
             empty?: boolean;
         };
         PageBookResponse: {
-            /** Format: int32 */
-            totalPages?: number;
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
-            size?: number;
-            content?: components["schemas"]["BookResponse"][];
+            totalPages?: number;
             /** Format: int32 */
             number?: number;
-            pageable?: components["schemas"]["PageableObject"];
-            /** Format: int32 */
-            numberOfElements?: number;
             first?: boolean;
             last?: boolean;
+            /** Format: int32 */
+            numberOfElements?: number;
             sort?: components["schemas"]["SortObject"][];
+            /** Format: int32 */
+            size?: number;
+            content?: components["schemas"]["BookResponse"][];
+            pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
     };
@@ -525,6 +525,7 @@ export interface operations {
             query?: {
                 status?: "PENDING" | "RETURNED";
                 overdue?: boolean;
+                q?: string;
                 page?: number;
                 size?: number;
             };

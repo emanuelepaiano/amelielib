@@ -1,4 +1,4 @@
-import { forwardRef, useImperativeHandle, useRef, useState } from 'react'
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { ApiError } from '../lib/api'
 import { useToast } from '../lib/toast'
 import { addDaysISO, fmtDate } from '../lib/format'
@@ -13,28 +13,41 @@ import { Pagination } from '../components/ui/pagination'
 import { Select } from '../components/ui/select'
 import { Combobox } from '../components/ui/combobox'
 import { Input } from '../components/ui/input'
-import { IconCheck, IconPlus } from '../components/icons'
+import { IconCheck, IconPlus, IconSearch } from '../components/icons'
 
 type StatusFilter = 'ALL' | 'PENDING' | 'RETURNED'
 type OverdueFilter = 'ALL' | 'yes'
 
 /**
- * Pagina Prestiti: tabella paginata, filtri status/overdue, check-out
- * (libro + iscritto) e return. Le righe scadute sono evidenziate.
+ * Pagina Prestiti: tabella paginata, ricerca per libro/iscritto (parametro
+ * `q`), filtri status/overdue, check-out (libro + iscritto) e return.
+ * Le righe scadute sono evidenziate.
  */
 export function LoansPage() {
   const { toast } = useToast()
   const mutations = useLoanMutations()
   const formRef = useRef<LoanFormHandle>(null)
 
+  const [queryInput, setQueryInput] = useState('')
+  const [query, setQuery] = useState('')
   const [status, setStatus] = useState<StatusFilter>('ALL')
   const [overdue, setOverdue] = useState<OverdueFilter>('ALL')
   const [page, setPage] = useState(0)
   const [showNew, setShowNew] = useState(false)
 
+  // Debounce della ricerca (300 ms), azzera la pagina
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setQuery(queryInput.trim())
+      setPage(0)
+    }, 300)
+    return () => clearTimeout(t)
+  }, [queryInput])
+
   const { data, isPending, isError, error } = useLoans({
     status: status === 'ALL' ? undefined : status,
     overdue: overdue === 'yes',
+    query: query || undefined,
     page,
     size: LOAN_PAGE_SIZE
   })
@@ -52,6 +65,11 @@ export function LoansPage() {
   }
   if (!isError) erroredRef.current = false
 
+  // Se la pagina corrente è fuori range (es. dopo un cambio di filtri), torna all'ultima
+  useEffect(() => {
+    if (page > totalPages - 1) setPage(totalPages - 1)
+  }, [page, totalPages])
+
   const books = useBooks({ page: 0, size: 1000 })
   const members = useActiveMembers()
 
@@ -59,6 +77,18 @@ export function LoansPage() {
     <div className="rounded-card border border-line bg-card shadow-card">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-[18px] py-3.5">
         <div className="flex flex-1 flex-wrap items-center gap-2.5">
+          <div className="relative flex-1 max-w-[320px] min-w-[200px]">
+            <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-faint">
+              <IconSearch size={15} />
+            </span>
+            <Input
+              value={queryInput}
+              onChange={e => setQueryInput(e.target.value)}
+              placeholder="Cerca per libro o iscritto…"
+              className="pl-[34px]"
+              aria-label="Cerca prestito"
+            />
+          </div>
           <Select
             value={status}
             onChange={e => {

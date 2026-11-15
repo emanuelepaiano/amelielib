@@ -12,16 +12,21 @@ import com.example.library.model.Member;
 import com.example.library.repository.BookRepository;
 import com.example.library.repository.LoanRepository;
 import com.example.library.repository.MemberRepository;
+import jakarta.persistence.criteria.Predicate;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
@@ -98,18 +103,77 @@ public class LoanService {
     }
 
     // T2.4: pagina di prestiti filtrabile per stato e (computato) overdue.
-    public Page<LoanResponse> findAll(LoanStatus status, Boolean overdue, int page, int size) {
+    // FE5 (S17): `query` cerca (sottoset, case-insensitive) nel titolo/autore del libro
+    // o nel nome/cognome dell'iscritto: risolve gli ID corrispondenti e filtra i prestiti.
+    public Page<LoanResponse> findAll(LoanStatus status, Boolean overdue, String query, int page, int size) {
         Pageable pageable = PageRequest.of(page, size);
+        String q = (query == null || query.isBlank()) ? null : query.trim();
+        final Set<Long> bookIds;
+        final Set<Long> memberIds;
+        if (q != null) {
+            Set<Long> byTitle = bookRepository.findAllByTitleContainingIgnoreCase(q)
+                    .stream().map(Book::getId).collect(Collectors.toSet());
+            Set<Long> byAuthor = bookRepository.findAllByAuthorContainingIgnoreCase(q)
+                    .stream().map(Book::getId).collect(Collectors.toSet());
+            bookIds = new HashSet<>(byTitle);
+            bookIds.addAll(byAuthor);
+            Set<Long> byFirstName = memberRepository.findAllByFirstNameContainingIgnoreCase(q)
+                    .stream().map(Member::getId).collect(Collectors.toSet());
+            Set<Long> byLastName = memberRepository.findAllByLastNameContainingIgnoreCase(q)
+                    .stream().map(Member::getId).collect(Collectors.toSet());
+            memberIds = new HashSet<>(byFirstName);
+            memberIds.addAll(byLastName);
+        } else {
+            bookIds = null;
+            memberIds = null;
+        }
         if (Boolean.TRUE.equals(overdue)) {
             // overdue non è una colonna: seleziona PENDING con scadenza passata, poi paginazione in memoria
             List<Loan> dueLoans = loanRepository
                     .findAllByStatusAndDueDateBefore(LoanStatus.PENDING, LocalDate.now());
+            if (q != null) {
+                dueLoans = dueLoans.stream()
+                        .filter(loan -> matchesQuery(loan, bookIds, memberIds))
+                        .toList();
+            }
             return sliceToPage(dueLoans, pageable);
         }
-        Page<Loan> loans = (status == null)
-                ? loanRepository.findAll(pageable)
-                : loanRepository.findAllByStatus(status, pageable);
-        return loans.map(loan -> toResponse(loan));
+        if (q != null && bookIds.isEmpty() && memberIds.isEmpty()) {
+            // nessun libro/iscritto corrisponde alla ricerca: pagina vuota senza query
+            return new PageImpl<>(List.of(), pageable, 0);
+        }
+        if (q == null) {
+            Page<Loan> loans = (status == null)
+                    ? loanRepository.findAll(pageable)
+                    : loanRepository.findAllByStatus(status, pageable);
+            return loans.map(loan -> toResponse(loan));
+        }
+        return loanRepository.findAll(querySpec(status, bookIds, memberIds), pageable)
+                .map(loan -> toResponse(loan));
+    }
+
+    private boolean matchesQuery(Loan loan, Set<Long> bookIds, Set<Long> memberIds) {
+        return bookIds.contains(loan.getBookId()) || memberIds.contains(loan.getMemberId());
+    }
+
+    // Il prestito corrisponde alla ricerca se il libro (titolo/autore) o l'iscritto
+    // (nome/cognome) contiene la query; i filtri status restano combinati con AND.
+    private Specification<Loan> querySpec(LoanStatus status, Set<Long> bookIds, Set<Long> memberIds) {
+        return (root, cq, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            if (status != null) {
+                predicates.add(cb.equal(root.get("status"), status));
+            }
+            List<Predicate> matches = new ArrayList<>();
+            if (!bookIds.isEmpty()) {
+                matches.add(root.get("bookId").in(bookIds));
+            }
+            if (!memberIds.isEmpty()) {
+                matches.add(root.get("memberId").in(memberIds));
+            }
+            predicates.add(cb.or(matches.toArray(new Predicate[0])));
+            return cb.and(predicates.toArray(new Predicate[0]));
+        };
     }
 
     // T2.1: prestiti di un iscritto per ID (nuovo endpoint GET /api/members/{id}/loans)

@@ -359,6 +359,48 @@ class LibraryApiIntegrationTest {
     }
 
     @Test
+    void loansListQuerySearchPerLibroEIscritto() throws Exception {
+        // FE5 (S17): q = sottoset case-insensitive su titolo/autore del libro o nome/cognome dell'iscritto
+        String u = unique("LQ");
+        long bookId = createBook(u + " Mille Notti", "AVAILABLE");
+        long memberId = createMember(u + " Fatima", u + " Ali", null);
+        long otherBookId = createBook(u + " Altro", "AVAILABLE");
+        long otherMemberId = createMember(u + " Bruno", u + " Corti", null);
+        createLoan(bookId, memberId, null, null);
+        createLoan(otherBookId, otherMemberId, null, null);
+
+        // (i query param con spazi passano via .param: MockMvc non decodifica le URL string)
+        JsonNode byBook = readJson(mockMvc.perform(get("/api/loans").param("q", u + " Mille"))
+                .andExpect(status().isOk()).andReturn());
+        assertThat(byBook.get("totalElements").asInt()).isEqualTo(1);
+        assertThat(byBook.get("content").get(0).get("bookTitle").asText()).isEqualTo(u + " Mille Notti");
+
+        // ricerca per nome dell'iscritto
+        JsonNode byFirstName = readJson(mockMvc.perform(get("/api/loans").param("q", u + " Fatima"))
+                .andExpect(status().isOk()).andReturn());
+        assertThat(byFirstName.get("totalElements").asInt()).isEqualTo(1);
+        assertThat(byFirstName.get("content").get(0).get("memberName").asText()).isEqualTo(u + " Fatima " + u + " Ali");
+
+        // ricerca per cognome dell'iscritto (case-insensitive)
+        JsonNode byLastName = readJson(mockMvc.perform(get("/api/loans").param("q", u + " CORTI"))
+                .andExpect(status().isOk()).andReturn());
+        assertThat(byLastName.get("totalElements").asInt()).isEqualTo(1);
+        assertThat(byLastName.get("content").get(0).get("bookTitle").asText()).isEqualTo(u + " Altro");
+
+        // combinato con il filtro status
+        JsonNode withStatus = readJson(mockMvc.perform(get("/api/loans")
+                        .param("q", u + " Mille").param("status", "PENDING"))
+                .andExpect(status().isOk()).andReturn());
+        assertThat(withStatus.get("totalElements").asInt()).isEqualTo(1);
+
+        // nessuna corrispondenza: pagina vuota
+        JsonNode none = readJson(mockMvc.perform(get("/api/loans").param("q", u + " Nessuno"))
+                .andExpect(status().isOk()).andReturn());
+        assertThat(none.get("totalElements").asInt()).isZero();
+        assertThat(none.get("content").size()).isZero();
+    }
+
+    @Test
     void loansInvalidStatusParam400() throws Exception {
         mockMvc.perform(get("/api/loans?status=FOO"))
                 .andExpect(status().isBadRequest())

@@ -75,7 +75,7 @@ e `size` (default 10).
 
 | Metodo | Path | Note |
 |---|---|---|
-| GET | `/api/loans` | filtri: `status` (PENDING, RETURNED), `overdue=true`; paginato |
+| GET | `/api/loans` | filtri: `status` (PENDING, RETURNED), `overdue=true`, `q` (cerca per titolo/autore del libro o nome/cognome dell'iscritto, sottoset case-insensitive); paginato |
 | GET | `/api/loans/{id}` | arricchito: `bookTitle`, `memberName`, `overdue` |
 | POST | `/api/loans` | 201; `bookId`/`memberId` obbligatori; default `checkoutDate`=oggi, `dueDate`=oggi+14gg; il libro passa a `CHECKED_OUT`. 404 libro/iscritto assenti, 400 iscritto inattivo, 400 libro già in prestito |
 | POST | `/api/loans/{id}/return` | il libro torna `AVAILABLE`, `returnDate` impostato; 400 se già restituito |
@@ -122,6 +122,9 @@ curl -X POST localhost:8080/api/loans -H 'Content-Type: application/json' -d '{"
 # Elenco prestiti in scadenza
 curl 'localhost:8080/api/loans?status=PENDING&overdue=true'
 
+# Cerca i prestiti per libro o iscritto (sottoset, case-insensitive)
+curl 'localhost:8080/api/loans?q=Dune'
+
 # Restituzione
 curl -X POST localhost:8080/api/loans/1/return
 
@@ -135,7 +138,7 @@ curl localhost:8080/actuator/health
 ## Test
 
 ```bash
-mvn test        # 61 test: unit (Mockito), slice (@DataJpaTest), integrazione (@SpringBootTest + MockMvc)
+mvn test        # 70 test: unit (Mockito), slice (@DataJpaTest), integrazione (@SpringBootTest + MockMvc)
 mvn verify      # aggiunge il report JaCoCo e il check ≥ 80% line coverage sui service
 ```
 
@@ -143,7 +146,7 @@ Report di copertura: `target/site/jacoco/index.html`.
 
 ## Frontend (SPA)
 
-SPA in `frontend/` che consuma l'API v1.0.0 **senza modificarla**: Dashboard, Libri, Iscritti, Prestiti — CRUD con filtri e paginazione, flussi check-out/return, evidenziazione overdue, tema chiaro/scuro.
+SPA in `frontend/` che consuma l'API v1.0.0: Dashboard, Libri, Iscritti, Prestiti — CRUD con filtri e paginazione, ricerca in tutte le tabelle (per i prestiti via `GET /api/loans?q=`), flussi check-out/return, selettori con ricerca (combobox) nella modale "Nuovo prestito", evidenziazione overdue, tema chiaro/scuro.
 
 ### Sviluppo locale
 
