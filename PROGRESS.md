@@ -1,6 +1,6 @@
 # PROGRESS — Stato attuale del progetto
 
-> Aggiornato: **2026-11-15** — sessione S12 (roadmap Frontend FE1–FE3 aggiunta a MILESTONES.md, proposta da validare).
+> Aggiornato: **2026-11-15** — sessione S15 (FE3 chiusa: test 27/27, SPA nel jar, README/AGENTS allineati; fase Frontend FE1–FE3 completata).
 > Regola: ogni sessione aggiorna questo file (nuova riga in §3 + stato task) prima di terminare.
 
 ## 1. Inventario dei file
@@ -43,9 +43,19 @@
 | `docker-compose.yml` | Deploy: servizio `app`, volume `library-data`, healthcheck | ✅ creato S10 (T4.4/T4.6) |
 | `controller/*` | Annotazioni `@Tag`/`@Operation` | ✅ aggiunte S11 (T5.2) per la spec springdoc |
 | tag git `v1.0.0` | Release tag | ✅ creato S11 su `develop` |
-| `frontend/` (Vite+React) | SPA frontend (Vite + React + TS, Tailwind + shadcn/ui) | ⏳ **proposta S12** (fase FE1–FE3 in MILESTONES.md, da validare) |
+| `frontend/package.json` | Build SPA (Vite 6, React 18, TS, Tailwind 3, TanStack Query) | ✅ creato S13 (FE1); devDeps Vitest + Testing Library (S15) |
+| `frontend/vite.config.ts` | Dev server :5173 + proxy `/api` e `/actuator` → `127.0.0.1:8080`; config Vitest (jsdom) | ✅ S13, esteso S15 |
+| `frontend/src/pages/` | Dashboard, Libri, Iscritti, Prestiti + PlaceholderPage | ✅ Libri S13 (FE1); Iscritti/Prestiti/Dashboard S14 (FE2) |
+| `frontend/src/hooks/` | query/mutazioni TanStack Query per entità | ✅ S13–S14 |
+| `frontend/src/components/` | componenti UI stile shadcn (Table, Dialog, Badge, …) | ✅ S13 |
+| `frontend/src/lib/` | `api.ts` (wrapper fetch + errori → toast), `cn()`, `format.ts`, tema chiaro/scuro, `toast.tsx` | ✅ S13 |
+| `frontend/src/client/types.ts` + `scripts/generate-types.mjs` | Tipi generati da `/v3/api-docs` (openapi-typescript, `npm run gen:types`) | ✅ S13 |
+| `frontend/src/test/` | `setup.ts` + `test-utils.ts`; 6 file test (27 test) | ✅ S15 (TFE3.1) |
+| `frontend/.gitignore` | Esclusioni `node_modules/`, `dist/`, `.vite/`, `.openapi.json`, `coverage/` | ✅ S15 (de-traccato `frontend/.vite/`) |
+| `Dockerfile` | 3 stage: `node` (build SPA) → `maven` (jar con `static/` da `dist/`) → runtime alpine | ✅ riscritto S15 (TFE3.2) |
+| `README.md` | Setup locale/Docker, endpoint, errori, curl, test, deploy + **sezione Frontend** (dev, tipi, test, build, prod) | ✅ aggiornato S15 (TFE3.3) |
 
-**Stato complessivo: 🟢 v1.0.0 COMPLETATA** — tutte le milestone chiuse: M0 (S3), M1 (S7), M2 (S8), M3 (S9, 61 test verdi, JaCoCo 97,1%), M4 (S10: `docker compose up --build` funzionante, health `UP`, persistenza H2 file, immagine ~112 MB), **M5 (S11: README completo, spec springdoc unica, alias deprecato rimosso, tag `v1.0.0`)**. Nessun defetto aperto. Frontend: fase FE1–FE3 proposta in S12, in attesa di validazione.
+**Stato complessivo: 🟢 API v1.0.0 + Frontend 1.0.0** — tutte le milestone chiuse: M0 (S3), M1 (S7), M2 (S8), M3 (S9, 61 test verdi, JaCoCo 97,1%), M4 (S10: `docker compose up --build` funzionante, health `UP`, persistenza H2 file), M5 (S11: README completo, spec springdoc unica, tag `v1.0.0`) e **fase Frontend FE1–FE3 (S13–S15: SPA Vite+React+TS, 27 test verdi, servita dallo stesso jar su `:8080`, same origin/zero CORS)**. Nessun defetto aperto.
 
 ## 2. Defetti noti (in ordine di gravità)
 
@@ -78,6 +88,9 @@
 
 | Data | Sessione | Attività | Esito |
 |---|---|---|---|
+| 2026-11-15 | S15 (FE3 test+Docker+doc) | **FE3 completata e chiusa** sul branch `features/implementazione_fe3`: **TFE3.1** — 6 file di test Vitest + Testing Library (27 test: pagine Libri/Iscritti/Prestiti/Dashboard con render e flussi, wrapper `api.ts` con mapping errori → toast, `format.ts`); **TFE3.2** — `Dockerfile` a 3 stage (node → build SPA; maven → jar con `dist/` in `classpath:/static`; runtime alpine non-root), `docker-compose.yml` invariato; **TFE3.3** — README con sezione Frontend (dev, `gen:types`, test/build, prod locale e Docker), AGENTS.md allineato allo stato reale (Frontend 1.0.0). Verifica: `npm test` 27/27, `npm run build` verde, `docker compose up --build` → `GET /` restituisce la SPA, health `UP`, E2E via container (check-out → CHECKED_OUT, return → AVAILABLE, loan RETURNED, cleanup 204). Igiene: `frontend/.vite/` de-traccato da git e aggiunto a `frontend/.gitignore`. | ✅ |
+| 2026-11-15 | S14 (FE2 Iscritti/Prestiti/Dashboard) | **FE2 completata e chiusa** sul branch `features/implementazione_fe2` (poi merge in `develop`, `c987a2e`): **TFE2.1** pagina Iscritti (tabella, filtri `firstName`/`lastName`/`active`, CRUD, link `GET /api/members/{id}/loans`); **TFE2.2** pagina Prestiti (tabella, filtri `status`/`overdue`, badge overdue, form check-out libro+iscritto, azione return); **TFE2.3** Dashboard (contatori riutilizzando gli endpoint di filtro). Follow-up: fix preview mobile (`4c287f8`). | ✅ |
+| 2026-11-15 | S13 (FE1 scaffold+CRUD Libri) | **FE1 completata e chiusa** sul branch `features/implementazione_fe1` (poi merge in `develop`, `27bfe29`): **TFE1.1** scaffold Vite + React + TS in `frontend/` (react-router HashRouter, proxy `/api` → `127.0.0.1:8080`); **TFE1.2** tipi generati da `/v3/api-docs` (`scripts/generate-types.mjs`, openapi-typescript) + wrapper fetch con errori `{timestamp, status, error, message}` → toast; **TFE1.3** Tailwind + componenti stile shadcn (Table, Dialog, Badge, Input, Select, Pagination, Button, Sonner) + tema chiaro/scuro; **TFE1.4** TanStack Query (cache, refetch, paginazione); **TFE1.5** pagina Libri (tabella paginata, filtri `title`/`status`, form create/edit in Dialog, delete con gestione 400/404). API v1.0.0 invariata. | ✅ |
 | 2026-11-14 | S1 (modello base) | Creazione AGENTS/PROGRESS/MILESTONES iniziali | ✅ ma analisi superficiale |
 | 2026-11-14 | S2 (analisi completa) | Lettura di tutti i 18 file; individuati B-1…B-19; riscritti i 3 file guida con roadmap refactor + Docker | ✅ |
 | 2026-11-14 | S3 (M0 baseline) | T0.1–T0.6 completati + B-20/B-21 (indocumentati, trovati durante la build); build verde, boot verificato, CRUD books/members + loans (doppio prestito → 400, return, cerca per nome) testati via curl e Swagger UI. **M0 dichiarata chiusa** (tutti i criteri di accettazione soddisfatti). Nota: i 6 task di M0 sono atomici per la compilazione e la milestone è stimata "1 sessione": eseguiti tutti insieme, coerentemente con MILESTONES.md. Creato anche `.gitignore` (prima parte di B-17, anticipato su richiesta; `git init` resta in M5). | ✅ |
@@ -99,7 +112,10 @@
 4. ~~**M3 — Test**~~ ✅ chiusa (S9): 62 test verdi (`mvn test`), JaCoCo 97,1% sui service.
 5. ~~**M4 — Docker**~~ ✅ chiusa (S10): `docker compose up --build` verde, health `UP`, persistenza in volume, immagine ~112 MB.
 6. ~~**M5 — Doc e release**~~ ✅ chiusa (S11): README completo, spec springdoc unica, alias deprecato rimosso, tag `v1.0.0`.
+7. ~~**FE1 — Scaffold + CRUD Libri**~~ ✅ chiusa (S13).
+8. ~~**FE2 — Iscritti, Prestiti e Dashboard**~~ ✅ chiusa (S14).
+9. ~~**FE3 — Test, Docker e doc**~~ ✅ chiusa (S15): 27 test frontend verdi, SPA impacchettata nel jar e servita su `:8080`, README/AGENTS allineati.
 
-**Tutte le milestone M0–M5 sono chiuse.** Prossima fase proposta: **Frontend (FE1–FE3)** — SPA Vite + React + TS con Tailwind/shadcn/ui, documentata in MILESTONES.md (S12) e in attesa di validazione. Altre evoluzioni possibili (fuori roadmap originale): CI (T5.5), PostgreSQL/Flyway, test in Docker.
+**Tutte le milestone M0–M5 e la fase Frontend FE1–FE3 sono chiuse (API v1.0.0 + Frontend 1.0.0).** Altre evoluzioni possibili (fuori roadmap originale): CI (T5.5), PostgreSQL/Flyway, test in Docker.
 
 **Definizione di fatto (DoD) per ogni task**: codice compilato, task verificabile con un comando o una chiamata API, doc aggiornate se cambia un endpoint, `PROGRESS.md` aggiornato.
