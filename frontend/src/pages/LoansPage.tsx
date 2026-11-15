@@ -11,6 +11,7 @@ import { Dialog, DialogBody, DialogFoot, DialogHead, Field } from '../components
 import { EmptyRow, Table, TBody, Td, Th, THead, Tr } from '../components/ui/table'
 import { Pagination } from '../components/ui/pagination'
 import { Select } from '../components/ui/select'
+import { Combobox } from '../components/ui/combobox'
 import { Input } from '../components/ui/input'
 import { IconCheck, IconPlus } from '../components/icons'
 
@@ -219,19 +220,17 @@ const LoanForm = forwardRef<
   }
 >(function LoanForm({ books, members, loading, onSubmit }, ref) {
   const { toast } = useToast()
-  const [bookId, setBookId] = useState<string>('')
-  const [memberId, setMemberId] = useState<string>('')
+  const [book, setBook] = useState<Book | null>(null)
+  const [member, setMember] = useState<Member | null>(null)
   const [dueDate, setDueDate] = useState(addDaysISO(14))
 
   useImperativeHandle(ref, () => ({
     submit() {
-      const b = Number(bookId)
-      const m = Number(memberId)
-      if (!b || !m) {
+      if (!book || !member) {
         toast('Dati mancanti', 'Seleziona libro e iscritto.', 'error')
         return
       }
-      onSubmit({ bookId: b, memberId: m, dueDate: dueDate || addDaysISO(14) })
+      onSubmit({ bookId: book.id ?? 0, memberId: member.id ?? 0, dueDate: dueDate || addDaysISO(14) })
     }
   }))
 
@@ -245,28 +244,36 @@ const LoanForm = forwardRef<
         required
         hint={emptyHint(books, 'libro disponibile') ?? 'Vengono elencati solo i libri nello stato <b>AVAILABLE</b>.'}
       >
-        <Select value={bookId} onChange={e => setBookId(e.target.value)}>
-          {loading && books.length === 0 ? <option value="" disabled>Caricamento…</option> : null}
-          {books.map(b => (
-            <option key={b.id} value={b.id ?? 0}>
-              {b.title} — {b.author}
-            </option>
-          ))}
-        </Select>
+        <Combobox
+          items={books}
+          selected={book}
+          onSelect={setBook}
+          onClear={() => setBook(null)}
+          getOptionLabel={b => `${b.title} — ${b.author ?? '—'}`}
+          filterText={(b, q) => `${b.title} ${b.author ?? ''}`.toLowerCase().includes(q)}
+          placeholder="Cerca per titolo o autore…"
+          loading={loading && books.length === 0}
+          emptyText="Nessun libro trovato."
+          aria-label="Cerca libro"
+        />
       </Field>
       <Field
         label="Iscritto"
         required
         hint={emptyHint(members, 'iscritto attivo') ?? 'Vengono elencati solo gli iscritti <b>attivi</b>.'}
       >
-        <Select value={memberId} onChange={e => setMemberId(e.target.value)}>
-          {loading && members.length === 0 ? <option value="" disabled>Caricamento…</option> : null}
-          {members.map(m => (
-            <option key={m.id} value={m.id ?? 0}>
-              {m.firstName} {m.lastName}
-            </option>
-          ))}
-        </Select>
+        <Combobox
+          items={members}
+          selected={member}
+          onSelect={setMember}
+          onClear={() => setMember(null)}
+          getOptionLabel={m => `${m.firstName} ${m.lastName}`}
+          filterText={(m, q) => `${m.firstName} ${m.lastName}`.toLowerCase().includes(q)}
+          placeholder="Cerca per nome o cognome…"
+          loading={loading && members.length === 0}
+          emptyText="Nessun iscritto trovato."
+          aria-label="Cerca iscritto"
+        />
       </Field>
       <Field label="Data di scadenza" hint="Default: 14 giorni dalla consegna.">
         <Input type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} />

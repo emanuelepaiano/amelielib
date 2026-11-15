@@ -1,6 +1,6 @@
 # PROGRESS — Stato attuale del progetto
 
-> Aggiornato: **2026-11-15** — sessione S15 (FE3 chiusa: test 27/27, SPA nel jar, README/AGENTS allineati; fase Frontend FE1–FE3 completata).
+> Aggiornato: **2026-11-15** — sessione S16 (FE4: ricerca libri/iscritti nella modale di check-out via Combobox; test 35/35, build verde).
 > Regola: ogni sessione aggiorna questo file (nuova riga in §3 + stato task) prima di terminare.
 
 ## 1. Inventario dei file
@@ -48,9 +48,10 @@
 | `frontend/src/pages/` | Dashboard, Libri, Iscritti, Prestiti + PlaceholderPage | ✅ Libri S13 (FE1); Iscritti/Prestiti/Dashboard S14 (FE2) |
 | `frontend/src/hooks/` | query/mutazioni TanStack Query per entità | ✅ S13–S14 |
 | `frontend/src/components/` | componenti UI stile shadcn (Table, Dialog, Badge, …) | ✅ S13 |
+| `frontend/src/components/ui/combobox.tsx` | Selettore con ricerca (input filtrante + dropdown max 10, tastiera e touch) | ✅ creato S16 (FE4) |
 | `frontend/src/lib/` | `api.ts` (wrapper fetch + errori → toast), `cn()`, `format.ts`, tema chiaro/scuro, `toast.tsx` | ✅ S13 |
 | `frontend/src/client/types.ts` + `scripts/generate-types.mjs` | Tipi generati da `/v3/api-docs` (openapi-typescript, `npm run gen:types`) | ✅ S13 |
-| `frontend/src/test/` | `setup.ts` + `test-utils.ts`; 6 file test (27 test) | ✅ S15 (TFE3.1) |
+| `frontend/src/test/` | `setup.ts` + `test-utils.ts`; 7 file test (35 test) | ✅ S15 (TFE3.1); combobox.test.tsx S16 |
 | `frontend/.gitignore` | Esclusioni `node_modules/`, `dist/`, `.vite/`, `.openapi.json`, `coverage/` | ✅ S15 (de-traccato `frontend/.vite/`) |
 | `Dockerfile` | 3 stage: `node` (build SPA) → `maven` (jar con `static/` da `dist/`) → runtime alpine | ✅ riscritto S15 (TFE3.2) |
 | `README.md` | Setup locale/Docker, endpoint, errori, curl, test, deploy + **sezione Frontend** (dev, tipi, test, build, prod) | ✅ aggiornato S15 (TFE3.3) |
@@ -88,6 +89,7 @@
 
 | Data | Sessione | Attività | Esito |
 |---|---|---|---|
+| 2026-11-15 | S16 (FE4 ricerca nel check-out) | **FE4 — ricerca libri/iscritti nella modale "Nuovo prestito"**: nuovo componente `frontend/src/components/ui/combobox.tsx` (input filtrante + dropdown con i primi 10 risultati, mouse/touch e tastiera ↑/↓/Enter/Esc, chiusura su click fuori con `pointerdown`, `role=combobox`/`listbox` + `aria-activedescendant`, stato "Caricamento…" e vuoto, pulsante × per azzzerare). `LoanForm` di `LoansPage.tsx` ora usa due Combobox (libri AVAILABLE: filtro su titolo+autore; iscritti attivi: filtro su nome+cognome) al posto dei `<select>` nativi con centinaia di option — filtro istantaneo lato client, nessun cambio API v1.0.0. Test: `combobox.test.tsx` (8 test: apertura al focus, filtro case-insensitive, selezione click, navigazione tastiera, Escape, stato vuoto, azzera, caricamento) + aggiornati i 2 test di check-out in `LoansPage.test.tsx` (flow tip+select). Verifica: `npm test` 35/35, `npm run build` verde. | ✅ |
 | 2026-11-15 | S15 (FE3 test+Docker+doc) | **FE3 completata e chiusa** sul branch `features/implementazione_fe3`: **TFE3.1** — 6 file di test Vitest + Testing Library (27 test: pagine Libri/Iscritti/Prestiti/Dashboard con render e flussi, wrapper `api.ts` con mapping errori → toast, `format.ts`); **TFE3.2** — `Dockerfile` a 3 stage (node → build SPA; maven → jar con `dist/` in `classpath:/static`; runtime alpine non-root), `docker-compose.yml` invariato; **TFE3.3** — README con sezione Frontend (dev, `gen:types`, test/build, prod locale e Docker), AGENTS.md allineato allo stato reale (Frontend 1.0.0). Verifica: `npm test` 27/27, `npm run build` verde, `docker compose up --build` → `GET /` restituisce la SPA, health `UP`, E2E via container (check-out → CHECKED_OUT, return → AVAILABLE, loan RETURNED, cleanup 204). Igiene: `frontend/.vite/` de-traccato da git e aggiunto a `frontend/.gitignore`. | ✅ |
 | 2026-11-15 | S14 (FE2 Iscritti/Prestiti/Dashboard) | **FE2 completata e chiusa** sul branch `features/implementazione_fe2` (poi merge in `develop`, `c987a2e`): **TFE2.1** pagina Iscritti (tabella, filtri `firstName`/`lastName`/`active`, CRUD, link `GET /api/members/{id}/loans`); **TFE2.2** pagina Prestiti (tabella, filtri `status`/`overdue`, badge overdue, form check-out libro+iscritto, azione return); **TFE2.3** Dashboard (contatori riutilizzando gli endpoint di filtro). Follow-up: fix preview mobile (`4c287f8`). | ✅ |
 | 2026-11-15 | S13 (FE1 scaffold+CRUD Libri) | **FE1 completata e chiusa** sul branch `features/implementazione_fe1` (poi merge in `develop`, `27bfe29`): **TFE1.1** scaffold Vite + React + TS in `frontend/` (react-router HashRouter, proxy `/api` → `127.0.0.1:8080`); **TFE1.2** tipi generati da `/v3/api-docs` (`scripts/generate-types.mjs`, openapi-typescript) + wrapper fetch con errori `{timestamp, status, error, message}` → toast; **TFE1.3** Tailwind + componenti stile shadcn (Table, Dialog, Badge, Input, Select, Pagination, Button, Sonner) + tema chiaro/scuro; **TFE1.4** TanStack Query (cache, refetch, paginazione); **TFE1.5** pagina Libri (tabella paginata, filtri `title`/`status`, form create/edit in Dialog, delete con gestione 400/404). API v1.0.0 invariata. | ✅ |
@@ -115,7 +117,8 @@
 7. ~~**FE1 — Scaffold + CRUD Libri**~~ ✅ chiusa (S13).
 8. ~~**FE2 — Iscritti, Prestiti e Dashboard**~~ ✅ chiusa (S14).
 9. ~~**FE3 — Test, Docker e doc**~~ ✅ chiusa (S15): 27 test frontend verdi, SPA impacchettata nel jar e servita su `:8080`, README/AGENTS allineati.
+10. ~~**FE4 — Ricerca nel check-out**~~ ✅ chiusa (S16): Combobox con filtro istantaneo per libri e iscritti nella modale "Nuovo prestito"; 35 test frontend verdi, nessun cambio API.
 
-**Tutte le milestone M0–M5 e la fase Frontend FE1–FE3 sono chiuse (API v1.0.0 + Frontend 1.0.0).** Altre evoluzioni possibili (fuori roadmap originale): CI (T5.5), PostgreSQL/Flyway, test in Docker.
+**Tutte le milestone M0–M5 e la fase Frontend FE1–FE4 sono chiuse (API v1.0.0 + Frontend 1.0.0).** Altre evoluzioni possibili (fuori roadmap originale): CI (T5.5), PostgreSQL/Flyway, test in Docker.
 
 **Definizione di fatto (DoD) per ogni task**: codice compilato, task verificabile con un comando o una chiamata API, doc aggiornate se cambia un endpoint, `PROGRESS.md` aggiornato.
