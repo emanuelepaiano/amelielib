@@ -16,6 +16,7 @@
 | Database | H2 in-memory | `jdbc:h2:mem:librarydb`, console attiva su `/h2-console` |
 | Documentazione API | springdoc-openapi 2.5.0 | Swagger UI su `/swagger-ui.html`, spec su `/v3/api-docs` |
 | Build | Maven | `pom.xml`, jar via spring-boot-maven-plugin |
+| Frontend *(proposta FE1–FE3, S12)* | Vite + React + TS | SPA in `frontend/`; Tailwind CSS + shadcn/ui; TanStack Query; client tipizzato da `/v3/api-docs` |
 
 Assenza da segnalare: nessun test, nessuna validazione Bean, nessun actuator, nessun Dockerfile, nessun `.gitignore`.
 
@@ -28,6 +29,7 @@ src/main/java/com/example/library/
 ├── repository/                  # 3 interfacce JpaRepository
 ├── service/                    # 3 classi @Service
 └── controller/                 # 3 classi @RestController
+frontend/                      # ⏳ proposto S12 (fase FE1–FE3): SPA Vite + React + TS
 src/main/resources/
 ├── application.properties
 └── swagger.yaml                # ⚠️ NON collegato a springdoc (non viene usato)
@@ -82,6 +84,7 @@ Inoltre query JPQL rotta (`LIKE %:name%`), logica di stato libro/prestito non si
 - **Transazioni**: `@Transactional` sui metodi service che scrivono.
 - **Validazione**: `spring-boot-starter-validation` + annotazioni sui DTO.
 - **Lingua**: identificatori e codice in inglese; commenti, README e doc in italiano.
+- **Frontend** *(dal FE1 in poi)*: codice solo in `frontend/` (mai mescolato al backend); etichette e messaggi per l'utente in italiano; tipi API generati da `/v3/api-docs` (niente tipi mantenuti a mano); la SPA non introduce modifiche all'API v1.0.0.
 - **Commit unitari**: una task = un'unità di lavoro verificabile; mai mescolare milestone.
 - **Flusso branch per milestone**: ogni milestone si sviluppa su un branch dedicato `features/implementazione_mX` (es. `features/implementazione_m2`) staccato da `develop`; tutti i commit della milestone restano su quel branch. A fine milestone, solo se `mvn -DskipTests package` è verde e i criteri di accettazione passano, si merge in `develop` e si elimina il branch. `develop` deve restare sempre in uno stato compilabile. (Nota: M1 è stata completata su `features/m1`; da M2 in poi si usa il naming unificato `features/implementazione_mX`.)
 

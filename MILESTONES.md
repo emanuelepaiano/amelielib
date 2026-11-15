@@ -6,6 +6,9 @@
 M0 baseline ──► M1 refactor ──► M2 dominio ──► M3 test ──► M4 docker ──► M5 release
 (compila e    (struttura       (regole di     (copertura  (deploy      (doc e
  si avvia)     pulita)         di business)    verificata)  container)  consegna)
+
+Fase Frontend (proposta S12, da validare):
+FE1 scaffold+Libri ──► FE2 Iscritti/Prestiti/Dashboard ──► FE3 test+Docker+doc
 ```
 
 ---
@@ -152,6 +155,65 @@ M0 baseline ──► M1 refactor ──► M2 dominio ──► M3 test ──�
 
 ---
 
+## Fase Frontend — SPA web (proposta, da validare)
+
+> Stato: **proposta non ancora accettata** (documentata in S12, 2026-11-15). La prima milestone FE parte solo dopo conferma esplicita. Regime identico alle milestone: branch `features/implementazione_feX` staccato da `develop`, commit solo lì, merge in `develop` solo a criteri di accettazione verificati, `PROGRESS.md` aggiornato a fine sessione.
+
+**Obiettivo generale**: una SPA che consuma l'API v1.0.0 **senza modificarla** (la spec `/v3/api-docs` resta unica sorgente di verità), servita dallo stesso jar in produzione (single container, zero CORS).
+
+**Stack proposto**: Vite + React + TypeScript · Tailwind CSS + shadcn/ui · TanStack Query · client tipizzato generato da OpenAPI (openapi-typescript) · Vitest + Testing Library.
+
+### FE1 — Scaffold e CRUD Libri
+
+**Obiettivo**: base navigabile della SPA + CRUD completo libri.
+
+- [ ] **TFE1.1**: scaffold Vite + React + TS in `frontend/`; react-router (HashRouter, nessun cambio al backend); `vite.config.ts` con proxy `/api` → `localhost:8080`
+- [ ] **TFE1.2**: client API tipizzato generato da `/v3/api-docs` (openapi-typescript) + wrapper fetch che mappa gli errori `{timestamp, status, error, message}` in toast
+- [ ] **TFE1.3**: Tailwind CSS + shadcn/ui — tema con variabili CSS, `cn()`, componenti: Table, Dialog, Badge, Input, Select, Pagination, Button, Sonner
+- [ ] **TFE1.4**: TanStack Query per lo stato server (cache, refetch, paginazione)
+- [ ] **TFE1.5**: pagina **Libri** — tabella paginata, filtri `title`/`status`, form create/edit in Dialog, delete con gestione 400/404
+
+**Criteri di accettazione**
+- `npm run dev` (:5173) con backend su :8080: CRUD libri completo via UI (201/200/204, 404 e 400 in toast)
+- Tipi del client coerenti con `/v3/api-docs`, rigenerabili con un comando
+- API v1.0.0 invariata: nessun endpoint modificato
+
+**Dipendenze**: nessuna (API chiusa in v1.0.0). **Stima**: 1-2 sessioni.
+
+### FE2 — Iscritti, Prestiti e Dashboard
+
+**Obiettivo**: schermate complete + flussi di business.
+
+- [ ] **TFE2.1**: pagina **Iscritti** — tabella con filtri `firstName`/`lastName`/`active`, CRUD, link ai prestiti dell'iscritto (`GET /api/members/{id}/loans`)
+- [ ] **TFE2.2**: pagina **Prestiti** — tabella con filtri `status`/`overdue`, badge `overdue`, form check-out (libro + iscritto), azione return
+- [ ] **TFE2.3** (opzionale): pagina **Dashboard** — contatori (libri disponibili, prestiti in corso, overdue) riutilizzando gli endpoint di filtro esistenti
+
+**Criteri di accettazione**
+- Scenario E2E via UI: crea libro → crea iscritto → check-out (CHECKED_OUT) → return (AVAILABLE)
+- Prestito non valido (libro indisponibile / iscritto inattivo) → toast 400; righe overdue evidenziate
+- Paginazione e filtri funzionanti su tutte e 3 le entità
+
+**Dipendenze**: FE1. **Stima**: 2 sessioni.
+
+### FE3 — Test, Docker e doc
+
+**Obiettivo**: SPA testata, deployata nel singolo container esistente, documentata.
+
+- [ ] **TFE3.1**: Vitest + Testing Library — percorsi happy/error per books/members/loans e gestione errori del wrapper fetch
+- [ ] **TFE3.2**: `Dockerfile` multi-stage (stage `node` → `dist/` copiato in `static/` del jar); `docker-compose.yml` invariato (un solo servizio, same origin, zero CORS)
+- [ ] **TFE3.3**: README — sezione frontend (setup dev, build, deploy); AGENTS.md aggiornato (stack e convenzioni frontend)
+
+**Criteri di accettazione**
+- Test frontend verdi (`npm test`)
+- `docker compose up --build` → SPA servita su `:8080` + scenario E2E check-out/return funzionante
+- Clone fresco → dev e prod avviabili senza istruzioni non documentate
+
+**Dipendenze**: FE2. **Stima**: 1-2 sessioni.
+
+> **Totale fase Frontend: 4-6 sessioni.** Avviabile solo dopo validazione esplicita; l'API v1.0.0 resta invariata (nessun task FE modifica endpoint o comportamento backend).
+
+---
+
 ## Piano operativo
 
 | Milestone | Defetti risolti | Stima | Gate (DoD) |
@@ -162,8 +224,11 @@ M0 baseline ──► M1 refactor ──► M2 dominio ──► M3 test ──�
 | M3 Test | B-16 | 1-2 sessioni | `mvn test` verde |
 | M4 Docker | B-18 | 1 (+1) sessione | Health UP, dati persistenti |
 | M5 Release | B-15, B-17 | 1 sessione | Clone→deploy da zero senza guide |
+| FE1 Scaffold+Libri *(proposta)* | — | 1-2 sessioni | CRUD libri via UI |
+| FE2 Iscritti/Prestiti *(proposta)* | — | 2 sessioni | Scenario E2E via UI |
+| FE3 Test/Docker/Doc *(proposta)* | — | 1-2 sessioni | SPA nel container + test verdi |
 
-**Totale stimato: 6-9 sessioni.**
+**Totale stimato: 6-9 sessioni (M0–M5, chiuse) + 4-6 sessioni per la fase Frontend (da validazione).**
 
 ### Regole operative
 - Una sessione = un massimo di 2 task; mai saltare milestone (le dipendenze sono reali: il test di M3 presuppone gli enum di M1).
