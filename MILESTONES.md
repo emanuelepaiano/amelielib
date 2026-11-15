@@ -216,7 +216,26 @@ FE1 scaffold+Libri ──► FE2 Iscritti/Prestiti/Dashboard ──► FE3 test+
 
 **Dipendenze**: FE2. **Stima**: 1-2 sessioni.
 
-> **Fase Frontend: COMPLETATA** (S13–S15). L'API v1.0.0 resta invariata: nessun task FE ha modificato endpoint o comportamento backend.
+### FE5 — Ricerca in Prestiti e fix paginazione (fuori roadmap originale, richiesto a S17)
+
+**Obiettivo**: rendere efficiente la tabella Prestiti con molti dati — ricerca per libro/iscritto (con nuovo parametro `q` sull'API) e correzione dei difetti di paginazione (B-23, B-24).
+
+- [x] **TFE5.1** (backend): `GET /api/loans?q=` — ricerca sottoset case-insensitive su titolo/autore del libro o nome/cognome dell'iscritto; query risolve gli ID di `Book`/`Member` e filtra i prestiti (Specification; filtro `overdue` combinato in memoria); spec springdoc e README aggiornati ✅ S17
+- [x] **TFE5.2** (frontend): search box in Prestiti (debounce 300 ms, azzera la pagina) + parametro `q` in `useLoans`; tipi client rigenerati da `/v3/api-docs` ✅ S17
+- [x] **TFE5.3** (frontend): fix **B-23** — off-by-one in `Pagination.onPage` (il "precedente" era un no-op e il "successivo" saltava una pagina; tutte e 3 le tabelle) e **B-24** — clamp della pagina fuori range in Prestiti (allineato a Libri/Iscritti) ✅ S17
+- [x] **TFE5.4**: test — backend 9 nuovi (unit `LoanService` ×4, slice `Book`/`Member` ×4, integrazione ×1), frontend 5 nuovi (`pagination.test.tsx` ×4, ricerca Prestiti ×1) ✅ S17
+
+**Criteri di accettazione**
+- [x] `mvn verify` verde: 70 test, gate JaCoCo ≥ 80% sui service soddisfatto
+- [x] `npm test` 40/40 + `npm run build` verde
+- [x] Ricerca per titolo/autore/nome/cognome verificata via API (curl + test di integrazione), combinabile con `status`/`overdue`
+- [x] Paginazione: ‹/› naviga pagina per pagina in tutte le tabelle; pagina fuori range rientra all'ultima
+
+> **Milestone FE5: CHIUSA** (S17, 2026-11-15: `mvn verify` verde (70 test, JaCoCo gate OK), `npm test` 40/40, build verde; verifica live: `GET /api/loans?q=…` per titolo/autore/nome/cognome + `status`, pagina vuota senza match).
+
+**Dipendenze**: FE1–FE4. **Stima**: 1 sessione.
+
+> **Fase Frontend: COMPLETATA** (S13–S17). Nota: l'API è stata ampliata in FE5 con il parametro opzionale `q` su `GET /api/loans` (nessun endpoint rimosso o ridenominato; spec springdoc aggiornata).
 
 ---
 
@@ -233,8 +252,10 @@ FE1 scaffold+Libri ──► FE2 Iscritti/Prestiti/Dashboard ──► FE3 test+
 | FE1 Scaffold+Libri ✅ | — | 1-2 sessioni | CRUD libri via UI |
 | FE2 Iscritti/Prestiti ✅ | — | 2 sessioni | Scenario E2E via UI |
 | FE3 Test/Docker/Doc ✅ | — | 1-2 sessioni | SPA nel container + test verdi |
+| FE4 Ricerca nel check-out ✅ | — | 1 sessione | Combobox libri/iscritti nella modale |
+| FE5 Ricerca Prestiti + fix paginazione ✅ | B-23, B-24 | 1 sessione | `q` su `/api/loans` + pager corretto |
 
-**Totale: 6-9 sessioni (M0–M5, chiuse) + 3 sessioni per la fase Frontend (S13–S15, completata).**
+**Totale: 6-9 sessioni (M0–M5, chiuse) + 5 sessioni per la fase Frontend (S13–S17, completata).**
 
 ### Regole operative
 - Una sessione = un massimo di 2 task; mai saltare milestone (le dipendenze sono reali: il test di M3 presuppone gli enum di M1).
