@@ -75,6 +75,14 @@ async function openNewLoanDialog(calls: FetchCall[]) {
   fireEvent.click(screen.getByText('Nuovo prestito'))
 }
 
+/** Digitando una query nel combobox e cliccando l'opzione, seleziona l'elemento. */
+async function pickComboboxOption(ariaLabel: string, query: string, optionName: string) {
+  const input = screen.getByRole('combobox', { name: ariaLabel })
+  fireEvent.focus(input)
+  fireEvent.change(input, { target: { value: query } })
+  fireEvent.click(await screen.findByRole('option', { name: optionName }))
+}
+
 beforeEach(() => {
   vi.unstubAllGlobals()
 })
@@ -134,10 +142,9 @@ describe('LoansPage', () => {
     await screen.findByText("Cent'anni di solitudine")
     await openNewLoanDialog(calls)
 
-    const dialog = await screen.findByRole('dialog')
-    const selects = dialog.querySelectorAll('select')
-    fireEvent.change(selects[0]!, { target: { value: '5' } })
-    fireEvent.change(selects[1]!, { target: { value: '1' } })
+    await screen.findByRole('dialog')
+    await pickComboboxOption('Cerca libro', 'principe', 'Il piccolo principe — A. de Saint-Exupéry')
+    await pickComboboxOption('Cerca iscritto', 'Maria', 'Maria Rossi')
     fireEvent.click(screen.getByText('Consegna'))
 
     await waitFor(() => {
@@ -163,10 +170,9 @@ describe('LoansPage', () => {
     await screen.findByText("Cent'anni di solitudine")
     await openNewLoanDialog(calls)
 
-    const dialog = await screen.findByRole('dialog')
-    const selects = dialog.querySelectorAll('select')
-    fireEvent.change(selects[0]!, { target: { value: '5' } })
-    fireEvent.change(selects[1]!, { target: { value: '1' } })
+    await screen.findByRole('dialog')
+    await pickComboboxOption('Cerca libro', 'principe', 'Il piccolo principe — A. de Saint-Exupéry')
+    await pickComboboxOption('Cerca iscritto', 'Maria', 'Maria Rossi')
     fireEvent.click(screen.getByText('Consegna'))
 
     expect(await screen.findByText('400 — Prestito non valido')).toBeInTheDocument()
