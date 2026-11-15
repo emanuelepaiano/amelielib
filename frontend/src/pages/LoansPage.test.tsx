@@ -101,6 +101,27 @@ describe('LoansPage', () => {
     expect(screen.getByText('Luca Bianchi')).toBeInTheDocument()
   })
 
+  it('CERCA prestiti per libro o iscritto con debounce (parametro q)', async () => {
+    const filtered = page(1, [loans[0]])
+    const { calls } = mockFetch(
+      loansHandler((url) =>
+        url.startsWith('/api/loans?') && url.includes('q=solitudine') ? { status: 200, body: filtered } : undefined
+      )
+    )
+    renderWithProviders(<LoansPage />)
+
+    const input = await screen.findByLabelText('Cerca prestito')
+    fireEvent.change(input, { target: { value: 'solitudine' } })
+    await waitFor(() => {
+      expect(calls.some(c => c.url.startsWith('/api/loans?') && c.url.includes('q=solitudine'))).toBe(true)
+    })
+    // dopo il refetch filtrato resta solo il prestito corrispondente
+    await waitFor(() => {
+      expect(screen.queryByText('La Divina Commedia')).toBeNull()
+    })
+    expect(screen.getByText("Cent'anni di solitudine")).toBeInTheDocument()
+  })
+
   it('RESTITUISCE un prestito (POST /api/loans/{id}/return) con toast', async () => {
     const returned = { ...loans[0], status: 'RETURNED', returnDate: addDaysISO(0), overdue: false }
     const { calls } = mockFetch(

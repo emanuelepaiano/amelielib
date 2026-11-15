@@ -12,6 +12,8 @@ export interface LoanFilters {
   status?: Loan['status']
   /** `overdue=true` → solo prestiti PENDING con scadenza passata. */
   overdue?: boolean
+  /** `q`: ricerca per titolo/autore del libro o nome/cognome dell'iscritto. */
+  query?: string
   page: number
   size: number
 }
@@ -20,6 +22,7 @@ export function useLoans(filters: LoanFilters) {
   const params = new URLSearchParams()
   if (filters.status) params.set('status', filters.status)
   if (filters.overdue) params.set('overdue', 'true')
+  if (filters.query) params.set('q', filters.query)
   params.set('page', String(filters.page))
   params.set('size', String(filters.size))
   return useQuery({
