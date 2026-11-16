@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { api, ApiError } from './api'
 
 type FetchCall = { url: string; init?: RequestInit }
@@ -72,5 +72,40 @@ describe('api (wrapper fetch)', () => {
     await api('/api/books', { method: 'POST', body: JSON.stringify({ title: 'A', author: 'B' }) })
     expect(calls[0].init?.method).toBe('POST')
     expect(JSON.stringify(calls[0].init?.headers)).toContain('application/json')
+  })
+
+  // ---- FE9: autenticazione ------------------------------------------------------
+
+  beforeEach(() => {
+    localStorage.clear()
+  })
+
+  it("INVIA Authorization: Bearer <token> se c'è una sessione", async () => {
+    localStorage.setItem(
+      'lib.auth.session',
+      JSON.stringify({ token: 'tok-123', username: 'admin', role: 'ADMIN' })
+    )
+    const { calls } = mockFetch(() => ({ status: 200, body: { content: [] } }))
+    await api('/api/books')
+    expect(JSON.stringify(calls[0].init?.headers)).toContain('Bearer tok-123')
+  })
+
+  it('SU 401 rimuove la sessione e redirect a #/login', async () => {
+    localStorage.setItem(
+      'lib.auth.session',
+      JSON.stringify({ token: 'tok-123', username: 'admin', role: 'ADMIN' })
+    )
+    window.location.hash = '/libri'
+    mockFetch(() => ({ status: 401, body: { message: 'Non autenticato: token assente o non valido' } }))
+    await expect(api('/api/books')).rejects.toThrow('Non autenticato: token assente o non valido')
+    expect(localStorage.getItem('lib.auth.session')).toBeNull()
+    expect(window.location.hash).toBe('#/login')
+  })
+
+  it('SU 401 da /api/auth/login NON fa redirect (si è già in login)', async () => {
+    window.location.hash = '/login'
+    mockFetch(() => ({ status: 401, body: { message: 'Credenziali non valide' } }))
+    await expect(api('/api/auth/login', { method: 'POST', body: '{}' })).rejects.toThrow('Credenziali non valide')
+    expect(window.location.hash).toBe('#/login')
   })
 })
