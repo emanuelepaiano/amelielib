@@ -376,8 +376,8 @@ AM1 rename ──► AM2 ruoli/authz ──► AM3 multi-DB ──► AM4 impost
 
 **Obiettivo**: l'API distingue Operator e Administrator: Operator = CRUD + cambio password; Administrator = gestione utenti.
 
-- [ ] **TAM2.1**: enum `Role` (`ADMIN`, `OPERATOR`) su `User` con `@Enumerated(STRING)`; migrazione dei valori esistenti (oggi stringa `"ADMIN"`); `DataSeeder` aggiornato
-- [ ] **TAM2.2**: `ForbiddenException` (403) + handler in `GlobalExceptionHandler`; `AuthFilter` espone l'utente autenticato alla request; regole: `/api/admin/**` solo ADMIN, CRUD libri/iscritti/prestiti a entrambi i ruoli
+- [x] **TAM2.1**: enum `Role` (`ADMIN`, `OPERATOR`) su `User` con `@Enumerated(STRING)`; migrazione dei valori esistenti (oggi stringa `"ADMIN"`); `DataSeeder` aggiornato ✅ S27
+- [x] **TAM2.2**: `ForbiddenException` (403) + handler in `GlobalExceptionHandler`; `AuthFilter` espone l'utente autenticato alla request; regole: `/api/admin/**` solo ADMIN, CRUD libri/iscritti/prestiti a entrambi i ruoli ✅ S27
 - [ ] **TAM2.3**: `POST /api/auth/password` (self): vecchia password + nuova; invalida gli altri token dell'utente (il corrente resta valido); 401 se la vecchia password è errata
 - [ ] **TAM2.4**: gestione utenti — `GET /api/admin/users` (paginato), `POST /api/admin/users` (username/password/role), `PUT /api/admin/users/{id}` (role, reset password, attivo/inattivo), `DELETE /api/admin/users/{id}`
 - [ ] **TAM2.5**: guard — ultimo ADMIN non eliminabile/retrogradabile (400), auto-retrogradazione → 400; invalidazione dei token dell'utente al cambio ruolo/delezione
