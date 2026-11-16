@@ -4,7 +4,7 @@ API REST Spring Boot per la gestione di una biblioteca: **libri**, **iscritti** 
 
 - **Backend**: **Java 17** · **Spring Boot 3.2.5** · **Spring Data JPA** · **H2** (file-based per il deploy, in-memory per i test) · **springdoc-openapi 2.5.0** · **Maven**
 - **Frontend**: **Vite** · **React 18** · **TypeScript** · **Tailwind CSS** · **TanStack Query** · client tipizzato generato da `/v3/api-docs` (openapi-typescript) · **Vitest** + Testing Library
-- **Versione**: API 1.0.0 (tag `v1.0.0`), frontend 1.0.0 (FE1–FE3)
+- **Versione**: **v1.1.0** (API + frontend, fase v1.1 FE6–FE10 completa; tag `v1.1.0` su `develop`)
 
 ## Struttura del progetto
 
@@ -184,7 +184,7 @@ Report di copertura: `target/site/jacoco/index.html`.
 
 ## Frontend (SPA)
 
-SPA in `frontend/` che consuma l'API: Dashboard, Libri, Iscritti, Prestiti — CRUD con filtri e paginazione, ricerca in tutte le tabelle (per i prestiti via `GET /api/loans?q=`), **ordinamento per colonna** (click sull'intestazione: ciclo asc → desc → nessuno, eseguito lato API via `sort`), colonna **Copie** (`disponibili/totale`) con campo `copies` nel form libro (FE7), colonna/filtro **Lingua** (FE8), flussi check-out/return, selettori con ricerca (combobox) nella modale "Nuovo prestito" (solo libri con copie disponibili), evidenziazione overdue, tema chiaro/scuro. **FE9**: schermata di **login** (utente di default `admin`/`admin`) con token persistito in `localStorage`; senza sessione attiva l'app riporta a `#/login`, un 401 dalla API fa lo stesso; pulsante **Esci** nel footer della sidebar.
+SPA in `frontend/` che consuma l'API: Dashboard, Libri, Iscritti, Prestiti — CRUD con filtri e paginazione, ricerca in tutte le tabelle (per i prestiti via `GET /api/loans?q=`), **ordinamento per colonna** (click sull'intestazione: ciclo asc → desc → nessuno, eseguito lato API via `sort`), colonna **Copie** (`disponibili/totale`) con campo `copies` nel form libro (FE7), colonna/filtro **Lingua** (FE8), flussi check-out/return, selettori con ricerca (combobox) nella modale "Nuovo prestito" (solo libri con copie disponibili), evidenziazione overdue, tema chiaro/scuro. **FE9**: schermata di **login** (utente di default `admin`/`admin`) con token persistito in `localStorage`; senza sessione attiva l'app riporta a `#/login`, un 401 dalla API fa lo stesso; pulsante **Esci** nel footer della sidebar. **FE10**: UI **multilingua IT/EN** con selettore nella topbar (vedi sotto).
 
 ### Sviluppo locale
 
@@ -199,6 +199,17 @@ npm run dev
 ```
 
 Apri <http://localhost:5173>.
+
+### Lingua dell'interfaccia (FE10, i18n)
+
+Tutte le stringhe per l'utente (sidebar, topbar, pagine, form, toast, stati vuoti, paginazione, schermata di login) sono esternalizzate in due dizionari JSON: `frontend/src/i18n/it.json` e `frontend/src/i18n/en.json`. Il modulo `frontend/src/i18n/index.tsx` espone il provider (`I18nProvider`) e l'hook `useI18n()` → `{ lang, setLang, t }`, dove `t(key, params?)` traduce la chiave (es. `t('loans.createdMsg', { title, name, date })`, interpolazione `{{…}}`).
+
+- **Selettore**: nella topbar, accanto al toggle del tema; le opzioni mostrano l'esonimo (Italiano / English).
+- **Default**: italiano; la scelta è persistita in `localStorage` (chiave `lib-lang`) e sopravvive al refresh.
+- **Date**: `fmtDate(iso, lang)` in `frontend/src/lib/format.ts` formatta secondo la locale UI (`it-IT` / `en-GB`, day-first).
+- **Messaggi di errore del wrapper fetch** (`frontend/src/lib/api.ts`) usano la lingua persistita (niente contesto React necessario).
+
+**Aggiungere una lingua**: (1) copiare `it.json` in `xx.json` e tradurre tutti i valori (le chiavi restano identiche — `en.json` è tipato sulle chiavi di `it.json`); (2) aggiungere la lingua al tipo `Lang` e alla costante `LANGS` in `frontend/src/i18n/index.tsx` (la label dell'esonimo compare nel selettore); (3) se la locale deve cambiare il formato delle date, estendere il mapping in `fmtDate`.
 
 ### Tipi generati dalla spec
 

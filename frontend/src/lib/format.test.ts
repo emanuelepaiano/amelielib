@@ -11,6 +11,11 @@ describe('format', () => {
     expect(fmtDate(undefined)).toBe('—')
   })
 
+  it('fmtDate usa la locale della lingua UI (FE10: en-GB day-first)', () => {
+    expect(fmtDate('2026-11-15', 'en')).toBe('15/11/2026')
+    expect(fmtDate('2026-11-15', 'it')).toBe('15/11/2026')
+  })
+
   it('addDaysISO aggiunge giorni al giorno locale corrente', () => {
     expect(addDaysISO(14) > todayISO()).toBe(true)
     const parts = addDaysISO(0).split('-')
