@@ -1,8 +1,11 @@
-import { NavLink, useLocation } from 'react-router-dom'
+import { NavLink, useNavigate } from 'react-router-dom'
 import { cn } from '../lib/cn'
+import { getSession } from '../lib/auth'
 import { useBooksTotal } from '../hooks/use-books'
 import { useMembersTotal } from '../hooks/use-members'
 import { useLoansTotal } from '../hooks/use-loans'
+import { useLogout } from '../hooks/use-auth'
+import { Button } from './ui/button'
 import { IconBook, IconDashboard, IconLibrary, IconRepeat, IconUsers } from './icons'
 
 export const NAV_ITEMS = [
@@ -23,15 +26,24 @@ export function pageTitle(pathname: string): string {
   return TITLES[pathname] ?? 'Dashboard'
 }
 
-/** Sidebar con brand, menu (contatori totali) e footer. */
+/** Sidebar con brand, menu (contatori totali) e footer utente (FE9). */
 export function Sidebar() {
   const books = useBooksTotal()
   const members = useMembersTotal()
   const loans = useLoansTotal()
+  const session = getSession()
+  const logout = useLogout()
+  const navigate = useNavigate()
   const counts: Record<string, number | undefined> = {
     '/libri': books.data?.totalElements,
     '/iscritti': members.data?.totalElements,
     '/prestiti': loans.data?.totalElements
+  }
+
+  function onLogout() {
+    logout.mutate(undefined, {
+      onSettled: () => navigate('/login', { replace: true })
+    })
   }
 
   return (
@@ -55,8 +67,27 @@ export function Sidebar() {
         ))}
       </nav>
 
-      <div className="hidden side:block border-t border-line px-4 py-3 text-xs leading-relaxed text-muted">
-        API v1.0.0 · springdoc
+      <div className="hidden side:block border-t border-line px-3 py-3">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-soft text-[13px] font-bold text-primary-hover">
+            {(session?.username ?? '?').charAt(0).toUpperCase()}
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-[13px] font-semibold">{session?.username}</div>
+            <div className="text-[11px] text-faint">{session?.role}</div>
+          </div>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={onLogout}
+            disabled={logout.isPending}
+            title="Esci"
+            aria-label="EscI"
+          >
+            Esci
+          </Button>
+        </div>
+        <div className="mt-2 text-[11px] text-faint">API v1.0.0 · springdoc</div>
       </div>
     </aside>
   )
