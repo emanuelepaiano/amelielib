@@ -9,6 +9,9 @@ M0 baseline ──► M1 refactor ──► M2 dominio ──► M3 test ──�
 
 Fase Frontend (proposta S12, da validare):
 FE1 scaffold+Libri ──► FE2 Iscritti/Prestiti/Dashboard ──► FE3 test+Docker+doc
+
+Fase v1.1 (pianificata S18):
+FE6 ordini ──► FE7 copie ──► FE8 lingua ──► FE9 login ──► FE10 i18n ──► tag v1.1.0
 ```
 
 ---
@@ -239,6 +242,96 @@ FE1 scaffold+Libri ──► FE2 Iscritti/Prestiti/Dashboard ──► FE3 test+
 
 ---
 
+## Fase v1.1 — Evoluzioni richieste a S18 (FE6–FE10)
+
+> Stato: **📋 pianificata, non avviata** (S18, 2026-11-16). Regime identico alle milestone precedenti: branch `features/implementazione_feX` staccato da `develop`, commit solo lì, merge in `develop` solo a criteri di accettazione verificati, `PROGRESS.md` aggiornato a fine sessione. Queste milestone cambiano l'API (nuovi campi/endpoint) → a chiusura si tagga **`v1.1.0`** su `develop`.
+
+**Ordine consigliato e razionale**: FE6 (ordini, pura) → FE7 (copie, dominio) → FE8 (lingua, stesso modello di FE7) → FE9 (login, trasversale) → FE10 (i18n, tocca tutte le stringhe UI inclusa la login).
+
+### FE6 — Ordini per colonna (Pageable)
+
+**Obiettivo**: ordinare le tabelle (Libri, Iscritti, Prestiti) cliccando sulle intestazioni delle colonne; l'ordinamento è eseguito lato API con `Pageable` (`sort=campo,asc|desc`).
+
+- [ ] **TFE6.1** (backend): parametro `sort` opzionale su `GET /api/books`, `/api/members`, `/api/loans` — `PageRequest.of(page, size, Sort)` con whitelist di campi ordinabili per entità (campo non ordinabile → 400 JSON). Campi previsti: books `title, author, publishedDate, status`; members `firstName, lastName, registrationDate, active`; loans `id, checkoutDate, dueDate, returnDate, status` (eventuale `bookTitle`/`memberName` via JOIN solo se richiesto).
+- [ ] **TFE6.2** (frontend): intestazioni di colonna cliccabili nelle 3 tabelle (ciclo asc → desc → nessuno, indicatore visivo ↑/↓), sort nello `queryKey` TanStack Query, azzeramento di `page` al cambio di ordine.
+- [ ] **TFE6.3**: test (integrazione: ordine asc/desc, campo invalido → 400; frontend: click header → param `sort` + page reset) + spec `@Operation` e README aggiornati.
+
+**Criteri di accettazione**
+- [ ] `GET /api/books?sort=title,desc` (e analoghi) restituisce pagine ordinate; sort invalido → 400
+- [ ] In UI il click su una colonna ordina la tabella con indicatore persistente tra le navigazioni di pagina
+- [ ] `mvn verify` + `npm test` + build verdi
+
+**Dipendenze**: nessuna. **Stima**: 1-2 sessioni.
+
+### FE7 — Copie per libro
+
+**Obiettivo**: ogni libro ha un attributo `copies` (numero di copie); la business logic del prestito considera le copie disponibili invece del binario `AVAILABLE`/`CHECKED_OUT`.
+
+**Decisione di design da chiudere in apertura di milestone** (documentare in `PROGRESS.md`): `copies` int ≥ 1 (default 1 per i dati esistenti); regola check-out = `prestiti attivi del libro < copies`; `BookStatus` resta lo stato aggregato del libro (CHECKED_OUT solo se nessuna copia disponibile) oppure si introduce un campo derivato `availableCopies` in `BookResponse`.
+
+- [ ] **TFE7.1**: dominio — `Book.copies` (Bean Validation `@Min(1)`), DTO request/response, default 1 sui dati esistenti.
+- [ ] **TFE7.2**: business logic — check-out consentito se `prestiti attivi < copies` (altrimenti 400 "copie non disponibili"); return che libera una copia; stato libro sincronizzato; guard delete invariato (prestiti PENDING).
+- [ ] **TFE7.3**: UI — colonna "Copie" nella tabella Libri (es. `1/2`), campo copie nel form create/edit (validazione ≥ 1), hint aggiornati nella modale "Nuovo prestito" (solo libri con copie disponibili).
+- [ ] **TFE7.4**: test (2 copie → 2 check-out simultanei; il terzo → 400; return libera una copia; librerie esistenti con `copies=1` invariati) + spec/README.
+
+**Criteri di accettazione**
+- [ ] Libro con `copies=2`: 2 prestiti attivi possibili, il terzo → 400
+- [ ] Il return libera una copia (il libro torna disponibile se ne resta almeno una)
+- [ ] UI mostra copie disponibili/totali; il form valida ≥ 1
+- [ ] `mvn verify` + `npm test` + build verdi
+
+**Dipendenze**: nessuna (FE8 consigliata subito dopo). **Stima**: 2 sessioni.
+
+### FE8 — Lingua del libro
+
+**Obiettivo**: nuovo campo `Book.language` (es. "Italiano", "English"), modificabile, mostrato e filtrabile.
+
+- [ ] **TFE8.1**: dominio — `language` su entità e DTO (opzionale nel request).
+- [ ] **TFE8.2**: filtro `language` su `GET /api/books` (sottoset case-insensitive, stesso pattern di `title`) + spec `@Operation`.
+- [ ] **TFE8.3**: UI — colonna "Lingua", campo nel form, filtro opzionale nell'header della pagina Libri.
+- [ ] **TFE8.4**: test (CRUD con language + filtro) + README.
+
+**Criteri di accettazione**
+- [ ] CRUD libri con `language`; `GET /api/books?language=it` filtra correttamente
+- [ ] `mvn verify` + `npm test` + build verdi
+
+**Dipendenze**: FE7 (stesso modello, per evitare conflitti). **Stima**: 1 sessione.
+
+### FE9 — Login (default admin/admin)
+
+**Obiettivo**: schermata di login nella SPA con utente di default `admin`/`admin`; endpoint API protetti; sessione persistente.
+
+**Decisione di design da chiudere in apertura di milestone** (documentare in `PROGRESS.md`): approccio auth minima in-house (senza Spring Security/OAuth) — entità `User` in H2 con seed `admin`/`admin`, `POST /api/auth/login` → token, validazione del token (header `Authorization`) su `/api/**` con 401 JSON standard; `POST /api/auth/logout`. Alternativa Spring Security + cookie di sessione da valutare e documentare se scelta. La SPA non modifica gli endpoint esistenti: solo nuove rotte `/api/auth/*`.
+
+- [ ] **TFE9.1** (backend): `User` (model + seed), endpoint `login`/`logout`, validazione token su `/api/**`, 401 gestito dal `GlobalExceptionHandler`.
+- [ ] **TFE9.2** (frontend): schermata login (redirect a `#/login` se non autenticato), token persistito in `localStorage`, 401 → redirect alla login, pulsante di logout in sidebar; il wrapper `api.ts` invia l'header.
+- [ ] **TFE9.3**: test (login 200/401, endpoint protetto senza token → 401 / con token → 200, logout che invalida; frontend: flusso login e pagina protetta) + README (credenziali di default documentate).
+
+**Criteri di accettazione**
+- [ ] Apertura fresca dell'app senza sessione → schermata login; `admin`/`admin` → app utilizzabile
+- [ ] Credenziali errate → 401 + messaggio; il refresh mantiene la sessione; il logout riporta alla login
+- [ ] `mvn verify` + `npm test` + build verdi
+
+**Dipendenze**: FE6–FE8 (consigliato avere il dominio stabile prima). **Stima**: 2 sessioni.
+
+### FE10 — i18n multilingua
+
+**Obiettivo**: UI multilingua (IT/EN) con selettore di lingua; tutte le stringhe per l'utente esternalizzate.
+
+- [ ] **TFE10.1**: approccio — i18next (o contesto in-house leggero) con `it.json`/`en.json`; selettore IT/EN nella top bar; scelta persistita in `localStorage`; default italiano.
+- [ ] **TFE10.2**: estrazione di tutte le stringhe UI (sidebar, pagine, form, toast, stati vuoti, paginazione) inclusa la schermata login di FE9; date che rispettano la locale (`format.ts` esistente).
+- [ ] **TFE10.3**: test (cambio lingua che cambia le label; default `it`) + README (come aggiungere una lingua).
+
+**Criteri di accettazione**
+- [ ] Il selettore IT/EN cambia tutte le label della UI (nessuna stringa hardcoded nei componenti)
+- [ ] `npm test` + build verdi
+
+**Dipendenze**: FE9 (anche la schermata login va tradotta). **Stima**: 2 sessioni.
+
+> **Chiusura fase**: a FE6–FE10 completi → **release `v1.1.0`** (tag su `develop`, allineamento finale README/AGENTS/PROGRESS, rebuild Docker con verifica).
+
+---
+
 ## Piano operativo
 
 | Milestone | Defetti risolti | Stima | Gate (DoD) |
@@ -254,8 +347,13 @@ FE1 scaffold+Libri ──► FE2 Iscritti/Prestiti/Dashboard ──► FE3 test+
 | FE3 Test/Docker/Doc ✅ | — | 1-2 sessioni | SPA nel container + test verdi |
 | FE4 Ricerca nel check-out ✅ | — | 1 sessione | Combobox libri/iscritti nella modale |
 | FE5 Ricerca Prestiti + fix paginazione ✅ | B-23, B-24 | 1 sessione | `q` su `/api/loans` + pager corretto |
+| FE6 Ordini per colonna ⏳ | — | 1-2 sessioni | `sort` Pageable + header cliccabili |
+| FE7 Copie per libro ⏳ | — | 2 sessioni | prestito multi-copia (`copies`) |
+| FE8 Lingua libro ⏳ | — | 1 sessione | campo `language` + filtro |
+| FE9 Login admin ⏳ | — | 2 sessioni | auth minima, admin/admin |
+| FE10 i18n IT/EN ⏳ | — | 2 sessioni | stringhe esternalizzate + selettore |
 
-**Totale: 6-9 sessioni (M0–M5, chiuse) + 5 sessioni per la fase Frontend (S13–S17, completata).**
+**Totale: 6-9 sessioni (M0–M5, chiuse) + 5 sessioni per la fase Frontend (S13–S17, completata) + ~8-9 sessioni per la fase v1.1 (FE6–FE10, pianificata in S18) → chiusura con tag `v1.1.0`.**
 
 ### Regole operative
 - Una sessione = un massimo di 2 task; mai saltare milestone (le dipendenze sono reali: il test di M3 presuppone gli enum di M1).
