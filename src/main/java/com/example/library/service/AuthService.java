@@ -1,6 +1,7 @@
 package com.example.library.service;
 
 import com.example.library.exception.UnauthorizedException;
+import com.example.library.model.Role;
 import com.example.library.model.User;
 import com.example.library.repository.UserRepository;
 import org.springframework.stereotype.Service;
@@ -33,9 +34,9 @@ public class AuthService {
         this.userRepository = userRepository;
     }
 
-    public record AuthenticatedUser(String username, String role) {}
+    public record AuthenticatedUser(String username, Role role) {}
 
-    public record LoginResult(String token, String username, String role, LocalDateTime expiresAt) {}
+    public record LoginResult(String token, String username, Role role, LocalDateTime expiresAt) {}
 
     /**
      * Verifica le credenziali e emette un token.
@@ -84,5 +85,5 @@ public class AuthService {
         tokens.entrySet().removeIf(e -> now.isAfter(e.getValue().expiresAt()));
     }
 
-    private record TokenRecord(String username, String role, Instant expiresAt) {}
+    private record TokenRecord(String username, Role role, Instant expiresAt) {}
 }

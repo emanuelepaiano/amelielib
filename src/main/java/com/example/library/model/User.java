@@ -2,6 +2,8 @@ package com.example.library.model;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -29,13 +31,16 @@ public class User {
     @Column(nullable = false)
     private String passwordHash;
 
-    private String role;
+    // AM2: enum persistita come stringa (i valori esistenti "ADMIN" restano leggibili)
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private Role role;
 
     private LocalDateTime createdAt;
 
     public User() {}
 
-    public User(String username, String salt, String passwordHash, String role) {
+    public User(String username, String salt, String passwordHash, Role role) {
         this.username = username;
         this.salt = salt;
         this.passwordHash = passwordHash;
@@ -55,8 +60,8 @@ public class User {
     public String getPasswordHash() { return passwordHash; }
     public void setPasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
 
-    public String getRole() { return role; }
-    public void setRole(String role) { this.role = role; }
+    public Role getRole() { return role; }
+    public void setRole(Role role) { this.role = role; }
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }

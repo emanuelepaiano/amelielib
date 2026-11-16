@@ -1,5 +1,6 @@
 package com.example.library.config;
 
+import com.example.library.model.Role;
 import com.example.library.model.User;
 import com.example.library.repository.UserRepository;
 import com.example.library.service.PasswordHasher;
@@ -23,7 +24,7 @@ public class DataSeeder implements CommandLineRunner {
     public void run(String... args) {
         if (userRepository.count() == 0) {
             String salt = PasswordHasher.randomSalt();
-            User admin = new User("admin", salt, PasswordHasher.hash("admin", salt), "ADMIN");
+            User admin = new User("admin", salt, PasswordHasher.hash("admin", salt), Role.ADMIN);
             userRepository.save(admin);
         }
     }
