@@ -12,6 +12,9 @@ FE1 scaffold+Libri ──► FE2 Iscritti/Prestiti/Dashboard ──► FE3 test+
 
 Fase v1.1 (pianificata S18):
 FE6 ordini ──► FE7 copie ──► FE8 lingua ──► FE9 login ──► FE10 i18n ──► tag v1.1.0
+
+Fase v2.0 (pianificata S25):
+AM1 rename ──► AM2 ruoli/authz ──► AM3 multi-DB ──► AM4 impostazioni UI ──► AM5 backup+release v2.0.0
 ```
 
 ---
@@ -342,6 +345,101 @@ FE6 ordini ──► FE7 copie ──► FE8 lingua ──► FE9 login ──�
 
 ---
 
+## Fase v2.0 — "Amelielib" (AM1–AM5)
+
+> Stato: **Pianificata** (S25, 2026-11-16). Regime identico alle fasi precedenti: branch `features/implementazione_amX` staccato da `develop`, commit solo lì, merge in `develop` solo a criteri di accettazione verificati, `PROGRESS.md` aggiornato a fine sessione. A chiusura si tagga **`v2.0.0`** su `develop`.
+
+**Decisioni di design (chiusure S25; dettagli in `PROGRESS.md`)**:
+- **Rename**: solo nome applicativo/jar/doc/UI. Il package Java `com.example.library` resta invariato (decisione esplicita).
+- **Multi-DB**: cambio database = nuova configurazione + restart dell'app (l'`EntityManagerFactory` si costruisce all'avvio; nessun live switch). I dati esistenti si portano via export/import JSON (AM5).
+- **Config DB fuori dal database di business**: `data/amelilib-settings.json` (sovrascrivibile via env per Docker), letto all'avvio.
+- **Ruoli**: enum `Role {ADMIN, OPERATOR}` — Operator = CRUD libri/iscritti/prestiti + cambio password propria; Administrator = tutto + `/api/admin/**` (CRUD utenti, config DB, avanzate, backup). Guard: ultimo ADMIN non eliminabile/retrogradabile; al cambio ruolo/delezione si invalidano i token dell'utente.
+- **"Avanzate"**: durata predefinita del prestito + config DB (+ backup in AM5). Flyway resta fuori scope; `ddl-auto=update` su tutti e 4 i DB (decisione esplicita, §8).
+
+### AM1 — Rename "Amelielib"
+
+**Obiettivo**: l'app è identificata come "Amelielib" ovunque (config, artifact, doc, UI); API e codice invariati.
+
+- [ ] **TAM1.1**: `spring.application.name=amelilib` in `application.properties`
+- [ ] **TAM1.2**: `artifactId` in `pom.xml` `spring-controller` → `amelilib` (jar `amelilib-<version>.jar`); aggiornati i riferimenti nel `Dockerfile` (riga `COPY` jar) e nell'immagine di `docker-compose.yml`
+- [ ] **TAM1.3**: frontend — `common.brand`/`login.title` in `it.json`/`en.json` → "Amelielib"; titolo di `frontend/index.html`
+- [ ] **TAM1.4**: titoli README/AGENTS/PROMPT/MILESTONES aggiornati; `mvn -DskipTests package` + `mvn test` + `npm test` + build verdi
+
+**Criteri di accettazione**
+- [ ] "Amelielib" visibile nella SPA (sidebar, login) e nei doc; nessuna variazione funzionale (tutti i test verdi)
+
+**Dipendenze**: nessuna. **Stima**: 1 sessione.
+
+### AM2 — Ruoli e autorizzazione (backend)
+
+**Obiettivo**: l'API distingue Operator e Administrator: Operator = CRUD + cambio password; Administrator = gestione utenti.
+
+- [ ] **TAM2.1**: enum `Role` (`ADMIN`, `OPERATOR`) su `User` con `@Enumerated(STRING)`; migrazione dei valori esistenti (oggi stringa `"ADMIN"`); `DataSeeder` aggiornato
+- [ ] **TAM2.2**: `ForbiddenException` (403) + handler in `GlobalExceptionHandler`; `AuthFilter` espone l'utente autenticato alla request; regole: `/api/admin/**` solo ADMIN, CRUD libri/iscritti/prestiti a entrambi i ruoli
+- [ ] **TAM2.3**: `POST /api/auth/password` (self): vecchia password + nuova; invalida gli altri token dell'utente (il corrente resta valido); 401 se la vecchia password è errata
+- [ ] **TAM2.4**: gestione utenti — `GET /api/admin/users` (paginato), `POST /api/admin/users` (username/password/role), `PUT /api/admin/users/{id}` (role, reset password, attivo/inattivo), `DELETE /api/admin/users/{id}`
+- [ ] **TAM2.5**: guard — ultimo ADMIN non eliminabile/retrogradabile (400), auto-retrogradazione → 400; invalidazione dei token dell'utente al cambio ruolo/delezione
+- [ ] **TAM2.6**: test (Operator su `/api/admin/**` → 403, Admin → 200; cambio password 200/400/401; guard ultimo admin) + spec springdoc e README
+
+**Criteri di accettazione**
+- [ ] Operator: CRUD OK, `/api/admin/**` → 403; Admin: CRUD utenti OK
+- [ ] Cambio password funzionante; ultimo admin non rimuovibile/retrogradabile
+- [ ] `mvn verify` verde, spec e README aggiornati
+
+**Dipendenze**: AM1. **Stima**: 2 sessioni.
+
+### AM3 — Supporto multi-database (SQLite/PostgreSQL/MySQL)
+
+**Obiettivo**: l'app gira su H2 (default), SQLite, PostgreSQL o MySQL; l'amministratore cambia la configurazione via API.
+
+- [ ] **TAM3.1**: driver `org.xerial:sqlite-jdbc`, `org.postgresql:postgresql`, `com.mysql:mysql-connector-j` (runtime) nel `pom.xml`; profili `h2` (default) / `sqlite` / `postgres` / `mysql`; rimossa `spring.jpa.database-platform` hardcodata (dialetto auto-rilevato da Hibernate)
+- [ ] **TAM3.2**: `data/amelilib-settings.json` — dbType + connessione (host/port/name/user/password o jdbcUrl), letto all'avvio e scritto al save; sovrascrivibile via env per Docker; la config resta sempre fuori dal DB di business
+- [ ] **TAM3.3**: API `GET /api/admin/settings` / `PUT /api/admin/settings` (solo ADMIN; password mascherata nella risposta)
+- [ ] **TAM3.4**: verifica E2E su ogni engine: H2 default, SQLite file, PostgreSQL e MySQL (docker); persistenza dati tra restart; suite test invariata (H2 in-memory come test DB)
+- [ ] **TAM3.5**: doc — README (profili, env, procedura cambio DB) e AGENTS.md §2 (stack)
+
+**Criteri di accettazione**
+- [ ] L'app si avvia su ciascuno dei 4 engine con `/actuator/health` → UP e persistenza dati
+- [ ] Cambio config DB via API funzionante; switch engine = config + restart (documentato)
+- [ ] `mvn verify` verde
+
+**Dipendenze**: AM2. **Stima**: 2-3 sessioni.
+
+### AM4 — Pannello impostazioni e profilo (frontend)
+
+**Obiettivo**: la SPA gestisce utenti, config DB e avanzate in base al ruolo.
+
+- [ ] **TAM4.1**: guard per ruolo — nav "Impostazioni" nascosta a Operator, route guard, 403 → toast + redirect
+- [ ] **TAM4.2**: pagina **Impostazioni** (solo Admin) — tab **Utenti**: CRUD utenti (lista, crea, edit ruolo/password, elimina)
+- [ ] **TAM4.3**: tab **Database** (scelta H2/SQLite/Postgres/MySQL + campi di connessione, save con avviso "richiede restart") e tab **Avanzate** (durata predefinita del prestito)
+- [ ] **TAM4.4**: pagina **Profilo** (tutti i ruoli): form di cambio password
+- [ ] **TAM4.5**: i18n (chiavi it/en nuove), tipi rigenerati da `/v3/api-docs`, test UI (visibilità per ruolo, 403)
+
+**Criteri di accettazione**
+- [ ] E2E via UI: Admin crea un Operator → l'Operator login vede solo CRUD + Profilo, senza Impostazioni
+- [ ] Le tab Impostazioni salvano config DB e avanzate; test UI + build verdi
+
+**Dipendenze**: AM2, AM3. **Stima**: 2-3 sessioni.
+
+### AM5 — Backup import/export e release v2.0
+
+**Obiettivo**: i dati si esportano/importano (anche per la migrazione tra engine di DB); release `v2.0.0`.
+
+- [ ] **TAM5.1**: `GET /api/admin/backup/export` (JSON: books, members, loans, users con ID stabili) e `POST /api/admin/backup/import` (solo ADMIN; validazione JSON → 400)
+- [ ] **TAM5.2**: frontend — tab **Backup** in Impostazioni (download file JSON, upload file, conferma)
+- [ ] **TAM5.3**: flusso di migrazione DB: export → cambio engine (restart) → import — verificato E2E (es. H2 → SQLite o PostgreSQL)
+- [ ] **TAM5.4**: release `v2.0.0` — tag su `develop`, versione pom, README/AGENTS/PROGRESS allineati, rebuild Docker + verifica health
+
+**Criteri di accettazione**
+- [ ] Export → cambio engine → import conserva i dati (verificato E2E)
+- [ ] Clone → `docker compose up --build` → UP; `mvn verify` + `npm test` + build verdi
+
+**Dipendenze**: AM3, AM4. **Stima**: 1-2 sessioni.
+
+> **Totale fase v2.0: ~8-11 sessioni → chiusura con tag `v2.0.0`.**
+
+---
+
 ## Piano operativo
 
 | Milestone | Defetti risolti | Stima | Gate (DoD) |
@@ -361,7 +459,12 @@ FE6 ordini ──► FE7 copie ──► FE8 lingua ──► FE9 login ──�
 | FE7 Copie per libro ✅ | — | 2 sessioni | prestito multi-copia (`copies`) |
 | FE8 Lingua libro ✅ | — | 1 sessione | campo `language` + filtro |
 | FE9 Login admin ✅ | B-26 | 2 sessioni | auth minima, admin/admin |
-| FE10 i18n IT/EN ⏳ | — | 2 sessioni | stringhe esternalizzate + selettore |
+| FE10 i18n IT/EN ✅ | — | 2 sessioni | stringhe esternalizzate + selettore |
+| AM1 Rename Amelielib ⏳ | — | 1 sessione | brand rinominato, API/codice invariati |
+| AM2 Ruoli e autorizzazione ⏳ | — | 2 sessioni | 403 per ruolo + CRUD utenti + cambio password |
+| AM3 Multi-DB SQLite/PG/MySQL ⏳ | — | 2-3 sessioni | profili + settings, E2E sui 4 engine |
+| AM4 Pannello impostazioni+profilo ⏳ | — | 2-3 sessioni | UI per ruolo, tab Utenti/Database/Avanzate |
+| AM5 Backup + release v2.0.0 ⏳ | — | 1-2 sessioni | export/import + tag `v2.0.0` |
 
 **Totale: 6-9 sessioni (M0–M5, chiuse) + 5 sessioni per la fase Frontend (S13–S17, completata) + ~8-9 sessioni per la fase v1.1 (FE6–FE10, pianificata in S18) → chiusura con tag `v1.1.0`.**
 
