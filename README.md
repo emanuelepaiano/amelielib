@@ -1,4 +1,4 @@
-# spring-controller — API REST Biblioteca + SPA
+# Amelielib — API REST Biblioteca + SPA
 
 API REST Spring Boot per la gestione di una biblioteca: **libri**, **iscritti** e **prestiti**, con SPA web che la consuma.
 

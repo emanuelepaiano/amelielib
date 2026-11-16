@@ -32,7 +32,7 @@ WORKDIR /app
 # I dati H2 vivono in ./data (mountato come volume nel compose);
 # la SPA è impacchettata nel jar (classpath:/static, TFE3.2): same origin, zero CORS.
 RUN mkdir -p /app/data && chown -R app:app /app/data
-COPY --from=build /build/target/spring-controller-1.1.0.jar app.jar
+COPY --from=build /build/target/amelilib-1.1.0.jar app.jar
 EXPOSE 8080
 USER app
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]

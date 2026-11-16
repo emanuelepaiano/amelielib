@@ -2,7 +2,7 @@
 services:
   app:
     build: .
-    image: spring-controller:1.1.0
+    image: amelilib:1.1.0
     ports:
       - "8080:8080"
     environment:

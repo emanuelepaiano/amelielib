@@ -360,13 +360,15 @@ AM1 rename ──► AM2 ruoli/authz ──► AM3 multi-DB ──► AM4 impost
 
 **Obiettivo**: l'app è identificata come "Amelielib" ovunque (config, artifact, doc, UI); API e codice invariati.
 
-- [ ] **TAM1.1**: `spring.application.name=amelilib` in `application.properties`
-- [ ] **TAM1.2**: `artifactId` in `pom.xml` `spring-controller` → `amelilib` (jar `amelilib-<version>.jar`); aggiornati i riferimenti nel `Dockerfile` (riga `COPY` jar) e nell'immagine di `docker-compose.yml`
-- [ ] **TAM1.3**: frontend — `common.brand`/`login.title` in `it.json`/`en.json` → "Amelielib"; titolo di `frontend/index.html`
-- [ ] **TAM1.4**: titoli README/AGENTS/PROMPT/MILESTONES aggiornati; `mvn -DskipTests package` + `mvn test` + `npm test` + build verdi
+- [x] **TAM1.1**: `spring.application.name=amelilib` in `application.properties` ✅ S26
+- [x] **TAM1.2**: `artifactId` in `pom.xml` `spring-controller` → `amelilib` (jar `amelilib-<version>.jar`); aggiornati i riferimenti nel `Dockerfile` (riga `COPY` jar) e nell'immagine di `docker-compose.yml` ✅ S26
+- [x] **TAM1.3**: frontend — `common.brand`/`login.title` in `it.json`/`en.json` → "Amelielib"; titolo di `frontend/index.html` ✅ S26
+- [x] **TAM1.4**: titoli README/AGENTS/PROMPT/MILESTONES aggiornati; `mvn -DskipTests package` + `mvn test` + `npm test` + build verdi ✅ S26
 
 **Criteri di accettazione**
-- [ ] "Amelielib" visibile nella SPA (sidebar, login) e nei doc; nessuna variazione funzionale (tutti i test verdi)
+- [x] "Amelielib" visibile nella SPA (sidebar, login) e nei doc; nessuna variazione funzionale (tutti i test verdi)
+
+> **Milestone AM1: CHIUSA** (S26, 2026-11-16: `spring.application.name=amelilib`, artifactId `amelilib` (jar `amelilib-1.1.0.jar`), Dockerfile/compose allineati, brand "Amelielib" in `it.json`/`en.json` + titolo `index.html`, titoli README/AGENTS/PROMPT aggiornati; `mvn verify` verde (118 test, gate JaCoCo OK), `npm test` 56/56 + build verdi; package Java `com.example.library` invariato per decisione di design S25).
 
 **Dipendenze**: nessuna. **Stima**: 1 sessione.
 
