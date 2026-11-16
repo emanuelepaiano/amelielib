@@ -5,7 +5,7 @@
 
 ## 1. Contesto
 
-**spring-controller** è un'API REST Spring Boot che gestisce una biblioteca: libri, iscritti (members) e prestiti (loans). Stato attuale: **🟢 API + Frontend v1.1.0, fase v1.1 chiusa (tag `v1.1.0` su `develop`)** (M0–M5 chiuse in S3–S11 con tag `v1.0.0`; fase Frontend FE1–FE5 completata in S13–S17; fase v1.1: **FE6** ordini per colonna, **FE7** copie per libro, **FE8** lingua del libro, **FE9** login e **FE10** i18n IT/EN chiuse in S19–S23): API compilabile, testata e deployata in Docker; SPA React in `frontend/` servita dallo stesso jar in produzione (same origin, zero CORS).
+**Amelielib** è un'API REST Spring Boot che gestisce una biblioteca: libri, iscritti (members) e prestiti (loans). Stato attuale: **🟢 API + Frontend v1.1.0, fase v1.1 chiusa (tag `v1.1.0` su `develop`)** (M0–M5 chiuse in S3–S11 con tag `v1.0.0`; fase Frontend FE1–FE5 completata in S13–S17; fase v1.1: **FE6** ordini per colonna, **FE7** copie per libro, **FE8** lingua del libro, **FE9** login e **FE10** i18n IT/EN chiuse in S19–S23): API compilabile, testata e deployata in Docker; SPA React in `frontend/` servita dallo stesso jar in produzione (same origin, zero CORS).
 
 ## 2. Stack
 
@@ -73,7 +73,7 @@ Flusso: Controller → Service → Repository → H2. Entità: `Book`, `Member`,
 ```bash
 mvn spring-boot:run        # avvio locale, http://localhost:8080
 mvn test                   # 118 test; `mvn verify` aggiunge il gate JaCoCo (≥ 80% sui service)
-mvn -DskipTests package    # jar eseguibile target/spring-controller-1.1.0.jar
+mvn -DskipTests package    # jar eseguibile target/amelilib-1.1.0.jar
 docker compose up --build  # API completa in container, health su /actuator/health
 ```
 
