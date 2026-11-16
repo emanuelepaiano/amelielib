@@ -5,7 +5,7 @@
 
 ## 1. Contesto
 
-**spring-controller** è un'API REST Spring Boot che gestisce una biblioteca: libri, iscritti (members) e prestiti (loans). Stato attuale: **🟢 API v1.0.0 + Frontend 1.0.0, fase v1.1 in corso** (M0–M5 chiuse, tag `v1.0.0` su `develop`; fase Frontend FE1–FE5 completata; **FE6** ordini per colonna, **FE7** copie per libro e **FE8** lingua del libro chiuse in S19–S21): API compilabile, testata e deployata in Docker; SPA React in `frontend/` servita dallo stesso jar in produzione (same origin, zero CORS).
+**spring-controller** è un'API REST Spring Boot che gestisce una biblioteca: libri, iscritti (members) e prestiti (loans). Stato attuale: **🟢 API v1.0.0 + Frontend 1.0.0, fase v1.1 in corso** (M0–M5 chiuse, tag `v1.0.0` su `develop`; fase Frontend FE1–FE5 completata; **FE6** ordini per colonna, **FE7** copie per libro, **FE8** lingua del libro chiuse in S19–S21; **FE9** login in corso in S22 — TFE9.1/TFE9.2 fatti, resta TFE9.3): API compilabile, testata e deployata in Docker; SPA React in `frontend/` servita dallo stesso jar in produzione (same origin, zero CORS).
 
 ## 2. Stack
 
@@ -60,6 +60,10 @@ Flusso: Controller → Service → Repository → H2. Entità: `Book`, `Member`,
 | GET | `/api/loans/{id}` | |
 | POST | `/api/loans` | check-out atomico (libro → CHECKED_OUT); date opzionali, dueDate default +14gg |
 | POST | `/api/loans/{id}/return` | return atomico (libro → AVAILABLE) |
+| POST | `/api/auth/login` | FE9: `username`/`password` → 200 con token (TTL 12h); 400 credenziali errate / body invalido |
+| POST | `/api/auth/logout` | FE9: invalida il token dell'header `Authorization` → 204 |
+
+**FE9 (in corso)**: tutti i `/api/**` tranne `POST /api/auth/login` richiedono l'header `Authorization: Bearer <token>` → 401 JSON standard se assente/non valido. Utente di default: `admin`/`admin` (seed al primo avvio; password hash SHA-256 + salt, tabella `app_user`).
 
 **Regola**: ogni cambio di endpoint va riflesso in `README.md` e nelle annotazioni `@Operation`/`@Tag` (springdoc, `/v3/api-docs` — unica sorgente di verità) nella stessa sessione.
 
@@ -74,7 +78,7 @@ docker compose up --build  # API completa in container, health su /actuator/heal
 
 ## 6. Stato del codice — nota critica
 
-Stato **🟢 API v1.0.0 + Frontend 1.0.0, fase v1.1 in corso (FE6–FE8 chiuse)** (M0–M5 chiuse in S3–S11, fase Frontend FE1–FE5 completata in S13–S17, FE6 in S19, FE7 in S20 e FE8 in S21): backend compilabile, **99 test** verdi (JaCoCo ≥ 80% line coverage sui service, gate verde su `mvn verify`); frontend **43 test** verdi (Vitest + Testing Library), build `tsc && vite build` verde; `docker compose up --build` funzionante con health `UP`, SPA servita dallo stesso jar su `:8080` (same origin, zero CORS) e persistenza H2 file nel volume `library-data`. Nessun defetto aperto; l'elenco dei defetti storici (B-1…B-25, tutti risolti) è completo in `PROGRESS.md` §2.
+Stato **🟢 API v1.0.0 + Frontend 1.0.0, fase v1.1 in corso (FE6–FE8 chiuse; FE9 in corso: TFE9.1/TFE9.2 completati in S22, resta TFE9.3)** (M0–M5 chiuse in S3–S11, fase Frontend FE1–FE5 completata in S13–S17, FE6 in S19, FE7 in S20, FE8 in S21, FE9 parziale in S22): backend compilabile (`mvn -DskipTests package` verde; i 99 test pre-FE9 restano verdi con `app.auth.enabled=false` nella config di test), frontend **43 test** verdi (Vitest + Testing Library), build `tsc && vite build` verde; `docker compose up --build` funzionante con health `UP`, SPA servita dallo stesso jar su `:8080` (same origin, zero CORS) e persistenza H2 file nel volume `library-data`. Defetti storici B-1…B-26 (tutti risolti, incluso B-26 della tabella `app_user`) in `PROGRESS.md` §2.
 
 ## 7. Convenzioni per chi sviluppa
 
