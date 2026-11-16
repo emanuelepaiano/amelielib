@@ -48,13 +48,17 @@ npm run dev                # SPA su http://localhost:5173 (proxy /api → :8080)
 
 Elenco completo con stati HTTP attesi. Gli elenchi restituiscono un oggetto `Page`
 (`content`, `totalElements`, `totalPages`, `number`, `size`, …) con `page` (default 0)
-e `size` (default 10).
+e `size` (default 10). L'ordinamento si controlla con il parametro opzionale
+`sort=campo` oppure `sort=campo,asc|desc` (campi ordinabili per entità:
+libri `title, author, publishedDate, status` · iscritti `firstName, lastName,
+registrationDate, active` · prestiti `id, checkoutDate, dueDate, returnDate, status`);
+campo o direzione non valida → 400.
 
 ### Libri
 
 | Metodo | Path | Note |
 |---|---|---|
-| GET | `/api/books` | filtri: `title` (sottoset, case-insensitive), `status`; paginato |
+| GET | `/api/books` | filtri: `title` (sottoset, case-insensitive), `status`; ordine: `sort` (campi `title, author, publishedDate, status`); paginato |
 | GET | `/api/books/{id}` | 404 se assente |
 | POST | `/api/books` | 201; `title`/`author` obbligatori |
 | PUT | `/api/books/{id}` | 404 se assente |
@@ -64,7 +68,7 @@ e `size` (default 10).
 
 | Metodo | Path | Note |
 |---|---|---|
-| GET | `/api/members` | filtri: `firstName`, `lastName` (sottoset), `active`; paginato |
+| GET | `/api/members` | filtri: `firstName`, `lastName` (sottoset), `active`; ordine: `sort` (campi `firstName, lastName, registrationDate, active`); paginato |
 | GET | `/api/members/{id}` | 404 se assente |
 | GET | `/api/members/{id}/loans` | lista (non paginata) dei prestiti dell'iscritto |
 | POST | `/api/members` | 201; `firstName`/`lastName`/`email` (valida) obbligatori; default `active=true`, `registrationDate`=oggi |
@@ -75,7 +79,7 @@ e `size` (default 10).
 
 | Metodo | Path | Note |
 |---|---|---|
-| GET | `/api/loans` | filtri: `status` (PENDING, RETURNED), `overdue=true`, `q` (cerca per titolo/autore del libro o nome/cognome dell'iscritto, sottoset case-insensitive); paginato |
+| GET | `/api/loans` | filtri: `status` (PENDING, RETURNED), `overdue=true`, `q` (cerca per titolo/autore del libro o nome/cognome dell'iscritto, sottoset case-insensitive); ordine: `sort` (campi `id, checkoutDate, dueDate, returnDate, status`); paginato |
 | GET | `/api/loans/{id}` | arricchito: `bookTitle`, `memberName`, `overdue` |
 | POST | `/api/loans` | 201; `bookId`/`memberId` obbligatori; default `checkoutDate`=oggi, `dueDate`=oggi+14gg; il libro passa a `CHECKED_OUT`. 404 libro/iscritto assenti, 400 iscritto inattivo, 400 libro già in prestito |
 | POST | `/api/loans/{id}/return` | il libro torna `AVAILABLE`, `returnDate` impostato; 400 se già restituito |
@@ -131,6 +135,9 @@ curl -X POST localhost:8080/api/loans/1/return
 # Libri disponibili con filtro per titolo
 curl 'localhost:8080/api/books?title=Dune&status=AVAILABLE'
 
+# Libri ordinati per titolo in ordine decrescente
+curl 'localhost:8080/api/books?sort=title,desc'
+
 # Health
 curl localhost:8080/actuator/health
 ```
@@ -138,7 +145,7 @@ curl localhost:8080/actuator/health
 ## Test
 
 ```bash
-mvn test        # 70 test: unit (Mockito), slice (@DataJpaTest), integrazione (@SpringBootTest + MockMvc)
+mvn test        # 81 test: unit (Mockito), slice (@DataJpaTest), integrazione (@SpringBootTest + MockMvc)
 mvn verify      # aggiunge il report JaCoCo e il check ≥ 80% line coverage sui service
 ```
 
@@ -146,7 +153,7 @@ Report di copertura: `target/site/jacoco/index.html`.
 
 ## Frontend (SPA)
 
-SPA in `frontend/` che consuma l'API v1.0.0: Dashboard, Libri, Iscritti, Prestiti — CRUD con filtri e paginazione, ricerca in tutte le tabelle (per i prestiti via `GET /api/loans?q=`), flussi check-out/return, selettori con ricerca (combobox) nella modale "Nuovo prestito", evidenziazione overdue, tema chiaro/scuro.
+SPA in `frontend/` che consuma l'API v1.0.0: Dashboard, Libri, Iscritti, Prestiti — CRUD con filtri e paginazione, ricerca in tutte le tabelle (per i prestiti via `GET /api/loans?q=`), **ordinamento per colonna** (click sull'intestazione: ciclo asc → desc → nessuno, eseguito lato API via `sort`), flussi check-out/return, selettori con ricerca (combobox) nella modale "Nuovo prestito", evidenziazione overdue, tema chiaro/scuro.
 
 ### Sviluppo locale
 

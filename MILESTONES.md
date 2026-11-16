@@ -244,7 +244,7 @@ FE6 ordini ──► FE7 copie ──► FE8 lingua ──► FE9 login ──�
 
 ## Fase v1.1 — Evoluzioni richieste a S18 (FE6–FE10)
 
-> Stato: **📋 pianificata, non avviata** (S18, 2026-11-16). Regime identico alle milestone precedenti: branch `features/implementazione_feX` staccato da `develop`, commit solo lì, merge in `develop` solo a criteri di accettazione verificati, `PROGRESS.md` aggiornato a fine sessione. Queste milestone cambiano l'API (nuovi campi/endpoint) → a chiusura si tagga **`v1.1.0`** su `develop`.
+> Stato: **🔄 in corso** — FE6 chiusa (S19, 2026-11-16), FE7–FE10 in backlog. Regime identico alle milestone precedenti: branch `features/implementazione_feX` staccato da `develop`, commit solo lì, merge in `develop` solo a criteri di accettazione verificati, `PROGRESS.md` aggiornato a fine sessione. Queste milestone cambiano l'API (nuovi campi/endpoint) → a chiusura si tagga **`v1.1.0`** su `develop`.
 
 **Ordine consigliato e razionale**: FE6 (ordini, pura) → FE7 (copie, dominio) → FE8 (lingua, stesso modello di FE7) → FE9 (login, trasversale) → FE10 (i18n, tocca tutte le stringhe UI inclusa la login).
 
@@ -252,14 +252,16 @@ FE6 ordini ──► FE7 copie ──► FE8 lingua ──► FE9 login ──�
 
 **Obiettivo**: ordinare le tabelle (Libri, Iscritti, Prestiti) cliccando sulle intestazioni delle colonne; l'ordinamento è eseguito lato API con `Pageable` (`sort=campo,asc|desc`).
 
-- [ ] **TFE6.1** (backend): parametro `sort` opzionale su `GET /api/books`, `/api/members`, `/api/loans` — `PageRequest.of(page, size, Sort)` con whitelist di campi ordinabili per entità (campo non ordinabile → 400 JSON). Campi previsti: books `title, author, publishedDate, status`; members `firstName, lastName, registrationDate, active`; loans `id, checkoutDate, dueDate, returnDate, status` (eventuale `bookTitle`/`memberName` via JOIN solo se richiesto).
-- [ ] **TFE6.2** (frontend): intestazioni di colonna cliccabili nelle 3 tabelle (ciclo asc → desc → nessuno, indicatore visivo ↑/↓), sort nello `queryKey` TanStack Query, azzeramento di `page` al cambio di ordine.
-- [ ] **TFE6.3**: test (integrazione: ordine asc/desc, campo invalido → 400; frontend: click header → param `sort` + page reset) + spec `@Operation` e README aggiornati.
+- [x] **TFE6.1** (backend): parametro `sort` opzionale su `GET /api/books`, `/api/members`, `/api/loans` — `PageRequest.of(page, size, Sort)` con whitelist di campi ordinabili per entità (campo non ordinabile → 400 JSON). Campi previsti: books `title, author, publishedDate, status`; members `firstName, lastName, registrationDate, active`; loans `id, checkoutDate, dueDate, returnDate, status` (eventuale `bookTitle`/`memberName` via JOIN solo se richiesto) ✅ S19
+- [x] **TFE6.2** (frontend): intestazioni di colonna cliccabili nelle 3 tabelle (ciclo asc → desc → nessuno, indicatore visivo ↑/↓), sort nello `queryKey` TanStack Query, azzeramento di `page` al cambio di ordine ✅ S19
+- [x] **TFE6.3**: test (integrazione: ordine asc/desc, campo invalido → 400; frontend: click header → param `sort` + page reset) + spec `@Operation` e README aggiornati ✅ S19
 
 **Criteri di accettazione**
-- [ ] `GET /api/books?sort=title,desc` (e analoghi) restituisce pagine ordinate; sort invalido → 400
-- [ ] In UI il click su una colonna ordina la tabella con indicatore persistente tra le navigazioni di pagina
-- [ ] `mvn verify` + `npm test` + build verdi
+- [x] `GET /api/books?sort=title,desc` (e analoghi) restituisce pagine ordinate; sort invalido → 400
+- [x] In UI il click su una colonna ordina la tabella con indicatore persistente tra le navigazioni di pagina
+- [x] `mvn verify` + `npm test` + build verdi
+
+> **Milestone FE6: CHIUSA** (S19, 2026-11-16: `mvn verify` verde — 81 test, gate JaCoCo OK; `npm test` 41/41 + build verde; verifica live `sort=title,desc` e 400 su campo non ordinabile. Nota: scoperto e risolto **B-25** — la navigazione tra pagine non avanzava perché il clamp si attivava durante il fetch della nuova pagina (fix: `placeholderData` nei hook).)
 
 **Dipendenze**: nessuna. **Stima**: 1-2 sessioni.
 
@@ -347,7 +349,7 @@ FE6 ordini ──► FE7 copie ──► FE8 lingua ──► FE9 login ──�
 | FE3 Test/Docker/Doc ✅ | — | 1-2 sessioni | SPA nel container + test verdi |
 | FE4 Ricerca nel check-out ✅ | — | 1 sessione | Combobox libri/iscritti nella modale |
 | FE5 Ricerca Prestiti + fix paginazione ✅ | B-23, B-24 | 1 sessione | `q` su `/api/loans` + pager corretto |
-| FE6 Ordini per colonna ⏳ | — | 1-2 sessioni | `sort` Pageable + header cliccabili |
+| FE6 Ordini per colonna ✅ | — | 1-2 sessioni | `sort` Pageable + header cliccabili |
 | FE7 Copie per libro ⏳ | — | 2 sessioni | prestito multi-copia (`copies`) |
 | FE8 Lingua libro ⏳ | — | 1 sessione | campo `language` + filtro |
 | FE9 Login admin ⏳ | — | 2 sessioni | auth minima, admin/admin |
