@@ -301,11 +301,11 @@ class LibraryApiIntegrationTest {
         long inactiveId = createMember("Luca", "Verdi", false);
         createLoan(bookId, memberId, null, null);
 
-        // libro già in prestito -> 400
+        // tutte le copie già in prestito -> 400 (FE7: messaggio basato sulle copie)
         mockMvc.perform(post("/api/loans").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"bookId\":" + bookId + ",\"memberId\":" + memberId + "}"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("non è disponibile")));
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("non ha copie disponibili")));
 
         // iscritto inattivo -> 400
         long book2 = createBook("Dune 2", "AVAILABLE");
@@ -406,6 +406,68 @@ class LibraryApiIntegrationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("status")));
+    }
+
+    // ---- FE7 (TFE7.4): copie per libro ----------------------------------------
+
+    @Test
+    void bookCopiesE2E_doppiaConsegnaETerzoBloccato() throws Exception {
+        // libro con 2 copie: due check-out simultanei, il terzo è bloccato
+        long bookId = createBookWithCopies("Copie Doppie", 2);
+        long m1 = createMember("Anna", "Ferre", null);
+        long m2 = createMember("Bruno", "Galli", null);
+
+        long loan1 = createLoan(bookId, m1, null, null);
+        // la prima copia va in prestito: il libro resta AVAILABLE
+        JsonNode book = getJson("/api/books/" + bookId);
+        assertThat(book.get("status").asText()).isEqualTo("AVAILABLE");
+        assertThat(book.get("copies").asInt()).isEqualTo(2);
+        assertThat(book.get("availableCopies").asInt()).isEqualTo(1);
+
+        long loan2 = createLoan(bookId, m2, null, null);
+        book = getJson("/api/books/" + bookId);
+        assertThat(book.get("status").asText()).isEqualTo("CHECKED_OUT");
+        assertThat(book.get("availableCopies").asInt()).isZero();
+
+        // terzo check-out: nessuna copia disponibile -> 400
+        mockMvc.perform(post("/api/loans").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"bookId\":" + bookId + ",\"memberId\":" + m1 + "}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("non ha copie disponibili")));
+
+        // il return di un prestito libera una copia
+        mockMvc.perform(post("/api/loans/" + loan2 + "/return")).andExpect(status().isOk());
+        book = getJson("/api/books/" + bookId);
+        assertThat(book.get("status").asText()).isEqualTo("AVAILABLE");
+        assertThat(book.get("availableCopies").asInt()).isEqualTo(1);
+
+        // la copia liberata può essere prestata a un altro iscritto
+        MvcResult third = mockMvc.perform(post("/api/loans").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"bookId\":" + bookId + ",\"memberId\":" + m2 + "}"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long loan3 = objectMapperId(third);
+
+        // cleanup
+        mockMvc.perform(post("/api/loans/" + loan3 + "/return")).andExpect(status().isOk());
+        mockMvc.perform(post("/api/loans/" + loan1 + "/return")).andExpect(status().isOk());
+    }
+
+    @Test
+    void bookCopiesMinimoUno400() throws Exception {
+        // validazione Bean: copies < 1 → 400
+        mockMvc.perform(post("/api/books").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"No copie\",\"author\":\"X\",\"copies\":0}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("copies")));
+    }
+
+    private long createBookWithCopies(String title, int copies) throws Exception {
+        MvcResult result = mockMvc.perform(post("/api/books").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"" + title + "\",\"author\":\"Autori Vari\",\"status\":\"AVAILABLE\",\"copies\":" + copies + "}"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        return objectMapperId(result);
     }
 
     // ---- FE6 (TFE6.3): sort per colonna ----------------------------------------

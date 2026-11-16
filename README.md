@@ -60,7 +60,7 @@ campo o direzione non valida → 400.
 |---|---|---|
 | GET | `/api/books` | filtri: `title` (sottoset, case-insensitive), `status`; ordine: `sort` (campi `title, author, publishedDate, status`); paginato |
 | GET | `/api/books/{id}` | 404 se assente |
-| POST | `/api/books` | 201; `title`/`author` obbligatori |
+| POST | `/api/books` | 201; `title`/`author` obbligatori; `copies` opzionale (≥ 1, default 1, FE7) |
 | PUT | `/api/books/{id}` | 404 se assente |
 | DELETE | `/api/books/{id}` | 204; 404 se assente; **400 se ha prestiti PENDING** |
 
@@ -81,7 +81,7 @@ campo o direzione non valida → 400.
 |---|---|---|
 | GET | `/api/loans` | filtri: `status` (PENDING, RETURNED), `overdue=true`, `q` (cerca per titolo/autore del libro o nome/cognome dell'iscritto, sottoset case-insensitive); ordine: `sort` (campi `id, checkoutDate, dueDate, returnDate, status`); paginato |
 | GET | `/api/loans/{id}` | arricchito: `bookTitle`, `memberName`, `overdue` |
-| POST | `/api/loans` | 201; `bookId`/`memberId` obbligatori; default `checkoutDate`=oggi, `dueDate`=oggi+14gg; il libro passa a `CHECKED_OUT`. 404 libro/iscritto assenti, 400 iscritto inattivo, 400 libro già in prestito |
+| POST | `/api/loans` | 201; `bookId`/`memberId` obbligatori; default `checkoutDate`=oggi, `dueDate`=oggi+14gg. FE7: prestito consentito finché i prestiti attivi (PENDING) sono < `copies` del libro; il libro è `CHECKED_OUT` solo se nessuna copia è disponibile (altrove resta `AVAILABLE`). 404 libro/iscritto assenti, 400 iscritto inattivo, 400 senza copie disponibili |
 | POST | `/api/loans/{id}/return` | il libro torna `AVAILABLE`, `returnDate` impostato; 400 se già restituito |
 
 ### Operativo
@@ -105,7 +105,7 @@ Tutti gli errori hanno lo stesso corpo JSON:
 
 | Status | Causa |
 |---|---|
-| 400 | Validazione Bean (`Dati di richiesta non validi: campo (motivo)`); query param enum non valido (`Parametro status non valido: FOO`); regole di dominio (libro già in prestito, iscritto inattivo, delete con prestiti in corso, doppio return) |
+| 400 | Validazione Bean (`Dati di richiesta non validi: campo (motivo)`); query param enum non valido (`Parametro status non valido: FOO`); regole di dominio (senza copie disponibili, iscritto inattivo, delete con prestiti in corso, doppio return); `sort` non valido (campo/direzione) |
 | 404 | `Libro non trovato`, `Iscritto non trovato`, `Prestito non trovato` |
 | 500 | Errore interno imprevisto |
 
@@ -138,6 +138,10 @@ curl 'localhost:8080/api/books?title=Dune&status=AVAILABLE'
 # Libri ordinati per titolo in ordine decrescente
 curl 'localhost:8080/api/books?sort=title,desc'
 
+# Crea un libro con 3 copie (FE7)
+curl -X POST localhost:8080/api/books -H 'Content-Type: application/json' \
+  -d '{"title":"Dune","author":"Frank Herbert","copies":3}'
+
 # Health
 curl localhost:8080/actuator/health
 ```
@@ -145,7 +149,7 @@ curl localhost:8080/actuator/health
 ## Test
 
 ```bash
-mvn test        # 81 test: unit (Mockito), slice (@DataJpaTest), integrazione (@SpringBootTest + MockMvc)
+mvn test        # 93 test: unit (Mockito), slice (@DataJpaTest), integrazione (@SpringBootTest + MockMvc)
 mvn verify      # aggiunge il report JaCoCo e il check ≥ 80% line coverage sui service
 ```
 
@@ -153,7 +157,7 @@ Report di copertura: `target/site/jacoco/index.html`.
 
 ## Frontend (SPA)
 
-SPA in `frontend/` che consuma l'API v1.0.0: Dashboard, Libri, Iscritti, Prestiti — CRUD con filtri e paginazione, ricerca in tutte le tabelle (per i prestiti via `GET /api/loans?q=`), **ordinamento per colonna** (click sull'intestazione: ciclo asc → desc → nessuno, eseguito lato API via `sort`), flussi check-out/return, selettori con ricerca (combobox) nella modale "Nuovo prestito", evidenziazione overdue, tema chiaro/scuro.
+SPA in `frontend/` che consuma l'API v1.0.0: Dashboard, Libri, Iscritti, Prestiti — CRUD con filtri e paginazione, ricerca in tutte le tabelle (per i prestiti via `GET /api/loans?q=`), **ordinamento per colonna** (click sull'intestazione: ciclo asc → desc → nessuno, eseguito lato API via `sort`), colonna **Copie** (`disponibili/totale`) con campo `copies` nel form libro (FE7), flussi check-out/return, selettori con ricerca (combobox) nella modale "Nuovo prestito" (solo libri con copie disponibili), evidenziazione overdue, tema chiaro/scuro.
 
 ### Sviluppo locale
 

@@ -213,6 +213,8 @@ export interface components {
             genre?: string;
             /** @enum {string} */
             status?: "AVAILABLE" | "CHECKED_OUT" | "RETURNED";
+            /** Format: int32 */
+            copies?: number;
         };
         BookResponse: {
             /** Format: int64 */
@@ -225,6 +227,10 @@ export interface components {
             genre?: string;
             /** @enum {string} */
             status?: "AVAILABLE" | "CHECKED_OUT" | "RETURNED";
+            /** Format: int32 */
+            copies?: number;
+            /** Format: int32 */
+            availableCopies?: number;
         };
         LoanRequest: {
             /** Format: int64 */
@@ -260,10 +266,10 @@ export interface components {
             totalElements?: number;
             /** Format: int32 */
             numberOfElements?: number;
-            /** Format: int32 */
-            number?: number;
             first?: boolean;
             last?: boolean;
+            /** Format: int32 */
+            number?: number;
             /** Format: int32 */
             size?: number;
             content?: components["schemas"]["MemberResponse"][];
@@ -274,13 +280,13 @@ export interface components {
         PageableObject: {
             /** Format: int64 */
             offset?: number;
-            paged?: boolean;
-            unpaged?: boolean;
             sort?: components["schemas"]["SortObject"][];
             /** Format: int32 */
             pageNumber?: number;
             /** Format: int32 */
             pageSize?: number;
+            paged?: boolean;
+            unpaged?: boolean;
         };
         SortObject: {
             direction?: string;
@@ -296,10 +302,10 @@ export interface components {
             totalElements?: number;
             /** Format: int32 */
             numberOfElements?: number;
-            /** Format: int32 */
-            number?: number;
             first?: boolean;
             last?: boolean;
+            /** Format: int32 */
+            number?: number;
             /** Format: int32 */
             size?: number;
             content?: components["schemas"]["LoanResponse"][];
@@ -314,10 +320,10 @@ export interface components {
             totalElements?: number;
             /** Format: int32 */
             numberOfElements?: number;
-            /** Format: int32 */
-            number?: number;
             first?: boolean;
             last?: boolean;
+            /** Format: int32 */
+            number?: number;
             /** Format: int32 */
             size?: number;
             content?: components["schemas"]["BookResponse"][];

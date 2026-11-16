@@ -48,9 +48,8 @@ public class LoanService {
     }
 
     // T2.2 (B-7) + T2.3 (B-8): check-out atomico e validazioni di dominio.
-    // Verifica libro esista (404) -> iscritto esista e sia attivo (404/400) ->
-    // libro disponibile (400) -> imposta CHECKED_OUT e crea il prestito in una
-    // sola transazione.
+    // FE7: prestito consentito finché i prestiti attivi (PENDING) sono < copie;
+    // il stato del libro resta aggregato (CHECKED_OUT solo se nessuna copia disponibile).
     @Transactional
     public LoanResponse save(LoanRequest request) {
         Book book = bookRepository.findById(request.bookId())
@@ -63,9 +62,12 @@ public class LoanService {
             throw new BusinessException(
                     "L'iscritto con ID " + request.memberId() + " non è attivo.");
         }
-        if (book.getStatus() != BookStatus.AVAILABLE) {
+        int copies = book.copiesOrOne();
+        long active = loanRepository.countByBookIdAndStatus(book.getId(), LoanStatus.PENDING);
+        if (active >= copies) {
             throw new BusinessException(
-                    "Il libro con ID " + request.bookId() + " non è disponibile.");
+                    "Il libro con ID " + book.getId() + " non ha copie disponibili ("
+                            + active + " di " + copies + " in prestito).");
         }
 
         LocalDate checkoutDate = request.checkoutDate() != null
@@ -74,12 +76,13 @@ public class LoanService {
                 ? request.dueDate() : checkoutDate.plusDays(LOAN_PERIOD_DAYS);
 
         Loan loan = new Loan(request.bookId(), request.memberId(), checkoutDate, dueDate);
-        book.setStatus(BookStatus.CHECKED_OUT);
-        bookRepository.save(book);
-        return toResponse(loanRepository.save(loan));
+        loanRepository.save(loan);
+        syncBookStatus(book, active + 1, copies);
+        return toResponse(loan);
     }
 
-    // T2.2 (B-7): il return ripristina lo stato del libro nella stessa transazione.
+    // T2.2 (B-7): il return rilascia una copia nella stessa transazione.
+    // FE7: lo stato del libro è ricalcolato sulle copie rimaste in prestito.
     @Transactional
     public LoanResponse returnLoan(Long id) {
         Loan loan = loanRepository.findById(id)
@@ -91,10 +94,18 @@ public class LoanService {
         loan.setStatus(LoanStatus.RETURNED);
         loanRepository.save(loan);
         bookRepository.findById(loan.getBookId()).ifPresent(book -> {
-            book.setStatus(BookStatus.AVAILABLE);
-            bookRepository.save(book);
+            int copies = book.copiesOrOne();
+            long active = loanRepository.countByBookIdAndStatus(book.getId(), LoanStatus.PENDING);
+            syncBookStatus(book, active, copies);
         });
         return toResponse(loan);
+    }
+
+    // FE7: stato aggregato del libro — AVAILABLE se resta almeno una copia,
+    // CHECKED_OUT se tutte le copie sono in prestito.
+    private void syncBookStatus(Book book, long activeLoans, int copies) {
+        book.setStatus(activeLoans < copies ? BookStatus.AVAILABLE : BookStatus.CHECKED_OUT);
+        bookRepository.save(book);
     }
 
     public LoanResponse findById(Long id) {

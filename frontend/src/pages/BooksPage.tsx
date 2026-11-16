@@ -141,6 +141,7 @@ export function BooksPage() {
               <Th className="hidden mob:table-cell">ISBN</Th>
               <Th className="hidden mob:table-cell">Genere</Th>
               <SortableTh label="Pubbl." field="publishedDate" sort={sort} onSort={cycleSort} className="hidden mob:table-cell" />
+              <Th className="hidden mob:table-cell">Copie</Th>
               <SortableTh label="Stato" field="status" sort={sort} onSort={cycleSort} />
               <Th className="w-[110px]" />
             </Tr>
@@ -159,6 +160,7 @@ export function BooksPage() {
                   <Td className="mono hidden mob:table-cell">{book.isbn ?? '—'}</Td>
                   <Td className="hidden mob:table-cell">{book.genre ?? '—'}</Td>
                   <Td className="mono hidden mob:table-cell">{fmtDate(book.publishedDate)}</Td>
+                  <Td className="mono hidden mob:table-cell">{book.availableCopies}/{book.copies}</Td>
                   <Td>
                     <BookStatusBadge book={book} />
                   </Td>
@@ -287,6 +289,8 @@ const BookForm = forwardRef<BookFormHandle, { initial?: Book; onSubmit: (payload
     const [isbn, setIsbn] = useState(initial?.isbn ?? '')
     const [genre, setGenre] = useState(initial?.genre ?? '')
     const [publishedDate, setPublishedDate] = useState(initial?.publishedDate ?? '')
+    // FE7: copie (≥ 1); vuoto → default API (1 al create, invariata all'edit)
+    const [copies, setCopies] = useState(initial?.copies ? String(initial.copies) : '')
 
     useImperativeHandle(ref, () => ({
       submit() {
@@ -296,12 +300,18 @@ const BookForm = forwardRef<BookFormHandle, { initial?: Book; onSubmit: (payload
           toast('Dati mancanti', 'Titolo e autore sono obbligatori (validazione 400).', 'error')
           return
         }
+        const c = copies.trim() ? Number.parseInt(copies, 10) : undefined
+        if (c !== undefined && (!Number.isInteger(c) || c < 1)) {
+          toast('Copie non valide', 'Il numero di copie deve essere un intero ≥ 1 (validazione 400).', 'error')
+          return
+        }
         onSubmit({
           title: t,
           author: a,
           isbn: isbn.trim() || undefined,
           genre: genre.trim() || undefined,
           publishedDate: publishedDate || undefined,
+          copies: c,
           // l'API imposta lo stato dal request: al create nasce AVAILABLE,
           // all'edit si preserva lo stato attuale (gestito dai prestiti)
           status: initial ? (initial.status ?? 'AVAILABLE') : 'AVAILABLE'
@@ -325,9 +335,14 @@ const BookForm = forwardRef<BookFormHandle, { initial?: Book; onSubmit: (payload
             <Input value={genre} onChange={e => setGenre(e.target.value)} placeholder="Romanzo, Poesia…" />
           </Field>
         </FieldRow>
-        <Field label="Data di pubblicazione">
-          <Input type="date" value={publishedDate} onChange={e => setPublishedDate(e.target.value)} />
-        </Field>
+        <FieldRow>
+          <Field label="Data di pubblicazione">
+            <Input type="date" value={publishedDate} onChange={e => setPublishedDate(e.target.value)} />
+          </Field>
+          <Field label="Copie" hint="≥ 1 (default 1)">
+            <Input type="number" min={1} step={1} value={copies} onChange={e => setCopies(e.target.value)} placeholder="1" />
+          </Field>
+        </FieldRow>
         {initial ? (
           <p className="text-[11.5px] text-muted">
             Lo stato (disponibile / in prestito) è gestito dai prestiti, non modificabile qui.

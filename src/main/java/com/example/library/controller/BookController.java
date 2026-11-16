@@ -46,7 +46,7 @@ public class BookController {
     }
 
     // POST /api/books - crea un nuovo libro
-    @Operation(summary = "Crea un libro", description = "title e author sono obbligatori; status di default AVAILABLE; publishedDate in formato ISO-8601 (yyyy-MM-dd).")
+    @Operation(summary = "Crea un libro", description = "title e author sono obbligatori; status di default AVAILABLE; publishedDate in formato ISO-8601 (yyyy-MM-dd); FE7: copies opzionale (≥ 1, default 1).")
     @PostMapping
     public ResponseEntity<BookResponse> createBook(@Valid @RequestBody BookRequest book) {
         BookResponse saved = bookService.save(book);

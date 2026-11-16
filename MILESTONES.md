@@ -244,7 +244,7 @@ FE6 ordini ──► FE7 copie ──► FE8 lingua ──► FE9 login ──�
 
 ## Fase v1.1 — Evoluzioni richieste a S18 (FE6–FE10)
 
-> Stato: **🔄 in corso** — FE6 chiusa (S19, 2026-11-16), FE7–FE10 in backlog. Regime identico alle milestone precedenti: branch `features/implementazione_feX` staccato da `develop`, commit solo lì, merge in `develop` solo a criteri di accettazione verificati, `PROGRESS.md` aggiornato a fine sessione. Queste milestone cambiano l'API (nuovi campi/endpoint) → a chiusura si tagga **`v1.1.0`** su `develop`.
+> Stato: **🔄 in corso** — FE6 (S19) e FE7 (S20) chiuse, FE8–FE10 in backlog. Regime identico alle milestone precedenti: branch `features/implementazione_feX` staccato da `develop`, commit solo lì, merge in `develop` solo a criteri di accettazione verificati, `PROGRESS.md` aggiornato a fine sessione. Queste milestone cambiano l'API (nuovi campi/endpoint) → a chiusura si tagga **`v1.1.0`** su `develop`.
 
 **Ordine consigliato e razionale**: FE6 (ordini, pura) → FE7 (copie, dominio) → FE8 (lingua, stesso modello di FE7) → FE9 (login, trasversale) → FE10 (i18n, tocca tutte le stringhe UI inclusa la login).
 
@@ -271,16 +271,18 @@ FE6 ordini ──► FE7 copie ──► FE8 lingua ──► FE9 login ──�
 
 **Decisione di design da chiudere in apertura di milestone** (documentare in `PROGRESS.md`): `copies` int ≥ 1 (default 1 per i dati esistenti); regola check-out = `prestiti attivi del libro < copies`; `BookStatus` resta lo stato aggregato del libro (CHECKED_OUT solo se nessuna copia disponibile) oppure si introduce un campo derivato `availableCopies` in `BookResponse`.
 
-- [ ] **TFE7.1**: dominio — `Book.copies` (Bean Validation `@Min(1)`), DTO request/response, default 1 sui dati esistenti.
-- [ ] **TFE7.2**: business logic — check-out consentito se `prestiti attivi < copies` (altrimenti 400 "copie non disponibili"); return che libera una copia; stato libro sincronizzato; guard delete invariato (prestiti PENDING).
-- [ ] **TFE7.3**: UI — colonna "Copie" nella tabella Libri (es. `1/2`), campo copie nel form create/edit (validazione ≥ 1), hint aggiornati nella modale "Nuovo prestito" (solo libri con copie disponibili).
-- [ ] **TFE7.4**: test (2 copie → 2 check-out simultanei; il terzo → 400; return libera una copia; librerie esistenti con `copies=1` invariati) + spec/README.
+- [x] **TFE7.1**: dominio — `Book.copies` (Bean Validation `@Min(1)`), DTO request/response, default 1 sui dati esistenti ✅ S20
+- [x] **TFE7.2**: business logic — check-out consentito se `prestiti attivi < copies` (altrimenti 400 "copie non disponibili"); return che libera una copia; stato libro sincronizzato; guard delete invariato (prestiti PENDING) ✅ S20
+- [x] **TFE7.3**: UI — colonna "Copie" nella tabella Libri (es. `1/2`), campo copie nel form create/edit (validazione ≥ 1), hint aggiornati nella modale "Nuovo prestito" (solo libri con copie disponibili) ✅ S20
+- [x] **TFE7.4**: test (2 copie → 2 check-out simultanei; il terzo → 400; return libera una copia; librerie esistenti con `copies=1` invariati) + spec/README ✅ S20
 
 **Criteri di accettazione**
-- [ ] Libro con `copies=2`: 2 prestiti attivi possibili, il terzo → 400
-- [ ] Il return libera una copia (il libro torna disponibile se ne resta almeno una)
-- [ ] UI mostra copie disponibili/totali; il form valida ≥ 1
-- [ ] `mvn verify` + `npm test` + build verdi
+- [x] Libro con `copies=2`: 2 prestiti attivi possibili, il terzo → 400
+- [x] Il return libera una copia (il libro torna disponibile se ne resta almeno una)
+- [x] UI mostra copie disponibili/totali; il form valida ≥ 1
+- [x] `mvn verify` + `npm test` + build verdi
+
+> **Milestone FE7: CHIUSA** (S20, 2026-11-16: `mvn verify` verde — 93 test, gate JaCoCo OK; `npm test` 42/42 + build verde; verifica live E2E: 1° check-out → `AVAILABLE 2/1`, 2° → `CHECKED_OUT 2/0`, 3° → 400 "non ha copie disponibili (2 di 2 in prestito)", return → `AVAILABLE 2/1`. Decisione di design: `copies` int ≥ 1 con default 1 (righe pre-FE7 con NULL lette come 1), regola di prestito sul conteggio dei PENDING, `BookStatus` aggregato ricalcolato al check-out/return, `availableCopies` derivata in `BookResponse` — dettagli in `PROGRESS.md` §4.)
 
 **Dipendenze**: nessuna (FE8 consigliata subito dopo). **Stima**: 2 sessioni.
 
@@ -350,7 +352,7 @@ FE6 ordini ──► FE7 copie ──► FE8 lingua ──► FE9 login ──�
 | FE4 Ricerca nel check-out ✅ | — | 1 sessione | Combobox libri/iscritti nella modale |
 | FE5 Ricerca Prestiti + fix paginazione ✅ | B-23, B-24 | 1 sessione | `q` su `/api/loans` + pager corretto |
 | FE6 Ordini per colonna ✅ | — | 1-2 sessioni | `sort` Pageable + header cliccabili |
-| FE7 Copie per libro ⏳ | — | 2 sessioni | prestito multi-copia (`copies`) |
+| FE7 Copie per libro ✅ | — | 2 sessioni | prestito multi-copia (`copies`) |
 | FE8 Lingua libro ⏳ | — | 1 sessione | campo `language` + filtro |
 | FE9 Login admin ⏳ | — | 2 sessioni | auth minima, admin/admin |
 | FE10 i18n IT/EN ⏳ | — | 2 sessioni | stringhe esternalizzate + selettore |

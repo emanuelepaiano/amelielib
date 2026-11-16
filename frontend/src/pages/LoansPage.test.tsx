@@ -48,7 +48,7 @@ const loans = [
   }
 ]
 
-const availBook = { id: 5, title: 'Il piccolo principe', author: 'A. de Saint-Exupéry', status: 'AVAILABLE' }
+const availBook = { id: 5, title: 'Il piccolo principe', author: 'A. de Saint-Exupéry', status: 'AVAILABLE', copies: 1, availableCopies: 1 }
 const activeMember = { id: 1, firstName: 'Maria', lastName: 'Rossi', email: 'm.rossi@esempio.it', active: true }
 
 function loansHandler(overrides?: (url: string, init?: RequestInit) => { status: number; body?: unknown } | undefined) {
@@ -176,6 +176,33 @@ describe('LoansPage', () => {
     expect(body.memberId).toBe(1)
     expect(body.dueDate).toBe(addDaysISO(14))
     expect(await screen.findByText('Prestito creato')).toBeInTheDocument()
+  })
+
+  it('ESCLUDE dalla modale i libri senza copie disponibili (FE7)', async () => {
+    const exhausted = { id: 6, title: 'Dune', author: 'Frank Herbert', status: 'CHECKED_OUT', copies: 2, availableCopies: 0 }
+    const { calls } = mockFetch(
+      loansHandler((url) =>
+        url.startsWith('/api/books?') ? { status: 200, body: page(2, [availBook, exhausted]) } : undefined
+      )
+    )
+    renderWithProviders(<LoansPage />)
+
+    await screen.findByText("Cent'anni di solitudine")
+    await openNewLoanDialog(calls)
+    await screen.findByRole('dialog')
+
+    // il libro con 0 copie disponibili non compare tra le opzioni
+    const bookInput = screen.getByRole('combobox', { name: 'Cerca libro' })
+    fireEvent.focus(bookInput)
+    fireEvent.change(bookInput, { target: { value: 'Dune' } })
+    await waitFor(() => {
+      expect(screen.queryByRole('option', { name: 'Dune — Frank Herbert' })).toBeNull()
+    })
+
+    // quello con una copia disponibile sì
+    const input = screen.getByRole('combobox', { name: 'Cerca libro' })
+    fireEvent.change(input, { target: { value: 'principe' } })
+    expect(await screen.findByRole('option', { name: 'Il piccolo principe — A. de Saint-Exupéry' })).toBeInTheDocument()
   })
 
   it('GESTISCE il 400 sul check-out (es. libro non disponibile) con toast', async () => {

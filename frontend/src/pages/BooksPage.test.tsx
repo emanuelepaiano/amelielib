@@ -23,8 +23,8 @@ function mockFetch(
 }
 
 const books = [
-  { id: 1, title: 'Il nome della rosa', author: 'Umberto Eco', isbn: '978-88-04-33993-4', publishedDate: '1980-04-01', genre: 'Romanzo', status: 'AVAILABLE' },
-  { id: 2, title: '1984', author: 'George Orwell', isbn: '978-88-04-54802-6', publishedDate: '1949-06-08', genre: 'Distopia', status: 'CHECKED_OUT' }
+  { id: 1, title: 'Il nome della rosa', author: 'Umberto Eco', isbn: '978-88-04-33993-4', publishedDate: '1980-04-01', genre: 'Romanzo', status: 'AVAILABLE', copies: 2, availableCopies: 1 },
+  { id: 2, title: '1984', author: 'George Orwell', isbn: '978-88-04-54802-6', publishedDate: '1949-06-08', genre: 'Distopia', status: 'CHECKED_OUT', copies: 1, availableCopies: 0 }
 ]
 
 function booksHandler(overrides?: (url: string, init?: RequestInit) => { status: number; body?: unknown } | undefined) {
@@ -55,6 +55,9 @@ describe('BooksPage', () => {
     const inTable = (text: string) => within(table).getByText(text)
     expect(inTable('Disponibile')).toBeInTheDocument()
     expect(inTable('In prestito')).toBeInTheDocument()
+    // FE7: colonna Copie mostra disponibile/totale
+    expect(inTable('1/2')).toBeInTheDocument()
+    expect(inTable('0/1')).toBeInTheDocument()
     expect(screen.getByText('Mostrando 1–2 di 2')).toBeInTheDocument()
   })
 
@@ -148,7 +151,9 @@ describe('BooksPage', () => {
       isbn: null,
       publishedDate: null,
       genre: null,
-      status: 'AVAILABLE' as const
+      status: 'AVAILABLE' as const,
+      copies: 1,
+      availableCopies: 1
     }))
     const { calls } = mockFetch(booksHandler(url =>
       url.startsWith('/api/books?') ? { status: 200, body: page(12, many) } : undefined
