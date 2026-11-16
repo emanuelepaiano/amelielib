@@ -36,6 +36,9 @@ export function BooksPage() {
 
   const [titleInput, setTitleInput] = useState('')
   const [title, setTitle] = useState('')
+  // FE8: filtro lingua (debounced come la ricerca titolo)
+  const [languageInput, setLanguageInput] = useState('')
+  const [language, setLanguage] = useState('')
   const [status, setStatus] = useState<StatusFilter>('ALL')
   const [sort, setSort] = useState<SortState | null>(null)
   const [page, setPage] = useState(0)
@@ -52,6 +55,15 @@ export function BooksPage() {
     return () => clearTimeout(t)
   }, [titleInput])
 
+  // FE8: debounce del filtro lingua (300 ms), azzera la pagina
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setLanguage(languageInput.trim())
+      setPage(0)
+    }, 300)
+    return () => clearTimeout(t)
+  }, [languageInput])
+
   // FE6: ciclo asc → desc → nessuno; al cambio di ordine azzera la pagina
   const cycleSort = (field: string) => {
     setPage(0)
@@ -64,6 +76,7 @@ export function BooksPage() {
 
   const { data, isPending, isError, error } = useBooks({
     title: title || undefined,
+    language: language || undefined,
     status: status === 'ALL' ? undefined : status,
     sort: sort ? `${sort.field},${sort.dir}` : undefined,
     page,
@@ -112,6 +125,13 @@ export function BooksPage() {
               aria-label="Cerca per titolo"
             />
           </div>
+          <Input
+            value={languageInput}
+            onChange={e => setLanguageInput(e.target.value)}
+            placeholder="Lingua…"
+            className="w-[130px]"
+            aria-label="Filtra per lingua"
+          />
           <Select
             value={status}
             onChange={e => {
@@ -140,6 +160,7 @@ export function BooksPage() {
               <SortableTh label="Autore" field="author" sort={sort} onSort={cycleSort} />
               <Th className="hidden mob:table-cell">ISBN</Th>
               <Th className="hidden mob:table-cell">Genere</Th>
+              <Th className="hidden mob:table-cell">Lingua</Th>
               <SortableTh label="Pubbl." field="publishedDate" sort={sort} onSort={cycleSort} className="hidden mob:table-cell" />
               <Th className="hidden mob:table-cell">Copie</Th>
               <SortableTh label="Stato" field="status" sort={sort} onSort={cycleSort} />
@@ -159,6 +180,7 @@ export function BooksPage() {
                   <Td>{book.author ?? '—'}</Td>
                   <Td className="mono hidden mob:table-cell">{book.isbn ?? '—'}</Td>
                   <Td className="hidden mob:table-cell">{book.genre ?? '—'}</Td>
+                  <Td className="hidden mob:table-cell">{book.language ?? '—'}</Td>
                   <Td className="mono hidden mob:table-cell">{fmtDate(book.publishedDate)}</Td>
                   <Td className="mono hidden mob:table-cell">{book.availableCopies}/{book.copies}</Td>
                   <Td>
@@ -291,6 +313,8 @@ const BookForm = forwardRef<BookFormHandle, { initial?: Book; onSubmit: (payload
     const [publishedDate, setPublishedDate] = useState(initial?.publishedDate ?? '')
     // FE7: copie (≥ 1); vuoto → default API (1 al create, invariata all'edit)
     const [copies, setCopies] = useState(initial?.copies ? String(initial.copies) : '')
+    // FE8: lingua (es. "Italiano", "English"); vuoto → nessuna lingua
+    const [language, setLanguage] = useState(initial?.language ?? '')
 
     useImperativeHandle(ref, () => ({
       submit() {
@@ -310,6 +334,7 @@ const BookForm = forwardRef<BookFormHandle, { initial?: Book; onSubmit: (payload
           author: a,
           isbn: isbn.trim() || undefined,
           genre: genre.trim() || undefined,
+          language: language.trim() || undefined,
           publishedDate: publishedDate || undefined,
           copies: c,
           // l'API imposta lo stato dal request: al create nasce AVAILABLE,
@@ -343,6 +368,9 @@ const BookForm = forwardRef<BookFormHandle, { initial?: Book; onSubmit: (payload
             <Input type="number" min={1} step={1} value={copies} onChange={e => setCopies(e.target.value)} placeholder="1" />
           </Field>
         </FieldRow>
+        <Field label="Lingua" hint="Es. Italiano, English">
+          <Input value={language} onChange={e => setLanguage(e.target.value)} placeholder="Italiano, English…" />
+        </Field>
         {initial ? (
           <p className="text-[11.5px] text-muted">
             Lo stato (disponibile / in prestito) è gestito dai prestiti, non modificabile qui.

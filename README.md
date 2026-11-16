@@ -58,9 +58,9 @@ campo o direzione non valida → 400.
 
 | Metodo | Path | Note |
 |---|---|---|
-| GET | `/api/books` | filtri: `title` (sottoset, case-insensitive), `status`; ordine: `sort` (campi `title, author, publishedDate, status`); paginato |
+| GET | `/api/books` | filtri: `title`, `language` (sottoset, case-insensitive), `status`; ordine: `sort` (campi `title, author, publishedDate, status`); paginato |
 | GET | `/api/books/{id}` | 404 se assente |
-| POST | `/api/books` | 201; `title`/`author` obbligatori; `copies` opzionale (≥ 1, default 1, FE7) |
+| POST | `/api/books` | 201; `title`/`author` obbligatori; `copies` opzionale (≥ 1, default 1, FE7); `language` opzionale (es. "Italiano", FE8) |
 | PUT | `/api/books/{id}` | 404 se assente |
 | DELETE | `/api/books/{id}` | 204; 404 se assente; **400 se ha prestiti PENDING** |
 
@@ -137,6 +137,9 @@ curl 'localhost:8080/api/books?title=Dune&status=AVAILABLE'
 
 # Libri ordinati per titolo in ordine decrescente
 curl 'localhost:8080/api/books?sort=title,desc'
+
+# Libri in una determinata lingua (sottoset, case-insensitive) — FE8
+curl 'localhost:8080/api/books?language=ita'
 
 # Crea un libro con 3 copie (FE7)
 curl -X POST localhost:8080/api/books -H 'Content-Type: application/json' \

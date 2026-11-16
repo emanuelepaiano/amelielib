@@ -12,6 +12,7 @@ import java.time.LocalDate;
  * per compatibilità con i vecchi clienti che inviavano l'intera entità.
  * Le date sono ISO-8601 (yyyy-MM-dd), deseralizzate in {@link LocalDate}.
  * FE7: {@code copies} opzionale (≥ 1); se assente al create → 1, all'update → invariata.
+ * FE8: {@code language} opzionale (es. "Italiano", "English").
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record BookRequest(
@@ -21,5 +22,6 @@ public record BookRequest(
         LocalDate publishedDate,
         String genre,
         BookStatus status,
-        @Min(1) Integer copies) {
+        @Min(1) Integer copies,
+        String language) {
 }

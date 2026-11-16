@@ -44,8 +44,16 @@ class LibraryApiIntegrationTest {
     // ---- helper -----------------------------------------------------------------
 
     private long createBook(String title, String status) throws Exception {
+        return createBook(title, status, null);
+    }
+
+    // FE8: variante con language opzionale
+    private long createBook(String title, String status, String language) throws Exception {
+        String body = "{\"title\":\"" + title + "\",\"author\":\"Autori Vari\",\"status\":\"" + status + "\""
+                + (language != null ? ",\"language\":\"" + language + "\"" : "")
+                + "}";
         MvcResult result = mockMvc.perform(post("/api/books").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"title\":\"" + title + "\",\"author\":\"Autori Vari\",\"status\":\"" + status + "\"}"))
+                        .content(body))
                 .andExpect(status().isCreated())
                 .andReturn();
         return objectMapperId(result);
@@ -100,11 +108,13 @@ class LibraryApiIntegrationTest {
                 .andExpect(jsonPath("$.title").value("Il Nome della Rosa"))
                 .andExpect(jsonPath("$.status").value("AVAILABLE"));
 
+        // FE8: update con language
         mockMvc.perform(put("/api/books/" + id).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"title\":\"Il Nome della Rosa (edit)\",\"author\":\"Umberto Eco\",\"status\":\"AVAILABLE\"}"))
+                        .content("{\"title\":\"Il Nome della Rosa (edit)\",\"author\":\"Umberto Eco\",\"status\":\"AVAILABLE\",\"language\":\"Italiano\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.title").value("Il Nome della Rosa (edit)"))
-                .andExpect(jsonPath("$.author").value("Umberto Eco"));
+                .andExpect(jsonPath("$.author").value("Umberto Eco"))
+                .andExpect(jsonPath("$.language").value("Italiano"));
 
         mockMvc.perform(delete("/api/books/" + id)).andExpect(status().isNoContent());
 
@@ -139,6 +149,28 @@ class LibraryApiIntegrationTest {
         assertThat(page0.get("size").asInt()).isEqualTo(2);
         assertThat(page0.get("numberOfElements").asInt()).isEqualTo(2);
         assertThat(page0.get("totalElements").asInt()).isGreaterThanOrEqualTo(3);
+    }
+
+    // FE8 (TFE8.4): filtro language su GET /api/books (sottoset case-insensitive)
+    @Test
+    void booksFilterByLanguage_filtraPerSottosetInsensibileAlCase() throws Exception {
+        String u = unique("L");
+        createBook(u + " LibroA", "AVAILABLE", "Italiano");
+        createBook(u + " LibroB", "AVAILABLE", "English");
+
+        // sottoset case-insensitive: "ita" → solo "Italiano"
+        JsonNode ita = getJson("/api/books?language=ita");
+        assertThat(ita.get("totalElements").asInt()).isEqualTo(1);
+        assertThat(ita.get("content").get(0).get("title").asText()).isEqualTo(u + " LibroA");
+
+        // nessun match → pagina vuota
+        JsonNode none = getJson("/api/books?language=francese");
+        assertThat(none.get("totalElements").asInt()).isZero();
+
+        // combinato con il filtro title
+        JsonNode both = getJson("/api/books?title=" + u + "&language=eng");
+        assertThat(both.get("totalElements").asInt()).isEqualTo(1);
+        assertThat(both.get("content").get(0).get("title").asText()).isEqualTo(u + " LibroB");
     }
 
     @Test
