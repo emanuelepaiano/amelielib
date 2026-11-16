@@ -5,7 +5,7 @@
 
 ## 1. Contesto
 
-**spring-controller** è un'API REST Spring Boot che gestisce una biblioteca: libri, iscritti (members) e prestiti (loans). Stato attuale: **🟢 API v1.0.0 + Frontend 1.0.0** (M0–M5 chiuse, tag `v1.0.0` su `develop`; fase Frontend FE1–FE5 completata): API compilabile, testata e deployata in Docker; SPA React in `frontend/` servita dallo stesso jar in produzione (same origin, zero CORS).
+**spring-controller** è un'API REST Spring Boot che gestisce una biblioteca: libri, iscritti (members) e prestiti (loans). Stato attuale: **🟢 API v1.0.0 + Frontend 1.0.0, fase v1.1 in corso** (M0–M5 chiuse, tag `v1.0.0` su `develop`; fase Frontend FE1–FE5 completata; **FE6** ordini per colonna e **FE7** copie per libro chiuse in S19–S20): API compilabile, testata e deployata in Docker; SPA React in `frontend/` servita dallo stesso jar in produzione (same origin, zero CORS).
 
 ## 2. Stack
 
@@ -15,7 +15,7 @@
 | Spring Boot | 3.2.5 | web + data-jpa + validation + actuator |
 | Database | H2 | file-based `jdbc:h2:file:./data/librarydb` (Docker volume `library-data`); in-memory nei test |
 | Documentazione API | springdoc-openapi 2.5.0 | Swagger UI su `/swagger-ui.html`, spec su `/v3/api-docs` (unica sorgente di verità) |
-| Test | spring-boot-starter-test + JaCoCo | 70 test; gate ≥ 80% line coverage sui service |
+| Test | spring-boot-starter-test + JaCoCo | 93 test backend (42 frontend); gate ≥ 80% line coverage sui service |
 | Build/Deploy | Maven, Docker | jar via spring-boot-maven-plugin; `Dockerfile` multi-stage + `docker-compose.yml` (servizio singolo, healthcheck) |
 | Frontend | Vite 6 + React 18 + TS | SPA in `frontend/`; Tailwind CSS + shadcn/ui; TanStack Query; client tipizzato da `/v3/api-docs`; Vitest + Testing Library; in produzione impacchettata nel jar (`classpath:/static`) |
 
@@ -35,7 +35,7 @@ src/main/java/com/example/library/
 frontend/                      # SPA (Vite + React + TS, Tailwind, TanStack Query) — FE1–FE5
 src/main/resources/
 └── application.properties
-src/test/java/com/example/library/   # unit service, slice repository, integrazione API (70 test)
+src/test/java/com/example/library/   # unit service, slice repository, integrazione API (93 test)
 Dockerfile, docker-compose.yml       # deploy single container (healthcheck + volume)
 ```
 
@@ -67,14 +67,14 @@ Flusso: Controller → Service → Repository → H2. Entità: `Book`, `Member`,
 
 ```bash
 mvn spring-boot:run        # avvio locale, http://localhost:8080
-mvn test                   # 70 test; `mvn verify` aggiunge il gate JaCoCo (≥ 80% sui service)
+mvn test                   # 93 test; `mvn verify` aggiunge il gate JaCoCo (≥ 80% sui service)
 mvn -DskipTests package    # jar eseguibile target/spring-controller-1.0.0.jar
 docker compose up --build  # API completa in container, health su /actuator/health
 ```
 
 ## 6. Stato del codice — nota critica
 
-Stato **🟢 API v1.0.0 + Frontend 1.0.0** (M0–M5 chiuse in S3–S11, fase Frontend FE1–FE5 completata in S13–S17): backend compilabile, 70 test verdi (JaCoCo ≥ 80% line coverage sui service, gate verde su `mvn verify`); frontend 40 test verdi (Vitest + Testing Library), build `tsc && vite build` verde; `docker compose up --build` funzionante con health `UP`, SPA servita dallo stesso jar su `:8080` (same origin, zero CORS) e persistenza H2 file nel volume `library-data`. Nessun defetto aperto; l'elenco dei defetti storici (B-1…B-24, tutti risolti) è completo in `PROGRESS.md` §2.
+Stato **🟢 API v1.0.0 + Frontend 1.0.0, fase v1.1 in corso (FE6–FE7 chiuse)** (M0–M5 chiuse in S3–S11, fase Frontend FE1–FE5 completata in S13–S17, FE6 in S19 e FE7 in S20): backend compilabile, **93 test** verdi (JaCoCo ≥ 80% line coverage sui service, gate verde su `mvn verify`); frontend **42 test** verdi (Vitest + Testing Library), build `tsc && vite build` verde; `docker compose up --build` funzionante con health `UP`, SPA servita dallo stesso jar su `:8080` (same origin, zero CORS) e persistenza H2 file nel volume `library-data`. Nessun defetto aperto; l'elenco dei defetti storici (B-1…B-25, tutti risolti) è completo in `PROGRESS.md` §2.
 
 ## 7. Convenzioni per chi sviluppa
 
