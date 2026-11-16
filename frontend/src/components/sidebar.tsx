@@ -1,6 +1,7 @@
 import { NavLink, useNavigate } from 'react-router-dom'
 import { cn } from '../lib/cn'
 import { getSession } from '../lib/auth'
+import { useI18n, type MessageKey } from '../i18n'
 import { useBooksTotal } from '../hooks/use-books'
 import { useMembersTotal } from '../hooks/use-members'
 import { useLoansTotal } from '../hooks/use-loans'
@@ -8,26 +9,25 @@ import { useLogout } from '../hooks/use-auth'
 import { Button } from './ui/button'
 import { IconBook, IconDashboard, IconLibrary, IconRepeat, IconUsers } from './icons'
 
+/** Voci di navigazione: `label` è una chiave i18n (FE10), tradotta al render. */
 export const NAV_ITEMS = [
-  { to: '/', label: 'Dashboard', icon: IconDashboard, end: true },
-  { to: '/libri', label: 'Libri', icon: IconBook, end: false },
-  { to: '/iscritti', label: 'Iscritti', icon: IconUsers, end: false },
-  { to: '/prestiti', label: 'Prestiti', icon: IconRepeat, end: false }
+  { to: '/', label: 'nav.dashboard', icon: IconDashboard, end: true },
+  { to: '/libri', label: 'nav.books', icon: IconBook, end: false },
+  { to: '/iscritti', label: 'nav.members', icon: IconUsers, end: false },
+  { to: '/prestiti', label: 'nav.loans', icon: IconRepeat, end: false }
 ] as const
 
-const TITLES: Record<string, string> = {
-  '/': 'Dashboard',
-  '/libri': 'Libri',
-  '/iscritti': 'Iscritti',
-  '/prestiti': 'Prestiti'
-}
-
-export function pageTitle(pathname: string): string {
-  return TITLES[pathname] ?? 'Dashboard'
+/** Titolo di pagina per pathname (chiave i18n, tradotta nel Topbar). */
+export const TITLES: Record<string, MessageKey> = {
+  '/': 'nav.dashboard',
+  '/libri': 'nav.books',
+  '/iscritti': 'nav.members',
+  '/prestiti': 'nav.loans'
 }
 
 /** Sidebar con brand, menu (contatori totali) e footer utente (FE9). */
 export function Sidebar() {
+  const { t } = useI18n()
   const books = useBooksTotal()
   const members = useMembersTotal()
   const loans = useLoansTotal()
@@ -53,14 +53,14 @@ export function Sidebar() {
           <IconLibrary />
         </div>
         <div className="hidden side:block">
-          <div className="text-[15px] font-bold">Biblioteca</div>
-          <div className="text-[11.5px] text-muted">gestione prestiti</div>
+          <div className="text-[15px] font-bold">{t('common.brand')}</div>
+          <div className="text-[11.5px] text-muted">{t('common.brandTagline')}</div>
         </div>
       </div>
 
       <nav className="flex-1 px-2.5 py-3">
         <div className="hidden side:block px-2.5 pb-2 pt-1.5 text-[11px] uppercase tracking-[0.06em] text-faint">
-          Menu
+          {t('common.menu')}
         </div>
         {NAV_ITEMS.map(item => (
           <NavItem key={item.to} {...item} count={counts[item.to]} />
@@ -81,13 +81,13 @@ export function Sidebar() {
             size="sm"
             onClick={onLogout}
             disabled={logout.isPending}
-            title="Esci"
-            aria-label="EscI"
+            title={t('common.logout')}
+            aria-label={t('common.logout')}
           >
-            Esci
+            {t('common.logout')}
           </Button>
         </div>
-        <div className="mt-2 text-[11px] text-faint">API v1.0.0 · springdoc</div>
+        <div className="mt-2 text-[11px] text-faint">{t('common.apiVersion')}</div>
       </div>
     </aside>
   )
@@ -100,6 +100,7 @@ function NavItem({
   end,
   count
 }: (typeof NAV_ITEMS)[number] & { count?: number }) {
+  const { t } = useI18n()
   return (
     <NavLink
       to={to}
@@ -115,7 +116,7 @@ function NavItem({
       {({ isActive }) => (
         <>
           <Icon className={cn('shrink-0', isActive ? 'text-primary' : 'text-muted')} />
-          <span className="hidden side:inline">{label}</span>
+          <span className="hidden side:inline">{t(label)}</span>
           {count !== undefined && (
             <span
               className={cn(
@@ -131,5 +132,3 @@ function NavItem({
     </NavLink>
   )
 }
-
-export { TITLES }

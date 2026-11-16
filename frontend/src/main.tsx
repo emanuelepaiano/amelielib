@@ -5,6 +5,7 @@ import { HashRouter } from 'react-router-dom'
 import App from './App'
 import { ToastProvider } from './lib/toast'
 import { ThemeProvider, applyTheme, getInitialTheme } from './lib/theme'
+import { I18nProvider } from './i18n'
 import './index.css'
 
 // Tema persistente prima del primo paint (evita il flash)
@@ -23,11 +24,13 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
-        <HashRouter>
-          <ToastProvider>
-            <App />
-          </ToastProvider>
-        </HashRouter>
+        <I18nProvider>
+          <HashRouter>
+            <ToastProvider>
+              <App />
+            </ToastProvider>
+          </HashRouter>
+        </I18nProvider>
       </ThemeProvider>
     </QueryClientProvider>
   </React.StrictMode>

@@ -1,4 +1,5 @@
 import { cn } from '../../lib/cn'
+import { useI18n } from '../../i18n'
 import { Th } from './table'
 
 /** Direzione dell'ordinamento attivo (parametro `sort` dell'API). */
@@ -27,6 +28,7 @@ export function SortableTh({
   onSort: (field: string) => void
   className?: string
 }) {
+  const { t } = useI18n()
   const active = sort?.field === field
   return (
     <Th
@@ -40,7 +42,7 @@ export function SortableTh({
           'inline-flex cursor-pointer items-center gap-1 uppercase tracking-[0.05em]',
           active ? 'text-fg' : 'text-muted hover:text-fg'
         )}
-        title={active ? `Ordinato per ${label.toLowerCase()} (clicca per cambiare)` : `Ordina per ${label.toLowerCase()}`}
+        title={active ? t('common.sortActiveHint', { label: label.toLowerCase() }) : t('common.sortHint', { label: label.toLowerCase() })}
       >
         {label}
         <span className={cn('text-[11px] leading-none', active ? 'text-primary' : 'text-faint')} aria-hidden>

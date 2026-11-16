@@ -1,9 +1,11 @@
 import { NavLink } from 'react-router-dom'
 import { cn } from '../lib/cn'
+import { useI18n } from '../i18n'
 import { NAV_ITEMS } from './sidebar'
 
 /** Bottom navigation per mobile (< 721px), come nel mockup. */
 export function MobileNav() {
+  const { t } = useI18n()
   return (
     <nav className="fixed bottom-0 left-0 right-0 z-40 flex gap-0.5 border-t border-line bg-card px-1.5 pt-1 pb-safe mob:hidden">
       {NAV_ITEMS.map(item => (
@@ -21,7 +23,7 @@ export function MobileNav() {
           {({ isActive }) => (
             <>
               <item.icon className={cn(isActive ? 'text-primary' : 'text-muted')} />
-              {item.to === '/' ? 'Home' : item.label}
+              {item.to === '/' ? t('nav.home') : t(item.label)}
             </>
           )}
         </NavLink>

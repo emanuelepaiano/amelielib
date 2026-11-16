@@ -2,6 +2,7 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 're
 import { ApiError } from '../lib/api'
 import { useToast } from '../lib/toast'
 import { addDaysISO, fmtDate } from '../lib/format'
+import { useI18n, type MessageKey } from '../i18n'
 import { useLoans, useLoanMutations, LOAN_PAGE_SIZE, type Loan, type LoanReq } from '../hooks/use-loans'
 import { useBooks, type Book } from '../hooks/use-books'
 import { useActiveMembers, type Member } from '../hooks/use-members'
@@ -23,8 +24,10 @@ type OverdueFilter = 'ALL' | 'yes'
  * Pagina Prestiti: tabella paginata, ricerca per libro/iscritto (parametro
  * `q`), filtri status/overdue, check-out (libro + iscritto) e return.
  * Le righe scadute sono evidenziate.
+ * FE10: tutte le stringhe per l'utente vengono dai dizionari i18n (it/en).
  */
 export function LoansPage() {
+  const { t, lang } = useI18n()
   const { toast } = useToast()
   const mutations = useLoanMutations()
   const formRef = useRef<LoanFormHandle>(null)
@@ -39,11 +42,11 @@ export function LoansPage() {
 
   // Debounce della ricerca (300 ms), azzera la pagina
   useEffect(() => {
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       setQuery(queryInput.trim())
       setPage(0)
     }, 300)
-    return () => clearTimeout(t)
+    return () => clearTimeout(timer)
   }, [queryInput])
 
   // FE6: ciclo asc → desc → nessuno; al cambio di ordine azzera la pagina
@@ -74,7 +77,7 @@ export function LoansPage() {
   const erroredRef = useRef(false)
   if (isError && !erroredRef.current) {
     erroredRef.current = true
-    toast('Errore', (error as ApiError | undefined)?.message ?? 'Impossibile caricare i prestiti.', 'error')
+    toast(t('common.error'), (error as ApiError | undefined)?.message ?? t('loans.loadError'), 'error')
   }
   if (!isError) erroredRef.current = false
 
@@ -97,9 +100,9 @@ export function LoansPage() {
             <Input
               value={queryInput}
               onChange={e => setQueryInput(e.target.value)}
-              placeholder="Cerca per libro o iscritto…"
+              placeholder={t('loans.searchPlaceholder')}
               className="pl-[34px]"
-              aria-label="Cerca prestito"
+              aria-label={t('loans.searchAria')}
             />
           </div>
           <Select
@@ -109,11 +112,11 @@ export function LoansPage() {
               setPage(0)
             }}
             className="w-[170px]"
-            aria-label="Filtra per stato"
+            aria-label={t('loans.statusFilterAria')}
           >
-            <option value="ALL">Tutti gli stati</option>
-            <option value="PENDING">In corso</option>
-            <option value="RETURNED">Restituiti</option>
+            <option value="ALL">{t('loans.statusAll')}</option>
+            <option value="PENDING">{t('loans.statusPending')}</option>
+            <option value="RETURNED">{t('loans.statusReturned')}</option>
           </Select>
           <Select
             value={overdue}
@@ -122,14 +125,14 @@ export function LoansPage() {
               setPage(0)
             }}
             className="w-[170px]"
-            aria-label="Filtra per scadenza"
+            aria-label={t('loans.overdueFilterAria')}
           >
-            <option value="ALL">Tutte le scadenze</option>
-            <option value="yes">Solo scaduti</option>
+            <option value="ALL">{t('loans.overdueAll')}</option>
+            <option value="yes">{t('loans.overdueOnly')}</option>
           </Select>
         </div>
         <Button onClick={() => setShowNew(true)}>
-          <IconPlus size={14} /> Nuovo prestito
+          <IconPlus size={14} /> {t('loans.newLoan')}
         </Button>
       </div>
 
@@ -137,32 +140,32 @@ export function LoansPage() {
         <Table>
           <THead>
             <Tr>
-              <SortableTh label="ID" field="id" sort={sort} onSort={cycleSort} className="w-14 hidden mob:table-cell" />
-              <Th>Libro</Th>
-              <Th className="hidden mob:table-cell">Iscritto</Th>
-              <SortableTh label="Consegnato" field="checkoutDate" sort={sort} onSort={cycleSort} className="hidden mob:table-cell" />
-              <SortableTh label="Scadenza" field="dueDate" sort={sort} onSort={cycleSort} />
-              <SortableTh label="Restituito" field="returnDate" sort={sort} onSort={cycleSort} className="hidden mob:table-cell" />
-              <SortableTh label="Stato" field="status" sort={sort} onSort={cycleSort} />
+              <SortableTh label={t('common.id')} field="id" sort={sort} onSort={cycleSort} className="w-14 hidden mob:table-cell" />
+              <Th>{t('loans.thBook')}</Th>
+              <Th className="hidden mob:table-cell">{t('loans.thMember')}</Th>
+              <SortableTh label={t('loans.thCheckout')} field="checkoutDate" sort={sort} onSort={cycleSort} className="hidden mob:table-cell" />
+              <SortableTh label={t('loans.thDue')} field="dueDate" sort={sort} onSort={cycleSort} />
+              <SortableTh label={t('loans.thReturn')} field="returnDate" sort={sort} onSort={cycleSort} className="hidden mob:table-cell" />
+              <SortableTh label={t('loans.thStatus')} field="status" sort={sort} onSort={cycleSort} />
               <Th className="w-[110px]" />
             </Tr>
           </THead>
           <TBody>
             {isPending ? (
-              <EmptyRow message="Caricamento…" />
+              <EmptyRow message={t('common.loading')} />
             ) : rows.length === 0 ? (
-              <EmptyRow message="Nessun prestito corrisponde ai filtri" />
+              <EmptyRow message={t('loans.empty')} />
             ) : (
               rows.map(loan => (
                 <Tr key={loan.id}>
                   <Td className="mono w-14 hidden mob:table-cell">#{loan.id}</Td>
                   <Td className="font-semibold">{loan.bookTitle ?? '—'}</Td>
                   <Td className="hidden mob:table-cell">{loan.memberName ?? '—'}</Td>
-                  <Td className="mono hidden mob:table-cell">{fmtDate(loan.checkoutDate)}</Td>
+                  <Td className="mono hidden mob:table-cell">{fmtDate(loan.checkoutDate, lang)}</Td>
                   <Td className={loan.overdue ? 'mono font-bold text-danger' : 'mono'}>
-                    {fmtDate(loan.dueDate)}
+                    {fmtDate(loan.dueDate, lang)}
                   </Td>
-                  <Td className="mono hidden mob:table-cell">{fmtDate(loan.returnDate)}</Td>
+                  <Td className="mono hidden mob:table-cell">{fmtDate(loan.returnDate, lang)}</Td>
                   <Td>{<LoanStatusBadge loan={loan} />}</Td>
                   <Td className="text-right">
                     <div className="flex justify-end gap-1.5">
@@ -174,15 +177,15 @@ export function LoansPage() {
                           onClick={() =>
                             mutations.retake.mutate(loan.id ?? 0, {
                               onSuccess: res =>
-                                toast('Prestito restituito', `«${res.bookTitle ?? loan.bookTitle ?? '—'}» torna disponibile.`),
+                                toast(t('loans.returnedToast'), t('loans.returnedMsg', { title: res.bookTitle ?? loan.bookTitle ?? '—' })),
                               onError: e => {
                                 const err = e as ApiError
-                                toast(err.status === 400 ? 'Impossibile restituire' : 'Errore', err.message, 'error')
+                                toast(err.status === 400 ? t('loans.returnImpossible') : t('common.error'), err.message, 'error')
                               }
                             })
                           }
                         >
-                          <IconCheck size={13} /> <span className="hidden mob:inline">Rendi</span>
+                          <IconCheck size={13} /> <span className="hidden mob:inline">{t('loans.returnAction')}</span>
                         </Button>
                       ) : (
                         <span className="text-xs text-muted">—</span>
@@ -207,7 +210,7 @@ export function LoansPage() {
 
       {/* Dialog nuovo prestito */}
       <Dialog open={showNew} onClose={() => setShowNew(false)}>
-        <DialogHead title="Nuovo prestito" onClose={() => setShowNew(false)} />
+        <DialogHead title={t('loans.newLoan')} onClose={() => setShowNew(false)} />
         {/* FE7: il selettore elenca solo i libri con almeno una copia disponibile (stato aggregato: AVAILABLE) */}
         <LoanForm
           key="new"
@@ -219,24 +222,24 @@ export function LoansPage() {
             mutations.create.mutate(payload, {
               onSuccess: res => {
                 toast(
-                  'Prestito creato',
-                  `«${res.bookTitle}» consegnato a ${res.memberName} · scadenza ${fmtDate(res.dueDate)}.`
+                  t('loans.createdToast'),
+                  t('loans.createdMsg', { title: res.bookTitle ?? '—', name: res.memberName ?? '—', date: fmtDate(res.dueDate, lang) })
                 )
                 setShowNew(false)
               },
               onError: e => {
                 const err = e as ApiError
-                toast(err.status === 400 ? '400 — Prestito non valido' : 'Errore', err.message, 'error')
+                toast(err.status === 400 ? t('loans.invalid400') : t('common.error'), err.message, 'error')
               }
             })
           }
         />
         <DialogFoot>
           <Button variant="outline" onClick={() => setShowNew(false)}>
-            Annulla
+            {t('common.cancel')}
           </Button>
           <Button disabled={mutations.create.isPending || books.isPending || members.isPending} onClick={() => formRef.current?.submit()}>
-            Consegna
+            {t('loans.confirm')}
           </Button>
         </DialogFoot>
       </Dialog>
@@ -245,8 +248,9 @@ export function LoansPage() {
 }
 
 function LoanStatusBadge({ loan }: { loan: Loan }) {
-  if (loan.status === 'RETURNED') return <Badge variant="slate">Restituito</Badge>
-  return loan.overdue ? <Badge variant="red">Scaduto</Badge> : <Badge variant="amber">In corso</Badge>
+  const { t } = useI18n()
+  if (loan.status === 'RETURNED') return <Badge variant="slate">{t('common.status.returned')}</Badge>
+  return loan.overdue ? <Badge variant="red">{t('common.status.overdue')}</Badge> : <Badge variant="amber">{t('common.status.pending')}</Badge>
 }
 
 export interface LoanFormHandle {
@@ -263,6 +267,7 @@ const LoanForm = forwardRef<
     onSubmit: (payload: LoanReq) => void
   }
 >(function LoanForm({ books, members, loading, onSubmit }, ref) {
+  const { t } = useI18n()
   const { toast } = useToast()
   const [book, setBook] = useState<Book | null>(null)
   const [member, setMember] = useState<Member | null>(null)
@@ -271,22 +276,22 @@ const LoanForm = forwardRef<
   useImperativeHandle(ref, () => ({
     submit() {
       if (!book || !member) {
-        toast('Dati mancanti', 'Seleziona libro e iscritto.', 'error')
+        toast(t('common.missingData'), t('loans.fMissingMsg'), 'error')
         return
       }
       onSubmit({ bookId: book.id ?? 0, memberId: member.id ?? 0, dueDate: dueDate || addDaysISO(14) })
     }
   }))
 
-  const emptyHint = (list: unknown[], label: string) =>
-    list.length === 0 && !loading ? `Nessun ${label} al momento.` : undefined
+  const emptyHint = (list: unknown[], key: MessageKey) =>
+    list.length === 0 && !loading ? t(key) : undefined
 
   return (
     <DialogBody>
       <Field
-        label="Libro"
+        label={t('loans.fBook')}
         required
-        hint={emptyHint(books, 'libro disponibile') ?? 'Vengono elencati solo i libri con almeno una copia disponibile.'}
+        hint={emptyHint(books, 'loans.noAvailableBook') ?? t('loans.fBookHint')}
       >
         <Combobox
           items={books}
@@ -295,16 +300,24 @@ const LoanForm = forwardRef<
           onClear={() => setBook(null)}
           getOptionLabel={b => `${b.title} — ${b.author ?? '—'}`}
           filterText={(b, q) => `${b.title} ${b.author ?? ''}`.toLowerCase().includes(q)}
-          placeholder="Cerca per titolo o autore…"
+          placeholder={t('loans.fBookSearchPh')}
           loading={loading && books.length === 0}
-          emptyText="Nessun libro trovato."
-          aria-label="Cerca libro"
+          emptyText={t('loans.fBookEmpty')}
+          aria-label={t('loans.fBookAria')}
         />
       </Field>
       <Field
-        label="Iscritto"
+        label={t('loans.fMember')}
         required
-        hint={emptyHint(members, 'iscritto attivo') ?? 'Vengono elencati solo gli iscritti <b>attivi</b>.'}
+        hint={
+          emptyHint(members, 'loans.noActiveMember') ?? (
+            <>
+              {t('loans.fMemberHintBefore')}
+              <b>{t('loans.fMemberActive')}</b>
+              {t('loans.fMemberHintAfter')}
+            </>
+          )
+        }
       >
         <Combobox
           items={members}
@@ -313,13 +326,13 @@ const LoanForm = forwardRef<
           onClear={() => setMember(null)}
           getOptionLabel={m => `${m.firstName} ${m.lastName}`}
           filterText={(m, q) => `${m.firstName} ${m.lastName}`.toLowerCase().includes(q)}
-          placeholder="Cerca per nome o cognome…"
+          placeholder={t('loans.fMemberSearchPh')}
           loading={loading && members.length === 0}
-          emptyText="Nessun iscritto trovato."
-          aria-label="Cerca iscritto"
+          emptyText={t('loans.fMemberEmpty')}
+          aria-label={t('loans.fMemberAria')}
         />
       </Field>
-      <Field label="Data di scadenza" hint="Default: 14 giorni dalla consegna.">
+      <Field label={t('loans.fDue')} hint={t('loans.fDueHint')}>
         <Input type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} />
       </Field>
     </DialogBody>

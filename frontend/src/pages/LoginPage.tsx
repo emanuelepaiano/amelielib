@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useI18n } from '../i18n'
 import { Button } from '../components/ui/button'
 import { Input } from '../components/ui/input'
 import { useLogin } from '../hooks/use-auth'
@@ -10,8 +11,10 @@ import { useToast } from '../lib/toast'
  * FE9: schermata di login (utente di default `admin`/`admin`).
  * Al successo salva la sessione e porta alla dashboard; credenziali errate →
  * toast con il messaggio dell'API (400/401).
+ * FE10: stringhe per l'utente dai dizionari i18n (it/en).
  */
 export function LoginPage() {
+  const { t } = useI18n()
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const login = useLogin()
@@ -29,9 +32,9 @@ export function LoginPage() {
         onSuccess: () => navigate('/', { replace: true }),
         onError: (error: unknown) => {
           if (error instanceof ApiError) {
-            toast('Accesso negato', error.message, 'error')
+            toast(t('login.denied'), error.message, 'error')
           } else {
-            toast('Accesso negato', 'Errore imprevisto. Riprova.', 'error')
+            toast(t('login.denied'), t('login.unexpected'), 'error')
           }
         }
       }
@@ -48,17 +51,17 @@ export function LoginPage() {
               <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
             </svg>
           </div>
-          <h1 className="text-[18px] font-bold">Biblioteca</h1>
-          <p className="text-[13px] text-muted">Accedi per continuare</p>
+          <h1 className="text-[18px] font-bold">{t('login.title')}</h1>
+          <p className="text-[13px] text-muted">{t('login.subtitle')}</p>
         </div>
 
         <form onSubmit={onSubmit} className="flex flex-col gap-3">
           <label className="flex flex-col gap-1.5 text-[12.5px] font-medium text-muted">
-            Username
+            {t('login.username')}
             <Input
               value={username}
               onChange={e => setUsername(e.target.value)}
-              placeholder="es. admin"
+              placeholder={t('login.usernamePh')}
               autoComplete="username"
               autoFocus
               disabled={busy}
@@ -66,7 +69,7 @@ export function LoginPage() {
             />
           </label>
           <label className="flex flex-col gap-1.5 text-[12.5px] font-medium text-muted">
-            Password
+            {t('login.password')}
             <Input
               type="password"
               value={password}
@@ -78,12 +81,12 @@ export function LoginPage() {
             />
           </label>
           <Button type="submit" disabled={busy} className="mt-1 justify-center">
-            {busy ? 'Accesso…' : 'Accedi'}
+            {busy ? t('login.submitBusy') : t('login.submit')}
           </Button>
         </form>
 
         <p className="mt-4 text-center text-[12px] text-faint">
-          Utente di default: <span className="mono text-muted">admin</span> /{' '}
+          {t('login.defaultHint')} <span className="mono text-muted">admin</span> /{' '}
           <span className="mono text-muted">admin</span>
         </p>
       </div>
