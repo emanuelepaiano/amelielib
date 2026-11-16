@@ -9,6 +9,7 @@ import { Badge } from '../components/ui/badge'
 import { Button } from '../components/ui/button'
 import { Dialog, DialogBody, DialogFoot, DialogHead, Field } from '../components/ui/dialog'
 import { EmptyRow, Table, TBody, Td, Th, THead, Tr } from '../components/ui/table'
+import { SortableTh, type SortState } from '../components/ui/sortable-th'
 import { Pagination } from '../components/ui/pagination'
 import { Select } from '../components/ui/select'
 import { Combobox } from '../components/ui/combobox'
@@ -32,6 +33,7 @@ export function LoansPage() {
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState<StatusFilter>('ALL')
   const [overdue, setOverdue] = useState<OverdueFilter>('ALL')
+  const [sort, setSort] = useState<SortState | null>(null)
   const [page, setPage] = useState(0)
   const [showNew, setShowNew] = useState(false)
 
@@ -44,10 +46,21 @@ export function LoansPage() {
     return () => clearTimeout(t)
   }, [queryInput])
 
+  // FE6: ciclo asc → desc → nessuno; al cambio di ordine azzera la pagina
+  const cycleSort = (field: string) => {
+    setPage(0)
+    setSort(prev => {
+      if (!prev || prev.field !== field) return { field, dir: 'asc' }
+      if (prev.dir === 'asc') return { field, dir: 'desc' }
+      return null
+    })
+  }
+
   const { data, isPending, isError, error } = useLoans({
     status: status === 'ALL' ? undefined : status,
     overdue: overdue === 'yes',
     query: query || undefined,
+    sort: sort ? `${sort.field},${sort.dir}` : undefined,
     page,
     size: LOAN_PAGE_SIZE
   })
@@ -124,13 +137,13 @@ export function LoansPage() {
         <Table>
           <THead>
             <Tr>
-              <Th className="w-14 hidden mob:table-cell">ID</Th>
+              <SortableTh label="ID" field="id" sort={sort} onSort={cycleSort} className="w-14 hidden mob:table-cell" />
               <Th>Libro</Th>
               <Th className="hidden mob:table-cell">Iscritto</Th>
-              <Th className="hidden mob:table-cell">Consegnato</Th>
-              <Th>Scadenza</Th>
-              <Th className="hidden mob:table-cell">Restituito</Th>
-              <Th>Stato</Th>
+              <SortableTh label="Consegnato" field="checkoutDate" sort={sort} onSort={cycleSort} className="hidden mob:table-cell" />
+              <SortableTh label="Scadenza" field="dueDate" sort={sort} onSort={cycleSort} />
+              <SortableTh label="Restituito" field="returnDate" sort={sort} onSort={cycleSort} className="hidden mob:table-cell" />
+              <SortableTh label="Stato" field="status" sort={sort} onSort={cycleSort} />
               <Th className="w-[110px]" />
             </Tr>
           </THead>

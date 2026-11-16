@@ -57,7 +57,7 @@ export interface paths {
         };
         /**
          * Elenco iscritti (paginato)
-         * @description Filtri: firstName, lastName (sottoset), active. Parametri di pagina: page (default 0), size (default 10).
+         * @description Filtri: firstName, lastName (sottoset), active. Ordine: sort=campo oppure sort=campo,asc|desc (campi: firstName, lastName, registrationDate, active; campo non ordinabile → 400). Parametri di pagina: page (default 0), size (default 10).
          */
         get: operations["getAllMembers"];
         put?: never;
@@ -81,7 +81,7 @@ export interface paths {
         };
         /**
          * Elenco prestiti (paginato)
-         * @description Filtri: status (PENDING, RETURNED), overdue=true (solo PENDING con dueDate nel passato), q (sottoset case-insensitive su titolo/autore del libro o nome/cognome dell'iscritto). Parametri di pagina: page (default 0), size (default 10).
+         * @description Filtri: status (PENDING, RETURNED), overdue=true (solo PENDING con dueDate nel passato), q (sottoset case-insensitive su titolo/autore del libro o nome/cognome dell'iscritto). Ordine: sort=campo oppure sort=campo,asc|desc (campi: id, checkoutDate, dueDate, returnDate, status; campo non ordinabile → 400). Parametri di pagina: page (default 0), size (default 10).
          */
         get: operations["getAllLoans"];
         put?: never;
@@ -125,7 +125,7 @@ export interface paths {
         };
         /**
          * Elenco libri (paginato)
-         * @description Filtri: title (sottoset, case-insensitive), status. Parametri di pagina: page (default 0), size (default 10).
+         * @description Filtri: title (sottoset, case-insensitive), status. Ordine: sort=campo oppure sort=campo,asc|desc (campi: title, author, publishedDate, status; campo non ordinabile → 400). Parametri di pagina: page (default 0), size (default 10).
          */
         get: operations["getAllBooks"];
         put?: never;
@@ -254,33 +254,33 @@ export interface components {
             overdue?: boolean;
         };
         PageMemberResponse: {
+            /** Format: int32 */
+            totalPages?: number;
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
-            totalPages?: number;
+            numberOfElements?: number;
             /** Format: int32 */
             number?: number;
             first?: boolean;
             last?: boolean;
             /** Format: int32 */
-            numberOfElements?: number;
-            sort?: components["schemas"]["SortObject"][];
-            /** Format: int32 */
             size?: number;
             content?: components["schemas"]["MemberResponse"][];
+            sort?: components["schemas"]["SortObject"][];
             pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
         PageableObject: {
             /** Format: int64 */
             offset?: number;
+            paged?: boolean;
+            unpaged?: boolean;
             sort?: components["schemas"]["SortObject"][];
             /** Format: int32 */
             pageNumber?: number;
             /** Format: int32 */
             pageSize?: number;
-            paged?: boolean;
-            unpaged?: boolean;
         };
         SortObject: {
             direction?: string;
@@ -290,38 +290,38 @@ export interface components {
             ignoreCase?: boolean;
         };
         PageLoanResponse: {
+            /** Format: int32 */
+            totalPages?: number;
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
-            totalPages?: number;
+            numberOfElements?: number;
             /** Format: int32 */
             number?: number;
             first?: boolean;
             last?: boolean;
             /** Format: int32 */
-            numberOfElements?: number;
-            sort?: components["schemas"]["SortObject"][];
-            /** Format: int32 */
             size?: number;
             content?: components["schemas"]["LoanResponse"][];
+            sort?: components["schemas"]["SortObject"][];
             pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
         PageBookResponse: {
+            /** Format: int32 */
+            totalPages?: number;
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
-            totalPages?: number;
+            numberOfElements?: number;
             /** Format: int32 */
             number?: number;
             first?: boolean;
             last?: boolean;
             /** Format: int32 */
-            numberOfElements?: number;
-            sort?: components["schemas"]["SortObject"][];
-            /** Format: int32 */
             size?: number;
             content?: components["schemas"]["BookResponse"][];
+            sort?: components["schemas"]["SortObject"][];
             pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
@@ -476,6 +476,7 @@ export interface operations {
                 firstName?: string;
                 lastName?: string;
                 active?: boolean;
+                sort?: string;
                 page?: number;
                 size?: number;
             };
@@ -526,6 +527,7 @@ export interface operations {
                 status?: "PENDING" | "RETURNED";
                 overdue?: boolean;
                 q?: string;
+                sort?: string;
                 page?: number;
                 size?: number;
             };
@@ -597,6 +599,7 @@ export interface operations {
             query?: {
                 title?: string;
                 status?: "AVAILABLE" | "CHECKED_OUT" | "RETURNED";
+                sort?: string;
                 page?: number;
                 size?: number;
             };

@@ -21,6 +21,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 
 import java.time.LocalDate;
@@ -241,7 +242,7 @@ class LoanServiceTest {
         when(bookRepository.findAllById(anyList())).thenReturn(List.of());
         when(memberRepository.findAllById(anyList())).thenReturn(List.of());
 
-        var page = loanService.findAll(null, true, null, 0, 1);
+        var page = loanService.findAll(null, true, null, 0, 1, null);
 
         assertThat(page.getTotalElements()).isEqualTo(2);
         assertThat(page.getContent()).hasSize(1);
@@ -257,7 +258,7 @@ class LoanServiceTest {
         when(bookRepository.findAllById(anyList())).thenReturn(List.of());
         when(memberRepository.findAllById(anyList())).thenReturn(List.of());
 
-        var page = loanService.findAll(LoanStatus.PENDING, null, null, 0, 10);
+        var page = loanService.findAll(LoanStatus.PENDING, null, null, 0, 10, null);
 
         assertThat(page.getTotalElements()).isEqualTo(1);
         assertThat(page.getContent().get(0).status()).isEqualTo(LoanStatus.PENDING);
@@ -279,7 +280,7 @@ class LoanServiceTest {
         when(bookRepository.findAllById(anyList())).thenReturn(List.of());
         when(memberRepository.findAllById(anyList())).thenReturn(List.of());
 
-        var page = loanService.findAll(null, null, "rosa", 0, 10);
+        var page = loanService.findAll(null, null, "rosa", 0, 10, null);
 
         assertThat(page.getTotalElements()).isEqualTo(1);
         verify(loanRepository).findAll(any(Specification.class), any(Pageable.class));
@@ -299,7 +300,7 @@ class LoanServiceTest {
         when(bookRepository.findAllById(anyList())).thenReturn(List.of());
         when(memberRepository.findAllById(anyList())).thenReturn(List.of());
 
-        var page = loanService.findAll(LoanStatus.PENDING, null, "mario", 0, 10);
+        var page = loanService.findAll(LoanStatus.PENDING, null, "mario", 0, 10, null);
 
         assertThat(page.getTotalElements()).isEqualTo(1);
         verify(loanRepository).findAll(any(Specification.class), any(Pageable.class));
@@ -312,7 +313,7 @@ class LoanServiceTest {
         when(memberRepository.findAllByFirstNameContainingIgnoreCase("inesistente")).thenReturn(List.of());
         when(memberRepository.findAllByLastNameContainingIgnoreCase("inesistente")).thenReturn(List.of());
 
-        var page = loanService.findAll(null, null, "inesistente", 0, 10);
+        var page = loanService.findAll(null, null, "inesistente", 0, 10, null);
 
         assertThat(page.getTotalElements()).isZero();
         assertThat(page.getContent()).isEmpty();
@@ -332,9 +333,43 @@ class LoanServiceTest {
         when(bookRepository.findAllById(anyList())).thenReturn(List.of());
         when(memberRepository.findAllById(anyList())).thenReturn(List.of());
 
-        var page = loanService.findAll(null, true, "rosa", 0, 10);
+        var page = loanService.findAll(null, true, "rosa", 0, 10, null);
 
         assertThat(page.getTotalElements()).isEqualTo(1);
         assertThat(page.getContent().get(0).id()).isEqualTo(1L);
+    }
+
+    // ---- FE6 (TFE6.3): sort lato API -----------------------------------------
+
+    @Test
+    void findAll_overdueConSort_ordinaInMemoria() {
+        Loan older = pendingLoan(1L, 1L, 1L, TODAY.minusDays(5));
+        Loan newer = pendingLoan(2L, 2L, 2L, TODAY.minusDays(1));
+        when(loanRepository.findAllByStatusAndDueDateBefore(eq(LoanStatus.PENDING), eq(TODAY)))
+                .thenReturn(List.of(older, newer));
+
+        var page = loanService.findAll(null, true, null, 0, 10, "dueDate,desc");
+
+        assertThat(page.getContent()).hasSize(2);
+        assertThat(page.getContent().get(0).id()).isEqualTo(2L);
+        assertThat(page.getContent().get(1).id()).isEqualTo(1L);
+    }
+
+    @Test
+    void findAll_conSort_costruiscePageableConSort() {
+        Loan loan = pendingLoan(1L, 1L, 1L, TODAY);
+        when(loanRepository.findAll(any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(loan), PageRequest.of(0, 10), 1));
+
+        var page = loanService.findAll(null, null, null, 0, 10, "dueDate,asc");
+
+        assertThat(page.getTotalElements()).isEqualTo(1);
+        verify(loanRepository).findAll(eq(PageRequest.of(0, 10, Sort.by(Sort.Direction.ASC, "dueDate"))));
+    }
+
+    @Test
+    void findAll_conCampoNonOrdinabile_lanciaBusinessException() {
+        assertThatThrownBy(() -> loanService.findAll(null, null, null, 0, 10, "bookTitle,asc"))
+                .isInstanceOf(BusinessException.class);
     }
 }

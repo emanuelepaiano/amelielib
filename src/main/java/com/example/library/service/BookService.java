@@ -17,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 @Service
 public class BookService {
@@ -30,10 +31,14 @@ public class BookService {
         this.loanRepository = loanRepository;
     }
 
-    // T2.6: ricerca con filtri (title contiene, status) e paginazione
-    public Page<BookResponse> findAll(String title, BookStatus status, int page, int size) {
+    // FE6 (TFE6.1): campi ordinabili lato API (whitelist; campo non ordinabile → 400)
+    private static final Set<String> SORTABLE = Set.of("title", "author", "publishedDate", "status");
+
+    // T2.6: ricerca con filtri (title contiene, status) e paginazione; FE6: ordine via `sort`
+    public Page<BookResponse> findAll(String title, BookStatus status, int page, int size, String sort) {
         Specification<Book> spec = buildSpecification(title, status);
-        Page<Book> books = bookRepository.findAll(spec, PageRequest.of(page, size));
+        Page<Book> books = bookRepository.findAll(spec,
+                PageRequest.of(page, size, SortSpec.parse(sort, SORTABLE)));
         return books.map(this::toResponse);
     }
 

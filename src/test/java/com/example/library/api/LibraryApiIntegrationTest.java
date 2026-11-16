@@ -408,6 +408,73 @@ class LibraryApiIntegrationTest {
                 .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("status")));
     }
 
+    // ---- FE6 (TFE6.3): sort per colonna ----------------------------------------
+
+    @Test
+    void booksSortByTitle_ritornaPagineOrdinate() throws Exception {
+        String u = unique("BS");
+        createBook(u + " Gamma", "AVAILABLE");
+        createBook(u + " Alfa", "AVAILABLE");
+        createBook(u + " Beta", "AVAILABLE");
+
+        JsonNode desc = getJson("/api/books?title=" + u + "&sort=title,desc");
+        assertThat(desc.get("totalElements").asInt()).isEqualTo(3);
+        assertThat(desc.get("content").get(0).get("title").asText()).isEqualTo(u + " Gamma");
+        assertThat(desc.get("content").get(1).get("title").asText()).isEqualTo(u + " Beta");
+        assertThat(desc.get("content").get(2).get("title").asText()).isEqualTo(u + " Alfa");
+
+        // senza direzione esplicita: default asc
+        JsonNode asc = getJson("/api/books?title=" + u + "&sort=title");
+        assertThat(asc.get("content").get(0).get("title").asText()).isEqualTo(u + " Alfa");
+    }
+
+    @Test
+    void membersSortByLastName_ritornaPagineOrdinate() throws Exception {
+        String u = unique("MS");
+        createMember("A", u + " Zeta", null);
+        createMember("B", u + " Alpha", null);
+        createMember("C", u + " Middle", null);
+
+        JsonNode page = getJson("/api/members?lastName=" + u + "&sort=lastName,asc");
+        assertThat(page.get("totalElements").asInt()).isEqualTo(3);
+        assertThat(page.get("content").get(0).get("lastName").asText()).isEqualTo(u + " Alpha");
+        assertThat(page.get("content").get(1).get("lastName").asText()).isEqualTo(u + " Middle");
+        assertThat(page.get("content").get(2).get("lastName").asText()).isEqualTo(u + " Zeta");
+    }
+
+    @Test
+    void loansSortByDueDate_ritornaPagineOrdinate() throws Exception {
+        String u = unique("LS");
+        long m1 = createMember(u + " M1", "Rossi", null);
+        long m2 = createMember(u + " M2", "Rossi", null);
+        long b1 = createBook(u + " Libro1", "AVAILABLE");
+        long b2 = createBook(u + " Libro2", "AVAILABLE");
+        long earlyId = createLoan(b1, m1, TODAY.minusDays(30), TODAY.minusDays(20));
+        long lateId = createLoan(b2, m2, TODAY.minusDays(30), TODAY.plusDays(20));
+
+        JsonNode page = getJson("/api/loans?status=PENDING&size=200&sort=dueDate,asc");
+        List<Long> ids = new java.util.ArrayList<>();
+        page.get("content").forEach(n -> ids.add(n.get("id").asLong()));
+        assertThat(ids).contains(earlyId, lateId);
+        assertThat(ids.indexOf(earlyId)).isLessThan(ids.indexOf(lateId));
+    }
+
+    @Test
+    void booksSortCampoInvalido400() throws Exception {
+        mockMvc.perform(get("/api/books?sort=isbn,asc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("isbn")));
+    }
+
+    @Test
+    void loansSortDirezioneInvalida400() throws Exception {
+        mockMvc.perform(get("/api/loans?sort=dueDate,mega"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("asc")));
+    }
+
     @Test
     void loansAliasDeprecatoRimosso() throws Exception {
         // T5.4: l'alias GET /api/loans/member/{name} è stato rimosso in M5

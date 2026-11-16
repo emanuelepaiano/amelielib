@@ -13,6 +13,7 @@ import { Badge } from '../components/ui/badge'
 import { Button } from '../components/ui/button'
 import { Dialog, DialogBody, DialogFoot, DialogHead, Field, FieldRow } from '../components/ui/dialog'
 import { EmptyRow, Table, TBody, Td, Th, THead, Tr } from '../components/ui/table'
+import { SortableTh, type SortState } from '../components/ui/sortable-th'
 import { Pagination } from '../components/ui/pagination'
 import { Input } from '../components/ui/input'
 import { Select } from '../components/ui/select'
@@ -34,6 +35,7 @@ export function MembersPage() {
   const [nameInput, setNameInput] = useState('')
   const [firstName, setFirstName] = useState('')
   const [active, setActive] = useState<ActiveFilter>('ALL')
+  const [sort, setSort] = useState<SortState | null>(null)
   const [page, setPage] = useState(0)
 
   const [editor, setEditor] = useState<{ mode: 'create' } | { mode: 'edit'; member: Member } | null>(null)
@@ -48,9 +50,20 @@ export function MembersPage() {
     return () => clearTimeout(t)
   }, [nameInput])
 
+  // FE6: ciclo asc → desc → nessuno; al cambio di ordine azzera la pagina
+  const cycleSort = (field: string) => {
+    setPage(0)
+    setSort(prev => {
+      if (!prev || prev.field !== field) return { field, dir: 'asc' }
+      if (prev.dir === 'asc') return { field, dir: 'desc' }
+      return null
+    })
+  }
+
   const { data, isPending, isError, error } = useMembers({
     firstName: firstName || undefined,
     active: active === 'ALL' ? undefined : active === 'true',
+    sort: sort ? `${sort.field},${sort.dir}` : undefined,
     page,
     size: MEMBER_PAGE_SIZE
   })
@@ -119,10 +132,10 @@ export function MembersPage() {
           <THead>
             <Tr>
               <Th className="w-14 hidden mob:table-cell">ID</Th>
-              <Th>Nome</Th>
+              <SortableTh label="Nome" field="firstName" sort={sort} onSort={cycleSort} />
               <Th className="hidden mob:table-cell">Email</Th>
-              <Th className="hidden mob:table-cell">Registrato</Th>
-              <Th>Stato</Th>
+              <SortableTh label="Registrato" field="registrationDate" sort={sort} onSort={cycleSort} className="hidden mob:table-cell" />
+              <SortableTh label="Stato" field="active" sort={sort} onSort={cycleSort} />
               <Th className="w-[170px]" />
             </Tr>
           </THead>

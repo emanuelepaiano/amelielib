@@ -24,17 +24,19 @@ public class LoanController {
         this.loanService = loanService;
     }
 
-    // T2.4/T2.6: GET /api/loans?status=&overdue=&q=&page=&size=
+    // T2.4/T2.6: GET /api/loans?status=&overdue=&q=&sort=&page=&size=
     // FE5 (S17): q = ricerca (sottoset, case-insensitive) su titolo/autore del libro o nome/cognome dell'iscritto
-    @Operation(summary = "Elenco prestiti (paginato)", description = "Filtri: status (PENDING, RETURNED), overdue=true (solo PENDING con dueDate nel passato), q (sottoset case-insensitive su titolo/autore del libro o nome/cognome dell'iscritto). Parametri di pagina: page (default 0), size (default 10).")
+    // FE6 (TFE6.1): sort = "campo" oppure "campo,asc|desc" (campi: id, checkoutDate, dueDate, returnDate, status)
+    @Operation(summary = "Elenco prestiti (paginato)", description = "Filtri: status (PENDING, RETURNED), overdue=true (solo PENDING con dueDate nel passato), q (sottoset case-insensitive su titolo/autore del libro o nome/cognome dell'iscritto). Ordine: sort=campo oppure sort=campo,asc|desc (campi: id, checkoutDate, dueDate, returnDate, status; campo non ordinabile → 400). Parametri di pagina: page (default 0), size (default 10).")
     @GetMapping
     public ResponseEntity<Page<LoanResponse>> getAllLoans(
             @RequestParam(required = false) LoanStatus status,
             @RequestParam(required = false) Boolean overdue,
             @RequestParam(required = false) String q,
+            @RequestParam(required = false) String sort,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
-        return ResponseEntity.ok(loanService.findAll(status, overdue, q, page, size));
+        return ResponseEntity.ok(loanService.findAll(status, overdue, q, page, size, sort));
     }
 
     // GET /api/loans/{id} - singolo prestito per ID

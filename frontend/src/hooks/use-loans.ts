@@ -14,6 +14,8 @@ export interface LoanFilters {
   overdue?: boolean
   /** `q`: ricerca per titolo/autore del libro o nome/cognome dell'iscritto. */
   query?: string
+  /** FE6: ordinamento (parametro `sort` dell'API, es. "dueDate,asc"). */
+  sort?: string
   page: number
   size: number
 }
@@ -23,11 +25,14 @@ export function useLoans(filters: LoanFilters) {
   if (filters.status) params.set('status', filters.status)
   if (filters.overdue) params.set('overdue', 'true')
   if (filters.query) params.set('q', filters.query)
+  if (filters.sort) params.set('sort', filters.sort)
   params.set('page', String(filters.page))
   params.set('size', String(filters.size))
   return useQuery({
     queryKey: ['loans', filters],
-    queryFn: () => api<LoanPage>(`/api/loans?${params.toString()}`)
+    queryFn: () => api<LoanPage>(`/api/loans?${params.toString()}`),
+    // durante il caricamento di una nuova pagina mantiene i dati precedenti
+    placeholderData: (prev) => prev
   })
 }
 

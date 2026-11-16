@@ -25,15 +25,17 @@ public class BookController {
         this.bookService = bookService;
     }
 
-    // GET /api/books?title=&status=&page=&size= - elenco (paginato) di libri
-    @Operation(summary = "Elenco libri (paginato)", description = "Filtri: title (sottoset, case-insensitive), status. Parametri di pagina: page (default 0), size (default 10).")
+    // GET /api/books?title=&status=&sort=&page=&size= - elenco (paginato) di libri
+    // FE6 (TFE6.1): sort = "campo" oppure "campo,asc|desc" (campi: title, author, publishedDate, status)
+    @Operation(summary = "Elenco libri (paginato)", description = "Filtri: title (sottoset, case-insensitive), status. Ordine: sort=campo oppure sort=campo,asc|desc (campi: title, author, publishedDate, status; campo non ordinabile → 400). Parametri di pagina: page (default 0), size (default 10).")
     @GetMapping
     public ResponseEntity<Page<BookResponse>> getAllBooks(
             @RequestParam(required = false) String title,
             @RequestParam(required = false) BookStatus status,
+            @RequestParam(required = false) String sort,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
-        return ResponseEntity.ok(bookService.findAll(title, status, page, size));
+        return ResponseEntity.ok(bookService.findAll(title, status, page, size, sort));
     }
 
     // GET /api/books/{id} - singolo libro per ID
