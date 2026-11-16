@@ -1,4 +1,5 @@
 import { clearSession, getSession } from './auth'
+import { getStoredLang, translate } from '../i18n'
 
 /**
  * Errore API: `status` è il codice HTTP (0 = server irraggiungibile).
@@ -44,7 +45,7 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
       }
     })
   } catch {
-    throw new ApiError(0, 'Impossibile raggiungere il server. Il backend è attivo?')
+    throw new ApiError(0, translate(getStoredLang(), 'api.unreachable'))
   }
 
   if (res.status === 204) return undefined as T
@@ -58,7 +59,7 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
 
   if (!res.ok) {
     if (res.status === 401) onUnauthorized(path)
-    throw new ApiError(res.status, data?.message ?? `Errore ${res.status}`)
+    throw new ApiError(res.status, data?.message ?? translate(getStoredLang(), 'api.errorStatus', { status: res.status }))
   }
   return data as T
 }

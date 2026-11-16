@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { cn } from '../../lib/cn'
+import { useI18n } from '../../i18n'
 import { Button } from './button'
 import { IconX } from '../icons'
 
@@ -65,6 +66,7 @@ export function DialogHead({
   danger?: boolean
   onClose: () => void
 }) {
+  const { t } = useI18n()
   return (
     <div
       className={cn(
@@ -73,7 +75,7 @@ export function DialogHead({
       )}
     >
       <h3 className="text-[15px] font-bold">{title}</h3>
-      <Button variant="ghost" onClick={onClose} aria-label="Chiudi">
+      <Button variant="ghost" onClick={onClose} aria-label={t('common.close')}>
         <IconX size={15} />
       </Button>
     </div>

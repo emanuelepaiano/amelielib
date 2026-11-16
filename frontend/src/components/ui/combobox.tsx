@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { cn } from '../../lib/cn'
+import { useI18n } from '../../i18n'
 import { IconX } from '../icons'
 
 /** Numero massimo di risultati mostrati nel dropdown. */
@@ -17,6 +18,7 @@ export interface ComboboxProps<T> {
   filterText: (item: T, query: string) => boolean
   placeholder?: string
   loading?: boolean
+  /** Testo dello stato vuoto (default: `common.noResults` tradotto). */
   emptyText?: string
   className?: string
   /** aria-label dell'input. */
@@ -37,10 +39,11 @@ export function Combobox<T>({
   filterText,
   placeholder,
   loading = false,
-  emptyText = 'Nessun risultato',
+  emptyText,
   className,
   ...aria
 }: ComboboxProps<T>) {
+  const { t } = useI18n()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [activeIndex, setActiveIndex] = useState(0)
@@ -123,7 +126,7 @@ export function Combobox<T>({
       {selected && !open ? (
         <button
           type="button"
-          aria-label="Azzera"
+          aria-label={t('common.clear')}
           className="absolute right-2 top-1/2 -translate-y-1/2 text-faint hover:text-fg"
           onClick={() => {
             onClear?.()
@@ -143,9 +146,9 @@ export function Combobox<T>({
           )}
         >
           {showLoading ? (
-            <li className="px-3 py-2 text-[13px] text-muted">Caricamento…</li>
+            <li className="px-3 py-2 text-[13px] text-muted">{t('common.loading')}</li>
           ) : visible.length === 0 ? (
-            <li className="px-3 py-2 text-[13px] text-muted">{emptyText}</li>
+            <li className="px-3 py-2 text-[13px] text-muted">{emptyText ?? t('common.noResults')}</li>
           ) : (
             visible.map((item, i) => (
               <li

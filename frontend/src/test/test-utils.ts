@@ -2,10 +2,11 @@ import { render, type RenderOptions } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ReactNode, createElement } from 'react'
 import { ToastProvider } from '../lib/toast'
+import { I18nProvider } from '../i18n'
 
 /**
  * Render helper: avvolge i componenti con QueryClient (no retry per test
- * deterministici) e ToastProvider, come nell'app.
+ * deterministici), I18nProvider (FE10: default italiano) e ToastProvider, come nell'app.
  */
 export function renderWithProviders(ui: ReactNode, options?: RenderOptions) {
   const queryClient = new QueryClient({
@@ -17,7 +18,7 @@ export function renderWithProviders(ui: ReactNode, options?: RenderOptions) {
     createElement(
       QueryClientProvider,
       { client: queryClient },
-      createElement(ToastProvider, null, ui)
+      createElement(I18nProvider, null, createElement(ToastProvider, null, ui))
     ),
     options
   )

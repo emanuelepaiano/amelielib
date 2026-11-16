@@ -244,7 +244,7 @@ FE6 ordini ──► FE7 copie ──► FE8 lingua ──► FE9 login ──�
 
 ## Fase v1.1 — Evoluzioni richieste a S18 (FE6–FE10)
 
-> Stato: **🔄 in corso** — FE6 (S19), FE7 (S20), FE8 (S21) e FE9 (S22) chiuse; FE10 in backlog. Regime identico alle milestone precedenti: branch `features/implementazione_feX` staccato da `develop`, commit solo lì, merge in `develop` solo a criteri di accettazione verificati, `PROGRESS.md` aggiornato a fine sessione. Queste milestone cambiano l'API (nuovi campi/endpoint) → a chiusura si tagga **`v1.1.0`** su `develop`.
+> Stato: **COMPLETATA** — FE6 (S19), FE7 (S20), FE8 (S21), FE9 (S22) e FE10 (S23) chiuse; **tag `v1.1.0`** su `develop`. Regime identico alle milestone precedenti: branch `features/implementazione_feX` staccato da `develop`, commit solo lì, merge in `develop` solo a criteri di accettazione verificati, `PROGRESS.md` aggiornato a fine sessione. Queste milestone cambiano l'API (nuovi campi/endpoint) → a chiusura si tagga **`v1.1.0`** su `develop`.
 
 **Ordine consigliato e razionale**: FE6 (ordini, pura) → FE7 (copie, dominio) → FE8 (lingua, stesso modello di FE7) → FE9 (login, trasversale) → FE10 (i18n, tocca tutte le stringhe UI inclusa la login).
 
@@ -326,17 +326,19 @@ FE6 ordini ──► FE7 copie ──► FE8 lingua ──► FE9 login ──�
 
 **Obiettivo**: UI multilingua (IT/EN) con selettore di lingua; tutte le stringhe per l'utente esternalizzate.
 
-- [ ] **TFE10.1**: approccio — i18next (o contesto in-house leggero) con `it.json`/`en.json`; selettore IT/EN nella top bar; scelta persistita in `localStorage`; default italiano.
-- [ ] **TFE10.2**: estrazione di tutte le stringhe UI (sidebar, pagine, form, toast, stati vuoti, paginazione) inclusa la schermata login di FE9; date che rispettano la locale (`format.ts` esistente).
-- [ ] **TFE10.3**: test (cambio lingua che cambia le label; default `it`) + README (come aggiungere una lingua).
+- [x] **TFE10.1**: approccio — contesto in-house leggero (scelta documentata in `PROGRESS.md`, senza dipendenza i18next) con `it.json`/`en.json` in `frontend/src/i18n/`; `I18nProvider` + hook `useI18n()` (`t(key, params?)` con interpolazione `{{…}}`); selettore IT/EN nella topbar; scelta persistita in `localStorage` (`lib-lang`); default italiano ✅ S23
+- [x] **TFE10.2**: estrazione di tutte le stringhe UI (sidebar, topbar, pagine, form, dialog, toast, stati vuoti, paginazione, selettore) inclusa la schermata login di FE9; date che rispettano la locale (`fmtDate(iso, lang)` in `format.ts`: `it-IT`/`en-GB` day-first); messaggi fallback del wrapper `api.ts` nella lingua persistita ✅ S23
+- [x] **TFE10.3**: test (cambio lingua che cambia le label, default `it`, persistenza, interpolazione; `i18n.test.tsx` + caso locale in `format.test.ts`) + README (sezione "Lingua dell'interfaccia" con procedura per aggiungere una lingua) ✅ S23
 
 **Criteri di accettazione**
-- [ ] Il selettore IT/EN cambia tutte le label della UI (nessuna stringa hardcoded nei componenti)
-- [ ] `npm test` + build verdi
+- [x] Il selettore IT/EN cambia tutte le label della UI (nessuna stringa hardcoded nei componenti — verificato con grep: restano solo stringhe in test, commenti e tipi generati)
+- [x] `npm test` (56 test) + build verdi
+
+> **Milestone FE10: CHIUSA** (S23, 2026-11-16: i18n in-house senza dipendenze — dizionari `it.json`/`en.json` (chiavi tipate da `it.json`), `I18nProvider` + `useI18n()`, selettore in topbar, scelta persistita (`lib-lang`, default `it`), date `it-IT`/`en-GB`; tutte le stringhe UI esternalizzate (pagine, sidebar, topbar, dialog, toasts, paginazione, login); `npm test` 56/56 + build verdi; topbar: nome utente dalla sessione al posto del nome hardcoded del mockup.)
 
 **Dipendenze**: FE9 (anche la schermata login va tradotta). **Stima**: 2 sessioni.
 
-> **Chiusura fase**: a FE6–FE10 completi → **release `v1.1.0`** (tag su `develop`, allineamento finale README/AGENTS/PROGRESS, rebuild Docker con verifica).
+> **Chiusura fase: ESEGUITA (S23)** — FE6–FE10 completi → **release `v1.1.0`**: tag `v1.1.0` su `develop`, versione pom `1.1.0`, README/AGENTS/PROGRESS allineati, `mvn -DskipTests package` + rebuild Docker verificata.
 
 ---
 

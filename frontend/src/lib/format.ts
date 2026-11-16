@@ -19,9 +19,18 @@ export function addDaysISO(days: number): string {
   return toISO(d)
 }
 
-/** Formatta yyyy-MM-dd come gg/mm/aaaa; null/undef → "—". */
-export function fmtDate(iso: string | null | undefined): string {
+/**
+ * Formatta una data ISO-8601 (yyyy-MM-dd) secondo la locale UI (FE10):
+ * `it` → gg/mm/aaaa, `en` → gg/mm/aaaa (en-GB, day-first per coerenza).
+ * Null/undef → "—".
+ */
+export function fmtDate(iso: string | null | undefined, locale: 'it' | 'en' = 'it'): string {
   if (!iso) return '—'
-  const [y, m, d] = iso.split('-')
-  return `${d}/${m}/${y}`
+  const [y, m, d] = iso.split('-').map(Number)
+  const date = new Date(Date.UTC(y, m - 1, d))
+  return new Intl.DateTimeFormat(locale === 'it' ? 'it-IT' : 'en-GB', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric'
+  }).format(date)
 }

@@ -8,6 +8,7 @@ import {
 import { ApiError } from '../lib/api'
 import { useToast } from '../lib/toast'
 import { fmtDate } from '../lib/format'
+import { useI18n } from '../i18n'
 import { useMembers, useMemberMutations, MEMBER_PAGE_SIZE, type Member, type MemberReq } from '../hooks/use-members'
 import { Badge } from '../components/ui/badge'
 import { Button } from '../components/ui/button'
@@ -26,8 +27,10 @@ type ActiveFilter = 'ALL' | 'true' | 'false'
  * delete con conferma (400 se prestiti in corso).
  * Nota API v1.0.0: PUT aggiorna nome/cognome/email/telefono; lo stato attivo
  * non è modificabile via API (nato attivo, resta immutato).
+ * FE10: tutte le stringhe per l'utente vengono dai dizionari i18n (it/en).
  */
 export function MembersPage() {
+  const { t, lang } = useI18n()
   const { toast } = useToast()
   const mutations = useMemberMutations()
   const formRef = useRef<MemberFormHandle>(null)
@@ -43,11 +46,11 @@ export function MembersPage() {
 
   // Debounce della ricerca (300 ms), azzera la pagina
   useEffect(() => {
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       setFirstName(nameInput.trim())
       setPage(0)
     }, 300)
-    return () => clearTimeout(t)
+    return () => clearTimeout(timer)
   }, [nameInput])
 
   // FE6: ciclo asc → desc → nessuno; al cambio di ordine azzera la pagina
@@ -78,13 +81,13 @@ export function MembersPage() {
   useEffect(() => {
     if (isError) {
       if (!erroredRef.current) {
-        toast('Errore', (error as ApiError | undefined)?.message ?? 'Impossibile caricare gli iscritti.', 'error')
+        toast(t('common.error'), (error as ApiError | undefined)?.message ?? t('members.loadError'), 'error')
         erroredRef.current = true
       }
     } else {
       erroredRef.current = false
     }
-  }, [isError, error, toast])
+  }, [isError, error, toast, t])
 
   useEffect(() => {
     if (page > totalPages - 1) setPage(totalPages - 1)
@@ -103,9 +106,9 @@ export function MembersPage() {
             <Input
               value={nameInput}
               onChange={e => setNameInput(e.target.value)}
-              placeholder="Cerca per nome…"
+              placeholder={t('members.searchPlaceholder')}
               className="pl-[34px]"
-              aria-label="Cerca per nome"
+              aria-label={t('members.searchAria')}
             />
           </div>
           <Select
@@ -115,15 +118,15 @@ export function MembersPage() {
               setPage(0)
             }}
             className="w-[160px]"
-            aria-label="Filtra per stato"
+            aria-label={t('members.statusFilterAria')}
           >
-            <option value="ALL">Tutti</option>
-            <option value="true">Attivi</option>
-            <option value="false">Inattivi</option>
+            <option value="ALL">{t('members.filterAll')}</option>
+            <option value="true">{t('members.filterActive')}</option>
+            <option value="false">{t('members.filterInactive')}</option>
           </Select>
         </div>
         <Button onClick={() => setEditor({ mode: 'create' })}>
-          <IconPlus size={14} /> Nuovo iscritto
+          <IconPlus size={14} /> {t('members.newMember')}
         </Button>
       </div>
 
@@ -131,19 +134,19 @@ export function MembersPage() {
         <Table>
           <THead>
             <Tr>
-              <Th className="w-14 hidden mob:table-cell">ID</Th>
-              <SortableTh label="Nome" field="firstName" sort={sort} onSort={cycleSort} />
-              <Th className="hidden mob:table-cell">Email</Th>
-              <SortableTh label="Registrato" field="registrationDate" sort={sort} onSort={cycleSort} className="hidden mob:table-cell" />
-              <SortableTh label="Stato" field="active" sort={sort} onSort={cycleSort} />
+              <Th className="w-14 hidden mob:table-cell">{t('common.id')}</Th>
+              <SortableTh label={t('members.thName')} field="firstName" sort={sort} onSort={cycleSort} />
+              <Th className="hidden mob:table-cell">{t('members.thEmail')}</Th>
+              <SortableTh label={t('members.thRegistered')} field="registrationDate" sort={sort} onSort={cycleSort} className="hidden mob:table-cell" />
+              <SortableTh label={t('members.thStatus')} field="active" sort={sort} onSort={cycleSort} />
               <Th className="w-[170px]" />
             </Tr>
           </THead>
           <TBody>
             {isPending ? (
-              <EmptyRow message="Caricamento…" />
+              <EmptyRow message={t('common.loading')} />
             ) : rows.length === 0 ? (
-              <EmptyRow message="Nessun iscritto corrisponde ai filtri" />
+              <EmptyRow message={t('members.empty')} />
             ) : (
               rows.map(member => (
                 <Tr key={member.id}>
@@ -152,10 +155,10 @@ export function MembersPage() {
                     {member.firstName} {member.lastName}
                   </Td>
                   <Td className="hidden mob:table-cell">{member.email ?? '—'}</Td>
-                  <Td className="mono hidden mob:table-cell">{fmtDate(member.registrationDate)}</Td>
+                  <Td className="mono hidden mob:table-cell">{fmtDate(member.registrationDate, lang)}</Td>
                   <Td>
                     <Badge variant={member.active ? 'green' : 'slate'}>
-                      {member.active ? 'Attivo' : 'Inattivo'}
+                      {member.active ? t('common.status.active') : t('common.status.inactive')}
                     </Badge>
                   </Td>
                   <Td className="text-right">
@@ -163,12 +166,12 @@ export function MembersPage() {
                       <Button
                         variant="outline"
                         size="sm"
-                        title="Modifica"
+                        title={t('common.edit')}
                         onClick={() => setEditor({ mode: 'edit', member })}
                       >
-                        <IconPencil size={13} /> <span className="hidden mob:inline">Modifica</span>
+                        <IconPencil size={13} /> <span className="hidden mob:inline">{t('common.edit')}</span>
                       </Button>
-                      <Button variant="ghost" size="sm" title="Elimina" onClick={() => setDeleting(member)}>
+                      <Button variant="ghost" size="sm" title={t('common.delete')} onClick={() => setDeleting(member)}>
                         <IconTrash size={13} />
                       </Button>
                     </div>
@@ -192,7 +195,7 @@ export function MembersPage() {
       {/* Dialog create/edit */}
       <Dialog open={editor !== null} onClose={() => setEditor(null)}>
         <DialogHead
-          title={editor?.mode === 'edit' ? 'Modifica iscritto' : 'Nuovo iscritto'}
+          title={editor?.mode === 'edit' ? t('members.editDialog') : t('members.newMember')}
           onClose={() => setEditor(null)}
         />
         {editor ? (
@@ -202,15 +205,16 @@ export function MembersPage() {
             initial={editor.mode === 'edit' ? editor.member : undefined}
             onSubmit={payload => {
               const isEdit = editor.mode === 'edit'
+              const name = `${payload.firstName} ${payload.lastName}`
               const opts = {
                 onSuccess: () => {
                   toast(
-                    isEdit ? 'Iscritto aggiornato' : 'Iscritto registrato',
-                    `${payload.firstName} ${payload.lastName}${isEdit ? ' modificato.' : ' è attivo (data di oggi).'}`
+                    isEdit ? t('members.updatedToast') : t('members.createdToast'),
+                    isEdit ? t('members.updatedMsg', { name }) : t('members.createdMsg', { name })
                   )
                   setEditor(null)
                 },
-                onError: (e: unknown) => toast('Errore', errMsg(e), 'error')
+                onError: (e: unknown) => toast(t('common.error'), errMsg(e, t('common.unexpected')), 'error')
               }
               if (isEdit && editor.member.id !== undefined) {
                 mutations.update.mutate({ id: editor.member.id, member: payload }, opts)
@@ -222,26 +226,27 @@ export function MembersPage() {
         ) : null}
         <DialogFoot>
           <Button variant="outline" onClick={() => setEditor(null)}>
-            Annulla
+            {t('common.cancel')}
           </Button>
           <Button disabled={saving} onClick={() => formRef.current?.submit()}>
-            {editor?.mode === 'edit' ? 'Salva' : 'Registra'}
+            {editor?.mode === 'edit' ? t('members.save') : t('members.register')}
           </Button>
         </DialogFoot>
       </Dialog>
 
       {/* Conferma delete (danger) */}
       <Dialog open={deleting !== null} onClose={() => setDeleting(null)} danger>
-        <DialogHead title="Eliminare l'iscritto?" danger onClose={() => setDeleting(null)} />
+        <DialogHead title={t('members.deleteTitle')} danger onClose={() => setDeleting(null)} />
         <DialogBody>
           <p className="text-[13.5px]">
-            Stai per eliminare <b>{deleting?.firstName} {deleting?.lastName}</b>. Questa azione non può essere
-            annullata.
+            {t('members.deleteBodyStart')}
+            <b>{deleting?.firstName} {deleting?.lastName}</b>
+            {t('members.deleteBodyEnd')}
           </p>
         </DialogBody>
         <DialogFoot>
           <Button variant="outline" onClick={() => setDeleting(null)}>
-            Annulla
+            {t('common.cancel')}
           </Button>
           <Button
             variant="danger"
@@ -252,23 +257,23 @@ export function MembersPage() {
               mutations.remove.mutate(member.id, {
                 onSuccess: () => {
                   setDeleting(null)
-                  toast('Iscritto eliminato', `${member.firstName} ${member.lastName} rimosso.`)
+                  toast(t('members.deletedToast'), t('members.deletedMsg', { name: `${member.firstName} ${member.lastName}` }))
                 },
                 onError: e => {
                   const err = e as ApiError
                   if (err.status === 400) {
-                    toast('Impossibile eliminare', err.message, 'error')
+                    toast(t('common.impossibleDelete'), err.message, 'error')
                   } else if (err.status === 404) {
                     setDeleting(null)
-                    toast('Iscritto non trovato', "L'iscritto non esiste più.", 'error')
+                    toast(t('members.notFoundToast'), t('members.notFoundMsg'), 'error')
                   } else {
-                    toast('Errore', errMsg(e), 'error')
+                    toast(t('common.error'), errMsg(e, t('common.unexpected')), 'error')
                   }
                 }
               })
             }}
           >
-            {mutations.remove.isPending ? 'Eliminazione…' : 'Elimina'}
+            {mutations.remove.isPending ? t('common.deleting') : t('common.delete')}
           </Button>
         </DialogFoot>
       </Dialog>
@@ -283,6 +288,7 @@ export interface MemberFormHandle {
 /** Form iscritto: create/edit (nome, cognome, email, telefono). */
 const MemberForm = forwardRef<MemberFormHandle, { initial?: Member; onSubmit: (payload: MemberReq) => void }>(
   function MemberForm({ initial, onSubmit }, ref) {
+    const { t } = useI18n()
     const { toast } = useToast()
     const [firstName, setFirstName] = useState(initial?.firstName ?? '')
     const [lastName, setLastName] = useState(initial?.lastName ?? '')
@@ -295,11 +301,11 @@ const MemberForm = forwardRef<MemberFormHandle, { initial?: Member; onSubmit: (p
         const ln = lastName.trim()
         const em = email.trim()
         if (!fn || !ln || !em) {
-          toast('Dati mancanti', 'Nome, cognome ed email sono obbligatori (validazione 400).', 'error')
+          toast(t('common.missingData'), t('members.fMissingMsg'), 'error')
           return
         }
         if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) {
-          toast('Email non valida', 'Formato email non corretto (validazione 400).', 'error')
+          toast(t('members.fInvalidEmailTitle'), t('members.fInvalidEmailMsg'), 'error')
           return
         }
         onSubmit({
@@ -314,29 +320,29 @@ const MemberForm = forwardRef<MemberFormHandle, { initial?: Member; onSubmit: (p
     return (
       <DialogBody>
         <FieldRow>
-          <Field label="Nome" required>
+          <Field label={t('members.fName')} required>
             <Input value={firstName} onChange={e => setFirstName(e.target.value)} />
           </Field>
-          <Field label="Cognome" required>
+          <Field label={t('members.fLastName')} required>
             <Input value={lastName} onChange={e => setLastName(e.target.value)} />
           </Field>
         </FieldRow>
-        <Field label="Email" required>
+        <Field label={t('members.fEmail')} required>
           <Input
             type="email"
             value={email}
             onChange={e => setEmail(e.target.value)}
-            placeholder="nome.cognome@esempio.it"
+            placeholder={t('members.fEmailPh')}
           />
         </Field>
-        <Field label="Telefono">
-          <Input value={phone} onChange={e => setPhone(e.target.value)} placeholder="+39 …" />
+        <Field label={t('members.fPhone')}>
+          <Input value={phone} onChange={e => setPhone(e.target.value)} placeholder={t('members.fPhonePh')} />
         </Field>
       </DialogBody>
     )
   }
 )
 
-function errMsg(e: unknown): string {
-  return e instanceof Error ? e.message : 'Errore imprevisto'
+function errMsg(e: unknown, fallback: string): string {
+  return e instanceof Error ? e.message : fallback
 }

@@ -5,7 +5,7 @@
 
 ## 1. Contesto
 
-**spring-controller** è un'API REST Spring Boot che gestisce una biblioteca: libri, iscritti (members) e prestiti (loans). Stato attuale: **🟢 API v1.0.0 + Frontend 1.0.0, fase v1.1 in corso** (M0–M5 chiuse, tag `v1.0.0` su `develop`; fase Frontend FE1–FE5 completata; **FE6** ordini per colonna, **FE7** copie per libro, **FE8** lingua del libro e **FE9** login chiuse in S19–S22; FE10 i18n in backlog): API compilabile, testata e deployata in Docker; SPA React in `frontend/` servita dallo stesso jar in produzione (same origin, zero CORS).
+**spring-controller** è un'API REST Spring Boot che gestisce una biblioteca: libri, iscritti (members) e prestiti (loans). Stato attuale: **🟢 API + Frontend v1.1.0, fase v1.1 chiusa (tag `v1.1.0` su `develop`)** (M0–M5 chiuse in S3–S11 con tag `v1.0.0`; fase Frontend FE1–FE5 completata in S13–S17; fase v1.1: **FE6** ordini per colonna, **FE7** copie per libro, **FE8** lingua del libro, **FE9** login e **FE10** i18n IT/EN chiuse in S19–S23): API compilabile, testata e deployata in Docker; SPA React in `frontend/` servita dallo stesso jar in produzione (same origin, zero CORS).
 
 ## 2. Stack
 
@@ -15,9 +15,9 @@
 | Spring Boot | 3.2.5 | web + data-jpa + validation + actuator |
 | Database | H2 | file-based `jdbc:h2:file:./data/librarydb` (Docker volume `library-data`); in-memory nei test |
 | Documentazione API | springdoc-openapi 2.5.0 | Swagger UI su `/swagger-ui.html`, spec su `/v3/api-docs` (unica sorgente di verità) |
-| Test | spring-boot-starter-test + JaCoCo | 118 test backend (51 frontend); gate ≥ 80% line coverage sui service |
+| Test | spring-boot-starter-test + JaCoCo | 118 test backend (56 frontend); gate ≥ 80% line coverage sui service |
 | Build/Deploy | Maven, Docker | jar via spring-boot-maven-plugin; `Dockerfile` multi-stage + `docker-compose.yml` (servizio singolo, healthcheck) |
-| Frontend | Vite 6 + React 18 + TS | SPA in `frontend/`; Tailwind CSS + shadcn/ui; TanStack Query; client tipizzato da `/v3/api-docs`; Vitest + Testing Library; in produzione impacchettata nel jar (`classpath:/static`) |
+| Frontend | Vite 6 + React 18 + TS | SPA in `frontend/`; Tailwind CSS + shadcn/ui; TanStack Query; client tipizzato da `/v3/api-docs`; i18n IT/EN in-house (`src/i18n/`, nessuna dipendenza aggiuntiva, FE10); Vitest + Testing Library; in produzione impacchettata nel jar (`classpath:/static`) |
 
 Assenze note (opzioni future, non bloccanti): CI (T5.5), PostgreSQL/Flyway, test in Docker.
 
@@ -33,7 +33,7 @@ src/main/java/com/example/library/
 ├── dto/                        # record di richiesta/risposta (i controller non espongono entità JPA)
 ├── exception/                  # ResourceNotFoundException, BusinessException, UnauthorizedException (FE9), GlobalExceptionHandler
 └── controller/                 # 4 classi @RestController (annotazioni @Operation/@Tag per springdoc)
-frontend/                      # SPA (Vite + React + TS, Tailwind, TanStack Query) — FE1–FE9 (login, guard rotte)
+frontend/                      # SPA (Vite + React + TS, Tailwind, TanStack Query) — FE1–FE10 (login, guard rotte, i18n IT/EN: `src/i18n/` + selettore in topbar)
 src/main/resources/
 └── application.properties
 src/test/java/com/example/library/   # unit service, slice repository, integrazione API (118 test)
@@ -42,7 +42,7 @@ Dockerfile, docker-compose.yml       # deploy single container (healthcheck + vo
 
 Flusso: Controller → Service → Repository → H2. Entità: `Book`, `Member`, `Loan`; i prestiti riferiscono `bookId`/`memberId` (S8) e `LoanResponse` è arricchito con titolo/nome + campo `overdue`. La spec OpenAPI è generata da springdoc; `swagger.yaml` e `docs.html` sono stati eliminati in S11.
 
-## 4. Mappa API completa (v1.0.0)
+## 4. Mappa API completa (v1.1.0)
 
 | Metodo | Endpoint | Note |
 |---|---|---|
@@ -73,13 +73,13 @@ Flusso: Controller → Service → Repository → H2. Entità: `Book`, `Member`,
 ```bash
 mvn spring-boot:run        # avvio locale, http://localhost:8080
 mvn test                   # 118 test; `mvn verify` aggiunge il gate JaCoCo (≥ 80% sui service)
-mvn -DskipTests package    # jar eseguibile target/spring-controller-1.0.0.jar
+mvn -DskipTests package    # jar eseguibile target/spring-controller-1.1.0.jar
 docker compose up --build  # API completa in container, health su /actuator/health
 ```
 
 ## 6. Stato del codice — nota critica
 
-Stato **🟢 API v1.0.0 + Frontend 1.0.0, fase v1.1 in corso (FE6–FE9 chiuse; FE10 in backlog)** (M0–M5 chiuse in S3–S11, fase Frontend FE1–FE5 completata in S13–S17, FE6 in S19, FE7 in S20, FE8 in S21, FE9 chiusa in S22): backend **118 test** verdi (`mvn verify`, gate JaCoCo OK; la suite usa `app.auth.enabled=false` nella config di test, i test FE9 abilitano il filtro esplicitamente), frontend **51 test** verdi (Vitest + Testing Library), build `tsc && vite build` verde; `docker compose up --build` funzionante con health `UP`, SPA servita dallo stesso jar su `:8080` (same origin, zero CORS) e persistenza H2 file nel volume `library-data`. Defetti storici B-1…B-26 (tutti risolti, incluso B-26 della tabella `app_user`) in `PROGRESS.md` §2.
+Stato **🟢 API + Frontend v1.1.0, fase v1.1 chiusa (FE6 in S19, FE7 in S20, FE8 in S21, FE9 in S22, FE10 in S23; tag `v1.1.0` su `develop`)**: backend **118 test** verdi (`mvn verify`, gate JaCoCo OK; la suite usa `app.auth.enabled=false` nella config di test, i test FE9 abilitano il filtro esplicitamente), frontend **56 test** verdi (Vitest + Testing Library), build `tsc && vite build` verde; `docker compose up --build` funzionante con health `UP`, SPA servita dallo stesso jar su `:8080` (same origin, zero CORS) e persistenza H2 file nel volume `library-data`. Defetti storici B-1…B-26 (tutti risolti, incluso B-26 della tabella `app_user`) in `PROGRESS.md` §2.
 
 ## 7. Convenzioni per chi sviluppa
 
@@ -90,7 +90,7 @@ Stato **🟢 API v1.0.0 + Frontend 1.0.0, fase v1.1 in corso (FE6–FE9 chiuse; 
 - **Transazioni**: `@Transactional` sui metodi service che scrivono.
 - **Validazione**: `spring-boot-starter-validation` + annotazioni sui DTO.
 - **Lingua**: identificatori e codice in inglese; commenti, README e doc in italiano.
-- **Frontend** *(dal FE1 in poi)*: codice solo in `frontend/` (mai mescolato al backend); etichette e messaggi per l'utente in italiano; tipi API generati da `/v3/api-docs` (niente tipi mantenuti a mano); la SPA non introduce modifiche all'API v1.0.0.
+- **Frontend** *(dal FE1 in poi)*: codice solo in `frontend/` (mai mescolato al backend); **stringhe per l'utente mai hardcoded: sempre dai dizionari `frontend/src/i18n/` (it/en, FE10)** tramite `useI18n()`; tipi API generati da `/v3/api-docs` (niente tipi mantenuti a mano); la SPA non introduce modifiche all'API v1.0.0 (estesa in FE5/FE7/FE8/FE9 per campi/endpoint opzionali, spec springdoc aggiornata).
 - **Commit unitari**: una task = un'unità di lavoro verificabile; mai mescolare milestone.
 - **Flusso branch per milestone**: ogni milestone si sviluppa su un branch dedicato `features/implementazione_mX` (es. `features/implementazione_m2`; per il frontend `features/implementazione_feX`) staccato da `develop`; tutti i commit della milestone restano su quel branch. A fine milestone, solo se la build è verde e i criteri di accettazione passano, si merge in `develop` e si elimina il branch. `develop` deve restare sempre in uno stato compilabile.
 

@@ -1,6 +1,7 @@
 import { useBooks, useBooksTotal } from '../hooks/use-books'
 import { useLoans } from '../hooks/use-loans'
 import { fmtDate } from '../lib/format'
+import { useI18n } from '../i18n'
 import { Badge } from '../components/ui/badge'
 import { EmptyRow, Table, TBody, Td, Th, THead, Tr } from '../components/ui/table'
 import { IconAlert } from '../components/icons'
@@ -9,8 +10,10 @@ import { IconAlert } from '../components/icons'
  * Dashboard: contatori (libri in catalogo, disponibili, prestiti in corso,
  * scaduti) + prestiti recenti + scadenze aperte. Tutti i dati derivano dagli
  * endpoint di filtro esistenti (nessun endpoint nuovo).
+ * FE10: tutte le stringhe per l'utente vengono dai dizionari i18n (it/en).
  */
 export function DashboardPage() {
+  const { t, lang } = useI18n()
   const booksTotal = useBooksTotal()
   const available = useBooks({ status: 'AVAILABLE', page: 0, size: 1 })
   const loans = useLoans({ page: 0, size: 200 })
@@ -33,14 +36,14 @@ export function DashboardPage() {
   return (
     <>
       <div className="mb-5 grid grid-cols-2 gap-4 wide:grid-cols-4">
-        <StatCard dot="#2563eb" label="Libri in catalogo" value={totalBooks} delta="titoli totali" />
-        <StatCard dot="#16a34a" label="Disponibili" value={availableBooks} delta="pronti per il prestito" />
-        <StatCard dot="#d97706" label="Prestiti in corso" value={pending} delta="libri fuori biblioteca" />
+        <StatCard dot="#2563eb" label={t('dashboard.booksInCatalog')} value={totalBooks} delta={t('dashboard.booksInCatalogDelta')} />
+        <StatCard dot="#16a34a" label={t('dashboard.available')} value={availableBooks} delta={t('dashboard.availableDelta')} />
+        <StatCard dot="#d97706" label={t('dashboard.activeLoans')} value={pending} delta={t('dashboard.activeLoansDelta')} />
         <StatCard
           dot="#dc2626"
-          label="Scaduti"
+          label={t('dashboard.overdue')}
           value={overdueList.length}
-          delta="da sollecitare"
+          delta={t('dashboard.overdueDelta')}
           danger={overdueList.length > 0}
         />
       </div>
@@ -48,34 +51,34 @@ export function DashboardPage() {
       <div className="grid grid-cols-1 gap-5 wide:grid-cols-[1.4fr_1fr]">
         <div className="rounded-card border border-line bg-card shadow-card">
           <div className="flex items-center justify-between gap-3 border-b border-line px-[18px] py-3.5">
-            <h2 className="text-[14.5px] font-semibold">Prestiti recenti</h2>
-            <span className="text-[12.5px] text-muted">ultime movimentazioni</span>
+            <h2 className="text-[14.5px] font-semibold">{t('dashboard.recentLoans')}</h2>
+            <span className="text-[12.5px] text-muted">{t('dashboard.recentLoansSub')}</span>
           </div>
           <Table>
             <THead>
               <Tr>
-                <Th>Libro</Th>
-                <Th className="hidden mob:table-cell">Iscritto</Th>
-                <Th className="hidden mob:table-cell">Consegnato</Th>
-                <Th>Stato</Th>
+                <Th>{t('dashboard.thBook')}</Th>
+                <Th className="hidden mob:table-cell">{t('dashboard.thMember')}</Th>
+                <Th className="hidden mob:table-cell">{t('dashboard.thCheckout')}</Th>
+                <Th>{t('dashboard.thStatus')}</Th>
               </Tr>
             </THead>
             <TBody>
               {recent.length === 0 ? (
-                <EmptyRow message="Nessun prestito registrato" />
+                <EmptyRow message={t('dashboard.noLoans')} />
               ) : (
                 recent.map(l => (
                   <Tr key={l.id}>
                     <Td>{l.bookTitle ?? '—'}</Td>
                     <Td className="hidden mob:table-cell">{l.memberName ?? '—'}</Td>
-                    <Td className="mono hidden mob:table-cell">{fmtDate(l.checkoutDate)}</Td>
+                    <Td className="mono hidden mob:table-cell">{fmtDate(l.checkoutDate, lang)}</Td>
                     <Td>
                       {l.status === 'RETURNED' ? (
-                        <Badge variant="slate">Restituito</Badge>
+                        <Badge variant="slate">{t('common.status.returned')}</Badge>
                       ) : l.overdue ? (
-                        <Badge variant="red">Scaduto</Badge>
+                        <Badge variant="red">{t('common.status.overdue')}</Badge>
                       ) : (
-                        <Badge variant="amber">In corso</Badge>
+                        <Badge variant="amber">{t('common.status.pending')}</Badge>
                       )}
                     </Td>
                   </Tr>
@@ -87,11 +90,11 @@ export function DashboardPage() {
 
         <div className="rounded-card border border-line bg-card shadow-card">
           <div className="flex items-center justify-between gap-3 border-b border-line px-[18px] py-3.5">
-            <h2 className="text-[14.5px] font-semibold">Attenzione</h2>
-            <span className="text-[12.5px] text-muted">da risolvere</span>
+            <h2 className="text-[14.5px] font-semibold">{t('dashboard.attention')}</h2>
+            <span className="text-[12.5px] text-muted">{t('dashboard.attentionSub')}</span>
           </div>
           {overdueList.length === 0 ? (
-            <div className="px-4 py-8 text-center text-[13px] text-muted">Nessuna scadenza aperta 🎉</div>
+            <div className="px-4 py-8 text-center text-[13px] text-muted">{t('dashboard.noOpenOverdue')}</div>
           ) : (
             overdueList.map(l => (
               <div
@@ -104,7 +107,7 @@ export function DashboardPage() {
                 <div>
                   <div className="text-[13.5px] font-semibold">{l.bookTitle}</div>
                   <div className="text-xs text-muted">
-                    restato a {l.memberName} · scaduto il {fmtDate(l.dueDate)}
+                    {t('dashboard.returnedTo', { name: l.memberName ?? '—', date: fmtDate(l.dueDate, lang) })}
                   </div>
                 </div>
               </div>
