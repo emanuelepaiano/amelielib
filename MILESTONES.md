@@ -244,7 +244,7 @@ FE6 ordini ──► FE7 copie ──► FE8 lingua ──► FE9 login ──�
 
 ## Fase v1.1 — Evoluzioni richieste a S18 (FE6–FE10)
 
-> Stato: **🔄 in corso** — FE6 (S19) e FE7 (S20) chiuse, FE8–FE10 in backlog. Regime identico alle milestone precedenti: branch `features/implementazione_feX` staccato da `develop`, commit solo lì, merge in `develop` solo a criteri di accettazione verificati, `PROGRESS.md` aggiornato a fine sessione. Queste milestone cambiano l'API (nuovi campi/endpoint) → a chiusura si tagga **`v1.1.0`** su `develop`.
+> Stato: **🔄 in corso** — FE6 (S19), FE7 (S20) e FE8 (S21) chiuse, FE9–FE10 in backlog. Regime identico alle milestone precedenti: branch `features/implementazione_feX` staccato da `develop`, commit solo lì, merge in `develop` solo a criteri di accettazione verificati, `PROGRESS.md` aggiornato a fine sessione. Queste milestone cambiano l'API (nuovi campi/endpoint) → a chiusura si tagga **`v1.1.0`** su `develop`.
 
 **Ordine consigliato e razionale**: FE6 (ordini, pura) → FE7 (copie, dominio) → FE8 (lingua, stesso modello di FE7) → FE9 (login, trasversale) → FE10 (i18n, tocca tutte le stringhe UI inclusa la login).
 
@@ -290,14 +290,16 @@ FE6 ordini ──► FE7 copie ──► FE8 lingua ──► FE9 login ──�
 
 **Obiettivo**: nuovo campo `Book.language` (es. "Italiano", "English"), modificabile, mostrato e filtrabile.
 
-- [ ] **TFE8.1**: dominio — `language` su entità e DTO (opzionale nel request).
-- [ ] **TFE8.2**: filtro `language` su `GET /api/books` (sottoset case-insensitive, stesso pattern di `title`) + spec `@Operation`.
-- [ ] **TFE8.3**: UI — colonna "Lingua", campo nel form, filtro opzionale nell'header della pagina Libri.
-- [ ] **TFE8.4**: test (CRUD con language + filtro) + README.
+- [x] **TFE8.1**: dominio — `language` su entità e DTO (opzionale nel request) ✅ S21
+- [x] **TFE8.2**: filtro `language` su `GET /api/books` (sottoset case-insensitive, stesso pattern di `title`) + spec `@Operation` ✅ S21
+- [x] **TFE8.3**: UI — colonna "Lingua", campo nel form, filtro opzionale nell'header della pagina Libri ✅ S21
+- [x] **TFE8.4**: test (CRUD con language + filtro) + README ✅ S21
 
 **Criteri di accettazione**
-- [ ] CRUD libri con `language`; `GET /api/books?language=it` filtra correttamente
-- [ ] `mvn verify` + `npm test` + build verdi
+- [x] CRUD libri con `language`; `GET /api/books?language=it` filtra correttamente
+- [x] `mvn verify` + `npm test` + build verdi
+
+> **Milestone FE8: CHIUSA** (S21, 2026-11-16: `mvn verify` verde — 99 test, gate JaCoCo OK; `npm test` 43/43 + build verde; verifica live: create con `language`, `GET /api/books?language=ita` → 1 match, `language=ENG` case-insensitive, combinato con `title`, PUT che aggiorna la lingua. Nota: l'istanza di verifica era su :8081 (in-memory) perché un'istanza obsoleta occupava :8080.)
 
 **Dipendenze**: FE7 (stesso modello, per evitare conflitti). **Stima**: 1 sessione.
 
@@ -353,7 +355,7 @@ FE6 ordini ──► FE7 copie ──► FE8 lingua ──► FE9 login ──�
 | FE5 Ricerca Prestiti + fix paginazione ✅ | B-23, B-24 | 1 sessione | `q` su `/api/loans` + pager corretto |
 | FE6 Ordini per colonna ✅ | — | 1-2 sessioni | `sort` Pageable + header cliccabili |
 | FE7 Copie per libro ✅ | — | 2 sessioni | prestito multi-copia (`copies`) |
-| FE8 Lingua libro ⏳ | — | 1 sessione | campo `language` + filtro |
+| FE8 Lingua libro ✅ | — | 1 sessione | campo `language` + filtro |
 | FE9 Login admin ⏳ | — | 2 sessioni | auth minima, admin/admin |
 | FE10 i18n IT/EN ⏳ | — | 2 sessioni | stringhe esternalizzate + selettore |
 

@@ -11,6 +11,8 @@ export const BOOK_PAGE_SIZE = 5
 export interface BookFilters {
   /** Ricerca per titolo (parametro `title` dell'API). */
   title?: string
+  /** FE8: filtro per lingua (parametro `language` dell'API, sottoset case-insensitive). */
+  language?: string
   status?: Book['status']
   /** FE6: ordinamento (parametro `sort` dell'API, es. "title,desc"). */
   sort?: string
@@ -21,6 +23,7 @@ export interface BookFilters {
 export function useBooks(filters: BookFilters) {
   const params = new URLSearchParams()
   if (filters.title) params.set('title', filters.title)
+  if (filters.language) params.set('language', filters.language)
   if (filters.status) params.set('status', filters.status)
   if (filters.sort) params.set('sort', filters.sort)
   params.set('page', String(filters.page))

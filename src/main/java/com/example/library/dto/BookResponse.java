@@ -7,6 +7,7 @@ import java.time.LocalDate;
  * Rappresentazione di un libro restituita dagli endpoint.
  * FE7: {@code copies} = totale copie (default 1); {@code availableCopies} = copie
  * disponibili al momento (derivate: copie − prestiti PENDING).
+ * FE8: {@code language} = lingua del libro (es. "Italiano", "English"), opzionale.
  */
 public record BookResponse(
         Long id,
@@ -17,5 +18,6 @@ public record BookResponse(
         String genre,
         BookStatus status,
         int copies,
-        int availableCopies) {
+        int availableCopies,
+        String language) {
 }

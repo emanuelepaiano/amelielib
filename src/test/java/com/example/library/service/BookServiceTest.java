@@ -96,7 +96,7 @@ class BookServiceTest {
 
         BookResponse response = bookService.save(
                 new BookRequest("Dune", "Frank Herbert", "123",
-                        LocalDate.of(1965, 8, 1), "Fantasy", BookStatus.AVAILABLE, 2));
+                        LocalDate.of(1965, 8, 1), "Fantasy", BookStatus.AVAILABLE, 2, null));
 
         assertThat(response.title()).isEqualTo("Dune");
         assertThat(response.status()).isEqualTo(BookStatus.AVAILABLE);
@@ -113,7 +113,7 @@ class BookServiceTest {
 
         BookResponse response = bookService.update(1L,
                 new BookRequest("New", "New Author", "999",
-                        LocalDate.of(2000, 1, 1), "Sci-Fi", BookStatus.AVAILABLE, null));
+                        LocalDate.of(2000, 1, 1), "Sci-Fi", BookStatus.AVAILABLE, null, null));
 
         assertThat(response.title()).isEqualTo("New");
         assertThat(response.author()).isEqualTo("New Author");
@@ -126,7 +126,7 @@ class BookServiceTest {
     void update_inesistente_lanciaResourceNotFound() {
         when(bookRepository.findById(99L)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> bookService.update(99L,
-                new BookRequest("X", "Y", null, null, null, BookStatus.AVAILABLE, null)))
+                new BookRequest("X", "Y", null, null, null, BookStatus.AVAILABLE, null, null)))
                 .isInstanceOf(ResourceNotFoundException.class);
     }
 
@@ -143,7 +143,7 @@ class BookServiceTest {
         when(bookRepository.findAll(any(Specification.class), eq(PageRequest.of(0, 10))))
                 .thenReturn(new PageImpl<>(List.of(book), PageRequest.of(0, 10), 1));
 
-        var page = bookService.findAll("dune", BookStatus.AVAILABLE, 0, 10, null);
+        var page = bookService.findAll("dune", null, BookStatus.AVAILABLE, 0, 10, null);
 
         assertThat(page.getTotalElements()).isEqualTo(1);
         assertThat(page.getContent().get(0).id()).isEqualTo(1L);
@@ -154,7 +154,7 @@ class BookServiceTest {
         when(bookRepository.findAll(any(Specification.class), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 10), 0));
 
-        var page = bookService.findAll(null, null, 0, 10, null);
+        var page = bookService.findAll(null, null, null, 0, 10, null);
 
         assertThat(page.getTotalElements()).isZero();
     }
@@ -166,7 +166,7 @@ class BookServiceTest {
         when(bookRepository.findAll(any(Specification.class), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 10), 0));
 
-        bookService.findAll(null, null, 0, 10, "title,desc");
+        bookService.findAll(null, null, null, 0, 10, "title,desc");
 
         verify(bookRepository).findAll(any(Specification.class),
                 eq(PageRequest.of(0, 10, Sort.by(Sort.Direction.DESC, "title"))));
@@ -174,13 +174,13 @@ class BookServiceTest {
 
     @Test
     void findAll_conCampoNonOrdinabile_lanciaBusinessException() {
-        assertThatThrownBy(() -> bookService.findAll(null, null, 0, 10, "isbn,asc"))
+        assertThatThrownBy(() -> bookService.findAll(null, null, null, 0, 10, "isbn,asc"))
                 .isInstanceOf(BusinessException.class);
     }
 
     @Test
     void findAll_conDirezioneNonValida_lanciaBusinessException() {
-        assertThatThrownBy(() -> bookService.findAll(null, null, 0, 10, "title,mega"))
+        assertThatThrownBy(() -> bookService.findAll(null, null, null, 0, 10, "title,mega"))
                 .isInstanceOf(BusinessException.class);
     }
 
@@ -191,7 +191,7 @@ class BookServiceTest {
         when(bookRepository.save(any(Book.class))).thenAnswer(inv -> inv.getArgument(0));
 
         BookResponse response = bookService.save(
-                new BookRequest("T", "A", null, null, null, BookStatus.AVAILABLE, null));
+                new BookRequest("T", "A", null, null, null, BookStatus.AVAILABLE, null, null));
 
         assertThat(response.copies()).isEqualTo(1);
         assertThat(response.availableCopies()).isEqualTo(1);
@@ -217,7 +217,7 @@ class BookServiceTest {
         when(bookRepository.save(book)).thenReturn(book);
 
         bookService.update(1L, new BookRequest("New", "A", null, null, null,
-                BookStatus.AVAILABLE, 3));
+                BookStatus.AVAILABLE, 3, null));
 
         assertThat(book.getCopies()).isEqualTo(3);
     }
@@ -230,8 +230,46 @@ class BookServiceTest {
         when(bookRepository.save(book)).thenReturn(book);
 
         bookService.update(1L, new BookRequest("New", "A", null, null, null,
-                BookStatus.AVAILABLE, null));
+                BookStatus.AVAILABLE, null, null));
 
         assertThat(book.getCopies()).isEqualTo(2);
+    }
+
+    // ---- FE8 (TFE8.4): lingua del libro ----------------------------------------
+
+    @Test
+    void save_conLingua_salvaIlCampo() {
+        when(bookRepository.save(any(Book.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        BookResponse response = bookService.save(
+                new BookRequest("Dune", "Frank Herbert", null, null, null,
+                        BookStatus.AVAILABLE, null, "English"));
+
+        assertThat(response.language()).isEqualTo("English");
+    }
+
+    @Test
+    void save_senzaLingua_lasciaIlCampoVuoto() {
+        when(bookRepository.save(any(Book.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        BookResponse response = bookService.save(
+                new BookRequest("Dune", "Frank Herbert", null, null, null,
+                        BookStatus.AVAILABLE, null, null));
+
+        assertThat(response.language()).isNull();
+    }
+
+    @Test
+    void update_conLingua_aggiornaIlCampo() {
+        Book book = book(1L, "Old", BookStatus.AVAILABLE);
+        when(bookRepository.findById(1L)).thenReturn(Optional.of(book));
+        when(bookRepository.save(book)).thenReturn(book);
+
+        BookResponse response = bookService.update(1L,
+                new BookRequest("New", "A", null, null, null,
+                        BookStatus.AVAILABLE, null, "Italiano"));
+
+        assertThat(book.getLanguage()).isEqualTo("Italiano");
+        assertThat(response.language()).isEqualTo("Italiano");
     }
 }

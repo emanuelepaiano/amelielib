@@ -25,17 +25,19 @@ public class BookController {
         this.bookService = bookService;
     }
 
-    // GET /api/books?title=&status=&sort=&page=&size= - elenco (paginato) di libri
+    // GET /api/books?title=&language=&status=&sort=&page=&size= - elenco (paginato) di libri
     // FE6 (TFE6.1): sort = "campo" oppure "campo,asc|desc" (campi: title, author, publishedDate, status)
-    @Operation(summary = "Elenco libri (paginato)", description = "Filtri: title (sottoset, case-insensitive), status. Ordine: sort=campo oppure sort=campo,asc|desc (campi: title, author, publishedDate, status; campo non ordinabile → 400). Parametri di pagina: page (default 0), size (default 10).")
+    // FE8 (TFE8.2): language = sottoset case-insensitive sulla lingua del libro
+    @Operation(summary = "Elenco libri (paginato)", description = "Filtri: title e language (sottoset, case-insensitive), status. Ordine: sort=campo oppure sort=campo,asc|desc (campi: title, author, publishedDate, status; campo non ordinabile → 400). Parametri di pagina: page (default 0), size (default 10).")
     @GetMapping
     public ResponseEntity<Page<BookResponse>> getAllBooks(
             @RequestParam(required = false) String title,
+            @RequestParam(required = false) String language,
             @RequestParam(required = false) BookStatus status,
             @RequestParam(required = false) String sort,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
-        return ResponseEntity.ok(bookService.findAll(title, status, page, size, sort));
+        return ResponseEntity.ok(bookService.findAll(title, language, status, page, size, sort));
     }
 
     // GET /api/books/{id} - singolo libro per ID
@@ -46,7 +48,7 @@ public class BookController {
     }
 
     // POST /api/books - crea un nuovo libro
-    @Operation(summary = "Crea un libro", description = "title e author sono obbligatori; status di default AVAILABLE; publishedDate in formato ISO-8601 (yyyy-MM-dd); FE7: copies opzionale (≥ 1, default 1).")
+    @Operation(summary = "Crea un libro", description = "title e author sono obbligatori; status di default AVAILABLE; publishedDate in formato ISO-8601 (yyyy-MM-dd); FE7: copies opzionale (≥ 1, default 1); FE8: language opzionale (es. \"Italiano\", \"English\").")
     @PostMapping
     public ResponseEntity<BookResponse> createBook(@Valid @RequestBody BookRequest book) {
         BookResponse saved = bookService.save(book);

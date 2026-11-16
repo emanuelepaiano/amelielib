@@ -23,8 +23,8 @@ function mockFetch(
 }
 
 const books = [
-  { id: 1, title: 'Il nome della rosa', author: 'Umberto Eco', isbn: '978-88-04-33993-4', publishedDate: '1980-04-01', genre: 'Romanzo', status: 'AVAILABLE', copies: 2, availableCopies: 1 },
-  { id: 2, title: '1984', author: 'George Orwell', isbn: '978-88-04-54802-6', publishedDate: '1949-06-08', genre: 'Distopia', status: 'CHECKED_OUT', copies: 1, availableCopies: 0 }
+  { id: 1, title: 'Il nome della rosa', author: 'Umberto Eco', isbn: '978-88-04-33993-4', publishedDate: '1980-04-01', genre: 'Romanzo', status: 'AVAILABLE', copies: 2, availableCopies: 1, language: 'Italiano' },
+  { id: 2, title: '1984', author: 'George Orwell', isbn: '978-88-04-54802-6', publishedDate: '1949-06-08', genre: 'Distopia', status: 'CHECKED_OUT', copies: 1, availableCopies: 0, language: 'English' }
 ]
 
 function booksHandler(overrides?: (url: string, init?: RequestInit) => { status: number; body?: unknown } | undefined) {
@@ -58,6 +58,9 @@ describe('BooksPage', () => {
     // FE7: colonna Copie mostra disponibile/totale
     expect(inTable('1/2')).toBeInTheDocument()
     expect(inTable('0/1')).toBeInTheDocument()
+    // FE8: colonna Lingua
+    expect(inTable('Italiano')).toBeInTheDocument()
+    expect(inTable('English')).toBeInTheDocument()
     expect(screen.getByText('Mostrando 1–2 di 2')).toBeInTheDocument()
   })
 
@@ -69,6 +72,17 @@ describe('BooksPage', () => {
     fireEvent.change(input, { target: { value: 'rosa' } })
     await waitFor(() => {
       expect(calls.some(c => c.url.includes('title=rosa'))).toBe(true)
+    })
+  })
+
+  it('FILTRA per lingua (parametro language, debounce 300 ms)', async () => {
+    const { calls } = mockFetch(booksHandler())
+    renderWithProviders(<BooksPage />)
+
+    const input = await screen.findByLabelText('Filtra per lingua')
+    fireEvent.change(input, { target: { value: 'ita' } })
+    await waitFor(() => {
+      expect(calls.some(c => c.url.includes('language=ita'))).toBe(true)
     })
   })
 
@@ -97,6 +111,8 @@ describe('BooksPage', () => {
     fireEvent.change(dialog.querySelector('input')!, { target: { value: 'Novo titolo' } })
     const inputs = dialog.querySelectorAll('input')
     fireEvent.change(inputs[1]!, { target: { value: 'Autore X' } })
+    // FE8: campo Lingua (ultimo input del form)
+    fireEvent.change(inputs[6]!, { target: { value: 'Italiano' } })
     fireEvent.click(screen.getByText('Aggiungi'))
 
     await waitFor(() => {
@@ -106,6 +122,7 @@ describe('BooksPage', () => {
     const body = JSON.parse(calls.find(c => c.init?.method === 'POST')!.init!.body as string)
     expect(body.title).toBe('Novo titolo')
     expect(body.author).toBe('Autore X')
+    expect(body.language).toBe('Italiano')
     expect(body.status).toBe('AVAILABLE')
     expect(await screen.findByText('Libro aggiunto')).toBeInTheDocument()
   })

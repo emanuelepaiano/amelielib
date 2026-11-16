@@ -87,7 +87,7 @@ export interface paths {
         put?: never;
         /**
          * Check-out (crea un prestito)
-         * @description body: bookId e memberId obbligatori; checkoutDate di default oggi, dueDate di default oggi+14 giorni. Il libro passa ad AVAILABLE→CHECKED_OUT. 404 se libro/iscritto assenti, 400 se iscritto inattivo o libro già in prestito.
+         * @description body: bookId e memberId obbligatori; checkoutDate di default oggi, dueDate di default oggi+14 giorni. FE7: prestito consentito finché i prestiti attivi sono < copie del libro; il libro resta CHECKED_OUT solo se nessuna copia è disponibile. 404 se libro/iscritto assenti, 400 se iscritto inattivo o senza copie disponibili.
          */
         post: operations["createLoan"];
         delete?: never;
@@ -125,13 +125,13 @@ export interface paths {
         };
         /**
          * Elenco libri (paginato)
-         * @description Filtri: title (sottoset, case-insensitive), status. Ordine: sort=campo oppure sort=campo,asc|desc (campi: title, author, publishedDate, status; campo non ordinabile → 400). Parametri di pagina: page (default 0), size (default 10).
+         * @description Filtri: title e language (sottoset, case-insensitive), status. Ordine: sort=campo oppure sort=campo,asc|desc (campi: title, author, publishedDate, status; campo non ordinabile → 400). Parametri di pagina: page (default 0), size (default 10).
          */
         get: operations["getAllBooks"];
         put?: never;
         /**
          * Crea un libro
-         * @description title e author sono obbligatori; status di default AVAILABLE; publishedDate in formato ISO-8601 (yyyy-MM-dd).
+         * @description title e author sono obbligatori; status di default AVAILABLE; publishedDate in formato ISO-8601 (yyyy-MM-dd); FE7: copies opzionale (≥ 1, default 1); FE8: language opzionale (es. "Italiano", "English").
          */
         post: operations["createBook"];
         delete?: never;
@@ -215,6 +215,7 @@ export interface components {
             status?: "AVAILABLE" | "CHECKED_OUT" | "RETURNED";
             /** Format: int32 */
             copies?: number;
+            language?: string;
         };
         BookResponse: {
             /** Format: int64 */
@@ -231,6 +232,7 @@ export interface components {
             copies?: number;
             /** Format: int32 */
             availableCopies?: number;
+            language?: string;
         };
         LoanRequest: {
             /** Format: int64 */
@@ -260,14 +262,14 @@ export interface components {
             overdue?: boolean;
         };
         PageMemberResponse: {
-            /** Format: int32 */
-            totalPages?: number;
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
-            numberOfElements?: number;
+            totalPages?: number;
             first?: boolean;
             last?: boolean;
+            /** Format: int32 */
+            numberOfElements?: number;
             /** Format: int32 */
             number?: number;
             /** Format: int32 */
@@ -296,14 +298,14 @@ export interface components {
             ignoreCase?: boolean;
         };
         PageLoanResponse: {
-            /** Format: int32 */
-            totalPages?: number;
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
-            numberOfElements?: number;
+            totalPages?: number;
             first?: boolean;
             last?: boolean;
+            /** Format: int32 */
+            numberOfElements?: number;
             /** Format: int32 */
             number?: number;
             /** Format: int32 */
@@ -314,14 +316,14 @@ export interface components {
             empty?: boolean;
         };
         PageBookResponse: {
-            /** Format: int32 */
-            totalPages?: number;
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
-            numberOfElements?: number;
+            totalPages?: number;
             first?: boolean;
             last?: boolean;
+            /** Format: int32 */
+            numberOfElements?: number;
             /** Format: int32 */
             number?: number;
             /** Format: int32 */
@@ -604,6 +606,7 @@ export interface operations {
         parameters: {
             query?: {
                 title?: string;
+                language?: string;
                 status?: "AVAILABLE" | "CHECKED_OUT" | "RETURNED";
                 sort?: string;
                 page?: number;
