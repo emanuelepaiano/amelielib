@@ -29,7 +29,7 @@ public class AuthController {
     }
 
     @Operation(summary = "Login",
-            description = "Verifica le credenziali e restituisce un token (valido 12 ore) da inviare negli endpoint protetti nell'header `Authorization: Bearer <token>`. Credenziali errate → 400.")
+            description = "Verifica le credenziali e restituisce un token (valido 12 ore) da inviare negli endpoint protetti nell'header `Authorization: Bearer <token>`. Credenziali errate → 401.")
     @PostMapping("/login")
     public ResponseEntity<LoginResponse> login(@Valid @RequestBody AuthRequest request) {
         AuthService.LoginResult result = authService.login(request.username(), request.password());

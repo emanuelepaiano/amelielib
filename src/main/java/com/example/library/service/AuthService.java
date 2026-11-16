@@ -1,6 +1,6 @@
 package com.example.library.service;
 
-import com.example.library.exception.BusinessException;
+import com.example.library.exception.UnauthorizedException;
 import com.example.library.model.User;
 import com.example.library.repository.UserRepository;
 import org.springframework.stereotype.Service;
@@ -39,13 +39,13 @@ public class AuthService {
 
     /**
      * Verifica le credenziali e emette un token.
-     * Utente inesistente o password errata → 400 "Credenziali non valide".
+     * Utente inesistente o password errata → 401 "Credenziali non valide".
      */
     public LoginResult login(String username, String password) {
         User user = userRepository.findByUsername(username)
-                .orElseThrow(() -> new BusinessException("Credenziali non valide"));
+                .orElseThrow(() -> new UnauthorizedException("Credenziali non valide"));
         if (!PasswordHasher.matches(password, user.getSalt(), user.getPasswordHash())) {
-            throw new BusinessException("Credenziali non valide");
+            throw new UnauthorizedException("Credenziali non valide");
         }
         evictExpired();
         Instant now = Instant.now();

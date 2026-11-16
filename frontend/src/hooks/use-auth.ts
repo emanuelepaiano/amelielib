@@ -1,24 +1,29 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
 import { clearSession, setSession } from '../lib/auth'
+import type { components } from '../client/types'
 
-export interface LoginResult {
-  token: string
-  username: string
-  role: string
-  expiresAt: string
-}
+/** FE9: tipi generati da /v3/api-docs (niente tipi mantenuti a mano). */
+export type LoginReq = components['schemas']['AuthRequest']
+export type LoginRes = components['schemas']['LoginResponse']
 
 /** FE9: login — al successo persiste la sessione in localStorage. */
 export function useLogin() {
   return useMutation({
-    mutationFn: ({ username, password }: { username: string; password: string }) =>
-      api<LoginResult>('/api/auth/login', {
+    mutationFn: ({ username, password }: LoginReq) =>
+      api<LoginRes>('/api/auth/login', {
         method: 'POST',
         body: JSON.stringify({ username, password })
       }),
-    onSuccess: data =>
-      setSession({ token: data.token, username: data.username, role: data.role })
+    onSuccess: data => {
+      if (data.token) {
+        setSession({
+          token: data.token,
+          username: data.username ?? '',
+          role: data.role ?? ''
+        })
+      }
+    }
   })
 }
 
