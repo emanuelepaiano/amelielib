@@ -208,10 +208,11 @@ export function LoansPage() {
       {/* Dialog nuovo prestito */}
       <Dialog open={showNew} onClose={() => setShowNew(false)}>
         <DialogHead title="Nuovo prestito" onClose={() => setShowNew(false)} />
+        {/* FE7: il selettore elenca solo i libri con almeno una copia disponibile (stato aggregato: AVAILABLE) */}
         <LoanForm
           key="new"
           ref={formRef}
-          books={books.data?.content?.filter(b => b.status === 'AVAILABLE') ?? []}
+          books={books.data?.content?.filter(b => (b.availableCopies ?? 0) > 0) ?? []}
           members={members.data?.content ?? []}
           loading={books.isPending || members.isPending}
           onSubmit={payload =>
@@ -252,7 +253,7 @@ export interface LoanFormHandle {
   submit: () => void
 }
 
-/** Form check-out: libro (solo AVAILABLE), iscritto (solo attivi), scadenza. */
+/** Form check-out: libro (solo con copie disponibili, FE7), iscritto (solo attivi), scadenza. */
 const LoanForm = forwardRef<
   LoanFormHandle,
   {
@@ -285,7 +286,7 @@ const LoanForm = forwardRef<
       <Field
         label="Libro"
         required
-        hint={emptyHint(books, 'libro disponibile') ?? 'Vengono elencati solo i libri nello stato <b>AVAILABLE</b>.'}
+        hint={emptyHint(books, 'libro disponibile') ?? 'Vengono elencati solo i libri con almeno una copia disponibile.'}
       >
         <Combobox
           items={books}

@@ -30,6 +30,12 @@ public interface LoanRepository extends JpaRepository<Loan, Long>, JpaSpecificat
     // T2.4: prestiti in ritardo (PENDING con scadenza passata)
     List<Loan> findAllByStatusAndDueDateBefore(LoanStatus status, LocalDate dueDate);
 
+    // FE7: prestiti attivi (PENDING) su un insieme di libri — conteggio copie disponibili in batch
+    List<Loan> findAllByBookIdInAndStatus(Collection<Long> bookIds, LoanStatus status);
+
+    // FE7: numero di prestiti attivi (PENDING) sul libro
+    long countByBookIdAndStatus(Long bookId, LoanStatus status);
+
     // T2.6: pagina di prestiti filtrata per stato
     Page<Loan> findAllByStatus(LoanStatus status, Pageable pageable);
 }

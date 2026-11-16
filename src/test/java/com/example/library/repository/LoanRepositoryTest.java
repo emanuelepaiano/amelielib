@@ -81,6 +81,33 @@ class LoanRepositoryTest {
         assertThat(due).containsExactly(overdue);
     }
 
+    // ---- FE7 (TFE7.4): conteggio copie disponibili ----------------------------
+
+    @Test
+    void countByBookIdAndStatusContaSoloIPrestitiAttivi() {
+        saveLoan(1L, 1L, TODAY.plusDays(14), LoanStatus.PENDING);
+        saveLoan(1L, 2L, TODAY.plusDays(14), LoanStatus.PENDING);
+        saveLoan(1L, 3L, TODAY.minusDays(1), LoanStatus.RETURNED);
+        saveLoan(2L, 1L, TODAY.plusDays(14), LoanStatus.PENDING);
+
+        assertThat(loanRepository.countByBookIdAndStatus(1L, LoanStatus.PENDING)).isEqualTo(2);
+        assertThat(loanRepository.countByBookIdAndStatus(2L, LoanStatus.PENDING)).isEqualTo(1);
+        assertThat(loanRepository.countByBookIdAndStatus(99L, LoanStatus.PENDING)).isZero();
+    }
+
+    @Test
+    void findAllByBookIdInAndStatus_selezionaGliAttiviDiUnInsiemeDiLibri() {
+        saveLoan(1L, 1L, TODAY.plusDays(14), LoanStatus.PENDING);
+        saveLoan(1L, 2L, TODAY.minusDays(1), LoanStatus.RETURNED);
+        saveLoan(2L, 1L, TODAY.plusDays(14), LoanStatus.PENDING);
+        saveLoan(3L, 1L, TODAY.plusDays(14), LoanStatus.PENDING);
+
+        List<Loan> active = loanRepository.findAllByBookIdInAndStatus(List.of(1L, 2L), LoanStatus.PENDING);
+
+        assertThat(active).hasSize(2);
+        assertThat(active).allMatch(loan -> loan.getStatus() == LoanStatus.PENDING);
+    }
+
     @Test
     void findAllByStatus_ignoraGliAltriStati() {
         saveLoan(1L, 1L, TODAY.plusDays(14), LoanStatus.PENDING);

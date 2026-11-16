@@ -96,10 +96,13 @@ class BookServiceTest {
 
         BookResponse response = bookService.save(
                 new BookRequest("Dune", "Frank Herbert", "123",
-                        LocalDate.of(1965, 8, 1), "Fantasy", BookStatus.AVAILABLE));
+                        LocalDate.of(1965, 8, 1), "Fantasy", BookStatus.AVAILABLE, 2));
 
         assertThat(response.title()).isEqualTo("Dune");
         assertThat(response.status()).isEqualTo(BookStatus.AVAILABLE);
+        // FE7: copie del request, nessuna copia in prestito
+        assertThat(response.copies()).isEqualTo(2);
+        assertThat(response.availableCopies()).isEqualTo(2);
     }
 
     @Test
@@ -110,7 +113,7 @@ class BookServiceTest {
 
         BookResponse response = bookService.update(1L,
                 new BookRequest("New", "New Author", "999",
-                        LocalDate.of(2000, 1, 1), "Sci-Fi", BookStatus.AVAILABLE));
+                        LocalDate.of(2000, 1, 1), "Sci-Fi", BookStatus.AVAILABLE, null));
 
         assertThat(response.title()).isEqualTo("New");
         assertThat(response.author()).isEqualTo("New Author");
@@ -123,7 +126,7 @@ class BookServiceTest {
     void update_inesistente_lanciaResourceNotFound() {
         when(bookRepository.findById(99L)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> bookService.update(99L,
-                new BookRequest("X", "Y", null, null, null, BookStatus.AVAILABLE)))
+                new BookRequest("X", "Y", null, null, null, BookStatus.AVAILABLE, null)))
                 .isInstanceOf(ResourceNotFoundException.class);
     }
 
@@ -179,5 +182,56 @@ class BookServiceTest {
     void findAll_conDirezioneNonValida_lanciaBusinessException() {
         assertThatThrownBy(() -> bookService.findAll(null, null, 0, 10, "title,mega"))
                 .isInstanceOf(BusinessException.class);
+    }
+
+    // ---- FE7 (TFE7.4): copie per libro ---------------------------------------
+
+    @Test
+    void save_senzaCopie_defaultAUnicaCopia() {
+        when(bookRepository.save(any(Book.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        BookResponse response = bookService.save(
+                new BookRequest("T", "A", null, null, null, BookStatus.AVAILABLE, null));
+
+        assertThat(response.copies()).isEqualTo(1);
+        assertThat(response.availableCopies()).isEqualTo(1);
+    }
+
+    @Test
+    void findById_conPrestitiAttivi_calcolaCopieDisponibili() {
+        Book book = book(1L, "Dune", BookStatus.CHECKED_OUT);
+        book.setCopies(2);
+        when(bookRepository.findById(1L)).thenReturn(Optional.of(book));
+        when(loanRepository.countByBookIdAndStatus(1L, LoanStatus.PENDING)).thenReturn(1L);
+
+        BookResponse response = bookService.findById(1L);
+
+        assertThat(response.copies()).isEqualTo(2);
+        assertThat(response.availableCopies()).isEqualTo(1);
+    }
+
+    @Test
+    void update_conCopie_aggiornaIlTotale() {
+        Book book = book(1L, "Old", BookStatus.AVAILABLE);
+        when(bookRepository.findById(1L)).thenReturn(Optional.of(book));
+        when(bookRepository.save(book)).thenReturn(book);
+
+        bookService.update(1L, new BookRequest("New", "A", null, null, null,
+                BookStatus.AVAILABLE, 3));
+
+        assertThat(book.getCopies()).isEqualTo(3);
+    }
+
+    @Test
+    void update_senzaCopie_lasciaInvariatoIlTotale() {
+        Book book = book(1L, "Old", BookStatus.AVAILABLE);
+        book.setCopies(2);
+        when(bookRepository.findById(1L)).thenReturn(Optional.of(book));
+        when(bookRepository.save(book)).thenReturn(book);
+
+        bookService.update(1L, new BookRequest("New", "A", null, null, null,
+                BookStatus.AVAILABLE, null));
+
+        assertThat(book.getCopies()).isEqualTo(2);
     }
 }

@@ -148,13 +148,16 @@ class LoanServiceTest {
                 .hasMessageContaining("non è attivo");
     }
 
+    // FE7: il blocco non dipende più dallo stato binario, ma dal numero di
+    // prestiti attivi rispetto alle copie
     @Test
-    void checkOut_libroNonDisponibile_lanciaBusiness() {
+    void checkOut_tutteLeCopieInPrestito_lanciaBusiness() {
         when(bookRepository.findById(1L)).thenReturn(Optional.of(book(1L, BookStatus.CHECKED_OUT, "X")));
         when(memberRepository.findById(1L)).thenReturn(Optional.of(member(1L, "Mario", "Rossi", true)));
+        when(loanRepository.countByBookIdAndStatus(1L, LoanStatus.PENDING)).thenReturn(1L);
         assertThatThrownBy(() -> loanService.save(new LoanRequest(1L, 1L, null, null)))
                 .isInstanceOf(BusinessException.class)
-                .hasMessageContaining("non è disponibile");
+                .hasMessageContaining("non ha copie disponibili");
     }
 
     @Test
@@ -371,5 +374,63 @@ class LoanServiceTest {
     void findAll_conCampoNonOrdinabile_lanciaBusinessException() {
         assertThatThrownBy(() -> loanService.findAll(null, null, null, 0, 10, "bookTitle,asc"))
                 .isInstanceOf(BusinessException.class);
+    }
+
+    // ---- FE7 (TFE7.4): prestito multi-copia ----------------------------------
+
+    @Test
+    void checkOut_copiaDisponibile_suDueCopie_statoRestaAVAILABLE() {
+        Book book = book(1L, BookStatus.AVAILABLE, "X");
+        book.setCopies(2);
+        when(bookRepository.findById(1L)).thenReturn(Optional.of(book));
+        when(memberRepository.findById(1L)).thenReturn(Optional.of(member(1L, "Mario", "Rossi", true)));
+        when(loanRepository.countByBookIdAndStatus(1L, LoanStatus.PENDING)).thenReturn(0L);
+        when(loanRepository.save(any(Loan.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        loanService.save(new LoanRequest(1L, 1L, null, null));
+
+        assertThat(book.getStatus()).isEqualTo(BookStatus.AVAILABLE);
+    }
+
+    @Test
+    void checkOut_ultimaCopiaInPrestito_statoPasseACHECKED_OUT() {
+        Book book = book(1L, BookStatus.AVAILABLE, "X");
+        book.setCopies(2);
+        when(bookRepository.findById(1L)).thenReturn(Optional.of(book));
+        when(memberRepository.findById(1L)).thenReturn(Optional.of(member(1L, "Mario", "Rossi", true)));
+        when(loanRepository.countByBookIdAndStatus(1L, LoanStatus.PENDING)).thenReturn(1L);
+        when(loanRepository.save(any(Loan.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        loanService.save(new LoanRequest(1L, 1L, null, null));
+
+        assertThat(book.getStatus()).isEqualTo(BookStatus.CHECKED_OUT);
+    }
+
+    @Test
+    void checkOut_unicaCopiaGiàInPrestito_lanciaBusiness() {
+        // dati pre-FE7: copies null → letti come 1 (comportamento invariato)
+        Book book = book(1L, BookStatus.CHECKED_OUT, "X");
+        book.setCopies(null);
+        when(bookRepository.findById(1L)).thenReturn(Optional.of(book));
+        when(memberRepository.findById(1L)).thenReturn(Optional.of(member(1L, "Mario", "Rossi", true)));
+        when(loanRepository.countByBookIdAndStatus(1L, LoanStatus.PENDING)).thenReturn(1L);
+        assertThatThrownBy(() -> loanService.save(new LoanRequest(1L, 1L, null, null)))
+                .isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    void returnLoan_rilasciaUnaCopia_statoTornaADisponibile() {
+        Loan loan = pendingLoan(1L, 1L, 1L, TODAY.plusDays(14));
+        Book book = book(1L, BookStatus.CHECKED_OUT, "Dune");
+        book.setCopies(2);
+        when(loanRepository.findById(1L)).thenReturn(Optional.of(loan));
+        when(loanRepository.save(loan)).thenReturn(loan);
+        when(bookRepository.findById(1L)).thenReturn(Optional.of(book));
+        // dopo il return resta una copia in prestito
+        when(loanRepository.countByBookIdAndStatus(1L, LoanStatus.PENDING)).thenReturn(1L);
+
+        loanService.returnLoan(1L);
+
+        assertThat(book.getStatus()).isEqualTo(BookStatus.AVAILABLE);
     }
 }

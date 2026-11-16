@@ -48,7 +48,7 @@ public class LoanController {
 
     // POST /api/loans - crea un nuovo prestito (check-out)
     // T1.4: nessun try/catch — gli errori sono gestiti dal GlobalExceptionHandler
-    @Operation(summary = "Check-out (crea un prestito)", description = "body: bookId e memberId obbligatori; checkoutDate di default oggi, dueDate di default oggi+14 giorni. Il libro passa ad AVAILABLE→CHECKED_OUT. 404 se libro/iscritto assenti, 400 se iscritto inattivo o libro già in prestito.")
+    @Operation(summary = "Check-out (crea un prestito)", description = "body: bookId e memberId obbligatori; checkoutDate di default oggi, dueDate di default oggi+14 giorni. FE7: prestito consentito finché i prestiti attivi sono < copie del libro; il libro resta CHECKED_OUT solo se nessuna copia è disponibile. 404 se libro/iscritto assenti, 400 se iscritto inattivo o senza copie disponibili.")
     @PostMapping
     public ResponseEntity<LoanResponse> createLoan(@Valid @RequestBody LoanRequest loan) {
         LoanResponse saved = loanService.save(loan);
