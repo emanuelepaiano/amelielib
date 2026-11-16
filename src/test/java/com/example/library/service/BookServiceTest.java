@@ -18,6 +18,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 
 import java.time.LocalDate;
@@ -139,7 +140,7 @@ class BookServiceTest {
         when(bookRepository.findAll(any(Specification.class), eq(PageRequest.of(0, 10))))
                 .thenReturn(new PageImpl<>(List.of(book), PageRequest.of(0, 10), 1));
 
-        var page = bookService.findAll("dune", BookStatus.AVAILABLE, 0, 10);
+        var page = bookService.findAll("dune", BookStatus.AVAILABLE, 0, 10, null);
 
         assertThat(page.getTotalElements()).isEqualTo(1);
         assertThat(page.getContent().get(0).id()).isEqualTo(1L);
@@ -150,8 +151,33 @@ class BookServiceTest {
         when(bookRepository.findAll(any(Specification.class), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 10), 0));
 
-        var page = bookService.findAll(null, null, 0, 10);
+        var page = bookService.findAll(null, null, 0, 10, null);
 
         assertThat(page.getTotalElements()).isZero();
+    }
+
+    // ---- FE6 (TFE6.3): sort lato API -----------------------------------------
+
+    @Test
+    void findAll_conSort_costruiscePageableConSort() {
+        when(bookRepository.findAll(any(Specification.class), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 10), 0));
+
+        bookService.findAll(null, null, 0, 10, "title,desc");
+
+        verify(bookRepository).findAll(any(Specification.class),
+                eq(PageRequest.of(0, 10, Sort.by(Sort.Direction.DESC, "title"))));
+    }
+
+    @Test
+    void findAll_conCampoNonOrdinabile_lanciaBusinessException() {
+        assertThatThrownBy(() -> bookService.findAll(null, null, 0, 10, "isbn,asc"))
+                .isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    void findAll_conDirezioneNonValida_lanciaBusinessException() {
+        assertThatThrownBy(() -> bookService.findAll(null, null, 0, 10, "title,mega"))
+                .isInstanceOf(BusinessException.class);
     }
 }

@@ -13,6 +13,8 @@ export interface MemberFilters {
   firstName?: string
   lastName?: string
   active?: boolean
+  /** FE6: ordinamento (parametro `sort` dell'API, es. "lastName,asc"). */
+  sort?: string
   page: number
   size: number
 }
@@ -22,11 +24,14 @@ export function useMembers(filters: MemberFilters) {
   if (filters.firstName) params.set('firstName', filters.firstName)
   if (filters.lastName) params.set('lastName', filters.lastName)
   if (filters.active !== undefined) params.set('active', String(filters.active))
+  if (filters.sort) params.set('sort', filters.sort)
   params.set('page', String(filters.page))
   params.set('size', String(filters.size))
   return useQuery({
     queryKey: ['members', filters],
-    queryFn: () => api<MemberPage>(`/api/members?${params.toString()}`)
+    queryFn: () => api<MemberPage>(`/api/members?${params.toString()}`),
+    // durante il caricamento di una nuova pagina mantiene i dati precedenti
+    placeholderData: (prev) => prev
   })
 }
 

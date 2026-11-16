@@ -13,6 +13,7 @@ import { Badge } from '../components/ui/badge'
 import { Button } from '../components/ui/button'
 import { Dialog, DialogBody, DialogFoot, DialogHead, Field, FieldRow } from '../components/ui/dialog'
 import { EmptyRow, Table, TBody, Td, Th, THead, Tr } from '../components/ui/table'
+import { SortableTh, type SortState } from '../components/ui/sortable-th'
 import { Pagination } from '../components/ui/pagination'
 import { Input } from '../components/ui/input'
 import { Select } from '../components/ui/select'
@@ -36,6 +37,7 @@ export function BooksPage() {
   const [titleInput, setTitleInput] = useState('')
   const [title, setTitle] = useState('')
   const [status, setStatus] = useState<StatusFilter>('ALL')
+  const [sort, setSort] = useState<SortState | null>(null)
   const [page, setPage] = useState(0)
 
   const [editor, setEditor] = useState<{ mode: 'create' } | { mode: 'edit'; book: Book } | null>(null)
@@ -50,9 +52,20 @@ export function BooksPage() {
     return () => clearTimeout(t)
   }, [titleInput])
 
+  // FE6: ciclo asc → desc → nessuno; al cambio di ordine azzera la pagina
+  const cycleSort = (field: string) => {
+    setPage(0)
+    setSort(prev => {
+      if (!prev || prev.field !== field) return { field, dir: 'asc' }
+      if (prev.dir === 'asc') return { field, dir: 'desc' }
+      return null
+    })
+  }
+
   const { data, isPending, isError, error } = useBooks({
     title: title || undefined,
     status: status === 'ALL' ? undefined : status,
+    sort: sort ? `${sort.field},${sort.dir}` : undefined,
     page,
     size: BOOK_PAGE_SIZE
   })
@@ -123,12 +136,12 @@ export function BooksPage() {
           <THead>
             <Tr>
               <Th className="w-14 hidden mob:table-cell">ID</Th>
-              <Th>Titolo</Th>
-              <Th>Autore</Th>
+              <SortableTh label="Titolo" field="title" sort={sort} onSort={cycleSort} />
+              <SortableTh label="Autore" field="author" sort={sort} onSort={cycleSort} />
               <Th className="hidden mob:table-cell">ISBN</Th>
               <Th className="hidden mob:table-cell">Genere</Th>
-              <Th className="hidden mob:table-cell"> Pubbl.</Th>
-              <Th>Stato</Th>
+              <SortableTh label="Pubbl." field="publishedDate" sort={sort} onSort={cycleSort} className="hidden mob:table-cell" />
+              <SortableTh label="Stato" field="status" sort={sort} onSort={cycleSort} />
               <Th className="w-[110px]" />
             </Tr>
           </THead>

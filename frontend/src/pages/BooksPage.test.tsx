@@ -140,6 +140,48 @@ describe('BooksPage', () => {
     expect(await screen.findByText('Libro eliminato')).toBeInTheDocument()
   })
 
+  it('ORDINA per colonna con click sull\'header (ciclo asc → desc → nessuno, azzera la pagina)', async () => {
+    const many = Array.from({ length: 12 }, (_, i) => ({
+      id: i + 1,
+      title: `Titolo ${String(i + 1).padStart(2, '0')}`,
+      author: 'Autore X',
+      isbn: null,
+      publishedDate: null,
+      genre: null,
+      status: 'AVAILABLE' as const
+    }))
+    const { calls } = mockFetch(booksHandler(url =>
+      url.startsWith('/api/books?') ? { status: 200, body: page(12, many) } : undefined
+    ))
+    renderWithProviders(<BooksPage />)
+    await screen.findByText('Titolo 01')
+
+    // attesi il debounce di ricerca iniziale (300 ms) che azzera la pagina
+    await new Promise(r => setTimeout(r, 400))
+
+    const lastListParams = () =>
+      new URLSearchParams([...calls].reverse().find(c => c.url.startsWith('/api/books?'))!.url.split('?')[1])
+
+    // naviga alla seconda pagina (size 5 → 3 pagine)
+    fireEvent.click(screen.getByRole('button', { name: 'Pagina successiva' }))
+    await waitFor(() => expect(lastListParams().get('page')).toBe('1'))
+
+    // 1° click sull'header "Titolo": sort=title,asc e pagina a 0
+    fireEvent.click(screen.getByRole('button', { name: /titolo/i }))
+    await waitFor(() => {
+      expect(lastListParams().get('sort')).toBe('title,asc')
+      expect(lastListParams().get('page')).toBe('0')
+    })
+
+    // 2° click: ordine invertito
+    fireEvent.click(screen.getByRole('button', { name: /titolo/i }))
+    await waitFor(() => expect(lastListParams().get('sort')).toBe('title,desc'))
+
+    // 3° click: ordine rimosso
+    fireEvent.click(screen.getByRole('button', { name: /titolo/i }))
+    await waitFor(() => expect(lastListParams().get('sort')).toBeNull())
+  })
+
   it('GESTISCE il 400 sul delete (prestiti in corso) con toast', async () => {
     mockFetch(
       booksHandler((url, init) =>

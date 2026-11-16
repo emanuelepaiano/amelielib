@@ -17,6 +17,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -102,11 +103,17 @@ public class LoanService {
                 .orElseThrow(() -> new ResourceNotFoundException("Prestito non trovato con ID " + id));
     }
 
+    // FE6 (TFE6.1): campi ordinabili lato API (whitelist; campo non ordinabile → 400).
+    // `bookTitle`/`memberName` restano fuori: derivati in lettura, ordinabili solo via JOIN (non richiesti).
+    private static final Set<String> SORTABLE = Set.of("id", "checkoutDate", "dueDate", "returnDate", "status");
+
     // T2.4: pagina di prestiti filtrabile per stato e (computato) overdue.
     // FE5 (S17): `query` cerca (sottoset, case-insensitive) nel titolo/autore del libro
     // o nel nome/cognome dell'iscritto: risolve gli ID corrispondenti e filtra i prestiti.
-    public Page<LoanResponse> findAll(LoanStatus status, Boolean overdue, String query, int page, int size) {
-        Pageable pageable = PageRequest.of(page, size);
+    // FE6 (S19): `sort` ordina per campo whitelist (Pageable lato API).
+    public Page<LoanResponse> findAll(LoanStatus status, Boolean overdue, String query, int page, int size, String sort) {
+        Sort order = SortSpec.parse(sort, SORTABLE);
+        Pageable pageable = PageRequest.of(page, size, order);
         String q = (query == null || query.isBlank()) ? null : query.trim();
         final Set<Long> bookIds;
         final Set<Long> memberIds;
@@ -135,6 +142,10 @@ public class LoanService {
                 dueLoans = dueLoans.stream()
                         .filter(loan -> matchesQuery(loan, bookIds, memberIds))
                         .toList();
+            }
+            // FE6: il sort lato API si applica in memoria sulla lista scaduta
+            if (order.isSorted()) {
+                dueLoans = sortInMemory(dueLoans, order);
             }
             return sliceToPage(dueLoans, pageable);
         }
@@ -179,6 +190,39 @@ public class LoanService {
     // T2.1: prestiti di un iscritto per ID (nuovo endpoint GET /api/members/{id}/loans)
     public List<LoanResponse> findByMemberId(Long memberId) {
         return enrich(loanRepository.findAllByMemberId(memberId));
+    }
+
+    // FE6: ordinamento in memoria per il percorso overdue (la lista non passa per la DB).
+    private List<Loan> sortInMemory(List<Loan> loans, Sort order) {
+        Sort.Order first = order.iterator().next();
+        int sign = first.getDirection() == Sort.Direction.DESC ? -1 : 1;
+        List<Loan> copy = new ArrayList<>(loans);
+        copy.sort((a, b) -> sign * compareField(a, b, first.getProperty()));
+        return copy;
+    }
+
+    private static int compareField(Loan a, Loan b, String field) {
+        return switch (field) {
+            case "id" -> Long.compare(a.getId(), b.getId());
+            case "checkoutDate" -> compareNullable(a.getCheckoutDate(), b.getCheckoutDate());
+            case "dueDate" -> compareNullable(a.getDueDate(), b.getDueDate());
+            case "returnDate" -> compareNullable(a.getReturnDate(), b.getReturnDate());
+            case "status" -> a.getStatus().compareTo(b.getStatus());
+            default -> 0; // campo già validato dalla whitelist SORTABLE
+        };
+    }
+
+    private static int compareNullable(LocalDate a, LocalDate b) {
+        if (a == null && b == null) {
+            return 0;
+        }
+        if (a == null) {
+            return -1;
+        }
+        if (b == null) {
+            return 1;
+        }
+        return a.compareTo(b);
     }
 
     private Page<LoanResponse> sliceToPage(List<Loan> loans, Pageable pageable) {

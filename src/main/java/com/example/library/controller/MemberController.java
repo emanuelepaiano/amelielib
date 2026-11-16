@@ -29,16 +29,18 @@ public class MemberController {
         this.loanService = loanService;
     }
 
-    // T2.6: GET /api/members?firstName=&lastName=&active=&page=&size=
-    @Operation(summary = "Elenco iscritti (paginato)", description = "Filtri: firstName, lastName (sottoset), active. Parametri di pagina: page (default 0), size (default 10).")
+    // T2.6: GET /api/members?firstName=&lastName=&active=&sort=&page=&size=
+    // FE6 (TFE6.1): sort = "campo" oppure "campo,asc|desc" (campi: firstName, lastName, registrationDate, active)
+    @Operation(summary = "Elenco iscritti (paginato)", description = "Filtri: firstName, lastName (sottoset), active. Ordine: sort=campo oppure sort=campo,asc|desc (campi: firstName, lastName, registrationDate, active; campo non ordinabile → 400). Parametri di pagina: page (default 0), size (default 10).")
     @GetMapping
     public ResponseEntity<Page<MemberResponse>> getAllMembers(
             @RequestParam(required = false) String firstName,
             @RequestParam(required = false) String lastName,
             @RequestParam(required = false) Boolean active,
+            @RequestParam(required = false) String sort,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
-        return ResponseEntity.ok(memberService.findAll(firstName, lastName, active, page, size));
+        return ResponseEntity.ok(memberService.findAll(firstName, lastName, active, page, size, sort));
     }
 
     // GET /api/members/{id} - singolo iscritto per ID

@@ -12,6 +12,8 @@ export interface BookFilters {
   /** Ricerca per titolo (parametro `title` dell'API). */
   title?: string
   status?: Book['status']
+  /** FE6: ordinamento (parametro `sort` dell'API, es. "title,desc"). */
+  sort?: string
   page: number
   size: number
 }
@@ -20,11 +22,15 @@ export function useBooks(filters: BookFilters) {
   const params = new URLSearchParams()
   if (filters.title) params.set('title', filters.title)
   if (filters.status) params.set('status', filters.status)
+  if (filters.sort) params.set('sort', filters.sort)
   params.set('page', String(filters.page))
   params.set('size', String(filters.size))
   return useQuery({
     queryKey: ['books', filters],
-    queryFn: () => api<BookPage>(`/api/books?${params.toString()}`)
+    queryFn: () => api<BookPage>(`/api/books?${params.toString()}`),
+    // durante il caricamento di una nuova pagina mantiene i dati precedenti
+    // (evita il flash "Caricamento…" e il clamp della pagina fuori range)
+    placeholderData: (prev) => prev
   })
 }
 
