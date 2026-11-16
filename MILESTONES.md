@@ -244,7 +244,7 @@ FE6 ordini ──► FE7 copie ──► FE8 lingua ──► FE9 login ──�
 
 ## Fase v1.1 — Evoluzioni richieste a S18 (FE6–FE10)
 
-> Stato: **🔄 in corso** — FE6 (S19), FE7 (S20) e FE8 (S21) chiuse; FE9 in corso (S22: TFE9.1+TFE9.2 fatti, resta TFE9.3); FE10 in backlog. Regime identico alle milestone precedenti: branch `features/implementazione_feX` staccato da `develop`, commit solo lì, merge in `develop` solo a criteri di accettazione verificati, `PROGRESS.md` aggiornato a fine sessione. Queste milestone cambiano l'API (nuovi campi/endpoint) → a chiusura si tagga **`v1.1.0`** su `develop`.
+> Stato: **🔄 in corso** — FE6 (S19), FE7 (S20), FE8 (S21) e FE9 (S22) chiuse; FE10 in backlog. Regime identico alle milestone precedenti: branch `features/implementazione_feX` staccato da `develop`, commit solo lì, merge in `develop` solo a criteri di accettazione verificati, `PROGRESS.md` aggiornato a fine sessione. Queste milestone cambiano l'API (nuovi campi/endpoint) → a chiusura si tagga **`v1.1.0`** su `develop`.
 
 **Ordine consigliato e razionale**: FE6 (ordini, pura) → FE7 (copie, dominio) → FE8 (lingua, stesso modello di FE7) → FE9 (login, trasversale) → FE10 (i18n, tocca tutte le stringhe UI inclusa la login).
 
@@ -311,12 +311,14 @@ FE6 ordini ──► FE7 copie ──► FE8 lingua ──► FE9 login ──�
 
 - [x] **TFE9.1** (backend): `User` (model + seed), endpoint `login`/`logout`, validazione token su `/api/**`, 401 gestito dal `GlobalExceptionHandler` ✅ S22
 - [x] **TFE9.2** (frontend): schermata login (redirect a `#/login` se non autenticato), token persistito in `localStorage`, 401 → redirect alla login, pulsante di logout in sidebar; il wrapper `api.ts` invia l'header ✅ S22
-- [ ] **TFE9.3**: test (login 200/401, endpoint protetto senza token → 401 / con token → 200, logout che invalida; frontend: flusso login e pagina protetta) + README (credenziali di default documentate).
+- [x] **TFE9.3**: test (login 200/401, endpoint protetto senza token → 401 / con token → 200, logout che invalida; frontend: flusso login e pagina protetta) + README (credenziali di default documentate) ✅ S22
 
 **Criteri di accettazione**
-- [ ] Apertura fresca dell'app senza sessione → schermata login; `admin`/`admin` → app utilizzabile
-- [ ] Credenziali errate → 401 + messaggio; il refresh mantiene la sessione; il logout riporta alla login
-- [ ] `mvn verify` + `npm test` + build verdi
+- [x] Apertura fresca dell'app senza sessione → schermata login; `admin`/`admin` → app utilizzabile
+- [x] Credenziali errate → 401 + messaggio; il refresh mantiene la sessione; il logout riporta alla login
+- [x] `mvn verify` + `npm test` + build verdi
+
+> **Milestone FE9: CHIUSA** (S22, 2026-11-16: `mvn verify` verde — **118 test**, gate JaCoCo OK; `npm test` **51/51** + build verde; verifica live via container `docker compose up --build`: SPA servita su `:8080`, 401 JSON senza token, login `admin`/`admin` → 200 + token, 401 credenziali errate con messaggio, 200/201 con token, logout 204 → 401. Note: login fallito → 401 (allineato al criterio), token in memoria → a ogni restart la sessione va rifatta; container su fuso CET vs host CEST (cosmetico). Merge in `develop`.)
 
 **Dipendenze**: FE6–FE8 (consigliato avere il dominio stabile prima). **Stima**: 2 sessioni.
 
@@ -356,7 +358,7 @@ FE6 ordini ──► FE7 copie ──► FE8 lingua ──► FE9 login ──�
 | FE6 Ordini per colonna ✅ | — | 1-2 sessioni | `sort` Pageable + header cliccabili |
 | FE7 Copie per libro ✅ | — | 2 sessioni | prestito multi-copia (`copies`) |
 | FE8 Lingua libro ✅ | — | 1 sessione | campo `language` + filtro |
-| FE9 Login admin ⏳ | — | 2 sessioni | auth minima, admin/admin |
+| FE9 Login admin ✅ | B-26 | 2 sessioni | auth minima, admin/admin |
 | FE10 i18n IT/EN ⏳ | — | 2 sessioni | stringhe esternalizzate + selettore |
 
 **Totale: 6-9 sessioni (M0–M5, chiuse) + 5 sessioni per la fase Frontend (S13–S17, completata) + ~8-9 sessioni per la fase v1.1 (FE6–FE10, pianificata in S18) → chiusura con tag `v1.1.0`.**

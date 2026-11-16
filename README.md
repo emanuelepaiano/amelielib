@@ -90,6 +90,19 @@ campo o direzione non valida → 400.
 |---|---|---|
 | GET | `/actuator/health` | `{"status":"UP","groups":["liveness","readiness"]}`; usato dal healthcheck del container (gli altri endpoint actuator sono nascosti) |
 
+### Autenticazione (FE9)
+
+| Metodo | Path | Note |
+|---|---|---|
+| POST | `/api/auth/login` | 200: `token` (valido 12 ore), `username`, `role`, `expiresAt`; **401** credenziali errate; 400 body invalido |
+| POST | `/api/auth/logout` | 204; invalida il token dell'header `Authorization` (401 se il token non è valido) |
+
+**Tutti i `/api/**` tranne `POST /api/auth/login` richiedono l'header**
+`Authorization: Bearer <token>` — token assente o non valido → 401 JSON standard.
+Utente di default: **`admin`/`admin`** (creato automaticamente al primo avvio; la
+password è conservata come hash SHA-256 con salt, tabella `app_user`). I token vivono
+in memoria sul server: a ogni restart dell'app la sessione va rifatta.
+
 ## Errori
 
 Tutti gli errori hanno lo stesso corpo JSON:
@@ -106,12 +119,20 @@ Tutti gli errori hanno lo stesso corpo JSON:
 | Status | Causa |
 |---|---|
 | 400 | Validazione Bean (`Dati di richiesta non validi: campo (motivo)`); query param enum non valido (`Parametro status non valido: FOO`); regole di dominio (senza copie disponibili, iscritto inattivo, delete con prestiti in corso, doppio return); `sort` non valido (campo/direzione) |
+| 401 | Non autenticato: token assente/invalido su un endpoint protetto, oppure credenziali errate al login (FE9) |
 | 404 | `Libro non trovato`, `Iscritto non trovato`, `Prestito non trovato` |
 | 500 | Errore interno imprevisto |
 
 ## Esempi curl
 
+> **FE9**: gli esempi sotto richiedono l'header `Authorization: Bearer <token>`
+> (ottenuto dal login). Il login è l'unico endpoint pubblico.
+
 ```bash
+# Login (FE9): ottieni il token
+curl -X POST localhost:8080/api/auth/login -H 'Content-Type: application/json' \
+  -d '{"username":"admin","password":"admin"}'
+
 # Crea un libro
 curl -X POST localhost:8080/api/books -H 'Content-Type: application/json' \
   -d '{"title":"Dune","author":"Frank Herbert","isbn":"9780441172719","publishedDate":"1965-08-01","genre":"Fantasy"}'
@@ -147,12 +168,15 @@ curl -X POST localhost:8080/api/books -H 'Content-Type: application/json' \
 
 # Health
 curl localhost:8080/actuator/health
+
+# Logout (FE9): invalida il token
+curl -X POST localhost:8080/api/auth/logout -H "Authorization: Bearer <token>"
 ```
 
 ## Test
 
 ```bash
-mvn test        # 93 test: unit (Mockito), slice (@DataJpaTest), integrazione (@SpringBootTest + MockMvc)
+mvn test        # 118 test: unit (Mockito), slice (@DataJpaTest), integrazione (@SpringBootTest + MockMvc)
 mvn verify      # aggiunge il report JaCoCo e il check ≥ 80% line coverage sui service
 ```
 
@@ -160,7 +184,7 @@ Report di copertura: `target/site/jacoco/index.html`.
 
 ## Frontend (SPA)
 
-SPA in `frontend/` che consuma l'API v1.0.0: Dashboard, Libri, Iscritti, Prestiti — CRUD con filtri e paginazione, ricerca in tutte le tabelle (per i prestiti via `GET /api/loans?q=`), **ordinamento per colonna** (click sull'intestazione: ciclo asc → desc → nessuno, eseguito lato API via `sort`), colonna **Copie** (`disponibili/totale`) con campo `copies` nel form libro (FE7), flussi check-out/return, selettori con ricerca (combobox) nella modale "Nuovo prestito" (solo libri con copie disponibili), evidenziazione overdue, tema chiaro/scuro.
+SPA in `frontend/` che consuma l'API: Dashboard, Libri, Iscritti, Prestiti — CRUD con filtri e paginazione, ricerca in tutte le tabelle (per i prestiti via `GET /api/loans?q=`), **ordinamento per colonna** (click sull'intestazione: ciclo asc → desc → nessuno, eseguito lato API via `sort`), colonna **Copie** (`disponibili/totale`) con campo `copies` nel form libro (FE7), colonna/filtro **Lingua** (FE8), flussi check-out/return, selettori con ricerca (combobox) nella modale "Nuovo prestito" (solo libri con copie disponibili), evidenziazione overdue, tema chiaro/scuro. **FE9**: schermata di **login** (utente di default `admin`/`admin`) con token persistito in `localStorage`; senza sessione attiva l'app riporta a `#/login`, un 401 dalla API fa lo stesso; pulsante **Esci** nel footer della sidebar.
 
 ### Sviluppo locale
 
@@ -225,4 +249,4 @@ docker compose up --build -d
 
 ## Roadmap / stato
 
-Vedi `MILESTONES.md` (roadmap M0–M5 chiuse, fase Frontend FE1–FE3) e `PROGRESS.md` (log di sessione, defetti, stato).
+Vedi `MILESTONES.md` (roadmap M0–M5 chiuse, fase Frontend FE1–FE5 + fase v1.1 FE6–FE10) e `PROGRESS.md` (log di sessione, defetti, stato).
