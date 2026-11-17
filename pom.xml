@@ -62,6 +62,14 @@
             <artifactId>mysql-connector-j</artifactId>
             <scope>runtime</scope>
         </dependency>
+        <!-- TAM3 (AM3): il dialetto SQLite non è nel core di Hibernate 6.4:
+             arriva da hibernate-community-dialects (stessa versione del core) -->
+        <dependency>
+            <groupId>org.hibernate</groupId>
+            <artifactId>hibernate-community-dialects</artifactId>
+            <version>6.4.4.Final</version>
+            <scope>runtime</scope>
+        </dependency>
         <dependency>
             <groupId>org.springdoc</groupId>
             <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
