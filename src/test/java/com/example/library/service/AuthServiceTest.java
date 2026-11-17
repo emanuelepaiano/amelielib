@@ -1,6 +1,7 @@
 package com.example.library.service;
 
 import com.example.library.exception.UnauthorizedException;
+import com.example.library.model.Role;
 import com.example.library.model.User;
 import com.example.library.repository.UserRepository;
 import org.junit.jupiter.api.Test;
@@ -31,7 +32,7 @@ class AuthServiceTest {
 
     private User admin() {
         String salt = PasswordHasher.randomSalt();
-        return new User("admin", salt, PasswordHasher.hash("admin", salt), "ADMIN");
+        return new User("admin", salt, PasswordHasher.hash("admin", salt), Role.ADMIN);
     }
 
     @Test
@@ -42,7 +43,7 @@ class AuthServiceTest {
 
         assertThat(result.token()).isNotBlank();
         assertThat(result.username()).isEqualTo("admin");
-        assertThat(result.role()).isEqualTo("ADMIN");
+        assertThat(result.role()).isEqualTo(Role.ADMIN);
         assertThat(result.expiresAt()).isAfter(LocalDateTime.now());
         assertThat(authService.validate(result.token()).map(AuthService.AuthenticatedUser::username))
                 .contains("admin");

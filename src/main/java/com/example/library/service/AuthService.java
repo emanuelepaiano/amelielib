@@ -1,6 +1,7 @@
 package com.example.library.service;
 
 import com.example.library.exception.UnauthorizedException;
+import com.example.library.model.Role;
 import com.example.library.model.User;
 import com.example.library.repository.UserRepository;
 import org.springframework.stereotype.Service;
@@ -33,9 +34,9 @@ public class AuthService {
         this.userRepository = userRepository;
     }
 
-    public record AuthenticatedUser(String username, String role) {}
+    public record AuthenticatedUser(String username, Role role) {}
 
-    public record LoginResult(String token, String username, String role, LocalDateTime expiresAt) {}
+    public record LoginResult(String token, String username, Role role, LocalDateTime expiresAt) {}
 
     /**
      * Verifica le credenziali e emette un token.
@@ -46,6 +47,10 @@ public class AuthService {
                 .orElseThrow(() -> new UnauthorizedException("Credenziali non valide"));
         if (!PasswordHasher.matches(password, user.getSalt(), user.getPasswordHash())) {
             throw new UnauthorizedException("Credenziali non valide");
+        }
+        // AM2 (TAM2.4): un utente disattivato non può più autenticarsi
+        if (!user.isActive()) {
+            throw new UnauthorizedException("Utente disattivato");
         }
         evictExpired();
         Instant now = Instant.now();
@@ -61,6 +66,36 @@ public class AuthService {
         if (token != null) {
             tokens.remove(token);
         }
+    }
+
+    /**
+     * AM2 (TAM2.3): cambia la password dell'utente del token.
+     * Token non valido → 401; vecchia password errata → 401.
+     * Invalida tutti gli altri token dell'utente (il corrente resta valido).
+     */
+    public void changePassword(String token, String oldPassword, String newPassword) {
+        AuthenticatedUser session = validate(token)
+                .orElseThrow(() -> new UnauthorizedException("Non autenticato: token assente o non valido"));
+        User user = userRepository.findByUsername(session.username())
+                .orElseThrow(() -> new UnauthorizedException("Non autenticato"));
+        if (!PasswordHasher.matches(oldPassword, user.getSalt(), user.getPasswordHash())) {
+            throw new UnauthorizedException("Password attuale non corretta");
+        }
+        String salt = PasswordHasher.randomSalt();
+        user.setSalt(salt);
+        user.setPasswordHash(PasswordHasher.hash(newPassword, salt));
+        userRepository.save(user);
+        invalidateTokensForUser(session.username(), token);
+    }
+
+    /**
+     * AM2: invalida tutti i token in memoria dell'utente (cambio ruolo,
+     * disattivazione, reset password o delezione). Con {@code keepToken} il
+     * token indicato resta valido (cambio password propria, TAM2.3).
+     */
+    public void invalidateTokensForUser(String username, String keepToken) {
+        tokens.entrySet().removeIf(e ->
+                !e.getKey().equals(keepToken) && e.getValue().username().equals(username));
     }
 
     /** Restituisce l'utente del token se valido e non scaduto, altrimenti vuoto. */
@@ -84,5 +119,5 @@ public class AuthService {
         tokens.entrySet().removeIf(e -> now.isAfter(e.getValue().expiresAt()));
     }
 
-    private record TokenRecord(String username, String role, Instant expiresAt) {}
+    private record TokenRecord(String username, Role role, Instant expiresAt) {}
 }

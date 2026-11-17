@@ -585,4 +585,22 @@ class LibraryApiIntegrationTest {
                 .andExpect(jsonPath("$.status").value(404))
                 .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("Prestito non trovato")));
     }
+
+    // TAM2.5/TAM2.6: guard ultimo Administrator nella suite ermetica (auth
+    // disabilitata, nessun utente corrente nella request): la retrogradazione
+    // dell'unico ADMIN → 400 e il ruolo resta ADMIN
+    @Test
+    void demoteLastAdminConAuthDisabilitata_400() throws Exception {
+        JsonNode page = getJson("/api/admin/users?q=admin");
+        long adminId = page.get("content").get(0).get("id").asLong();
+
+        mockMvc.perform(put("/api/admin/users/" + adminId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"role\":\"OPERATOR\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("L'ultimo Administrator non può essere retrogradato"));
+
+        JsonNode after = getJson("/api/admin/users?q=admin");
+        assertThat(after.get("content").get(0).get("role").asText()).isEqualTo("ADMIN");
+    }
 }

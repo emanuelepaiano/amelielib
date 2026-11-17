@@ -5,7 +5,7 @@
 
 ## 1. Contesto
 
-**Amelielib** è un'API REST Spring Boot che gestisce una biblioteca: libri, iscritti (members) e prestiti (loans). Stato attuale: **🟢 API + Frontend v1.1.0, fase v1.1 chiusa (tag `v1.1.0` su `develop`)** (M0–M5 chiuse in S3–S11 con tag `v1.0.0`; fase Frontend FE1–FE5 completata in S13–S17; fase v1.1: **FE6** ordini per colonna, **FE7** copie per libro, **FE8** lingua del libro, **FE9** login e **FE10** i18n IT/EN chiuse in S19–S23): API compilabile, testata e deployata in Docker; SPA React in `frontend/` servita dallo stesso jar in produzione (same origin, zero CORS).
+**Amelielib** è un'API REST Spring Boot che gestisce una biblioteca: libri, iscritti (members) e prestiti (loans). Stato attuale: **🟢 API + Frontend v1.1.0 (tag `v1.1.0` su `develop`), fase v2.0 in corso** (M0–M5 chiuse in S3–S11 con tag `v1.0.0`; fase Frontend FE1–FE5 completata in S13–S17; fase v1.1: **FE6** ordini per colonna, **FE7** copie per libro, **FE8** lingua del libro, **FE9** login e **FE10** i18n IT/EN chiuse in S19–S23; fase v2.0 "Amelielib": **AM1** rename chiusa in S26, **AM2** ruoli/autorizzazione chiusa in S27–S29): API compilabile, testata e deployata in Docker; SPA React in `frontend/` servita dallo stesso jar in produzione (same origin, zero CORS).
 
 ## 2. Stack
 
@@ -15,7 +15,7 @@
 | Spring Boot | 3.2.5 | web + data-jpa + validation + actuator |
 | Database | H2 | file-based `jdbc:h2:file:./data/librarydb` (Docker volume `library-data`); in-memory nei test |
 | Documentazione API | springdoc-openapi 2.5.0 | Swagger UI su `/swagger-ui.html`, spec su `/v3/api-docs` (unica sorgente di verità) |
-| Test | spring-boot-starter-test + JaCoCo | 118 test backend (56 frontend); gate ≥ 80% line coverage sui service |
+| Test | spring-boot-starter-test + JaCoCo | 131 test backend (56 frontend); gate ≥ 80% line coverage sui service |
 | Build/Deploy | Maven, Docker | jar via spring-boot-maven-plugin; `Dockerfile` multi-stage + `docker-compose.yml` (servizio singolo, healthcheck) |
 | Frontend | Vite 6 + React 18 + TS | SPA in `frontend/`; Tailwind CSS + shadcn/ui; TanStack Query; client tipizzato da `/v3/api-docs`; i18n IT/EN in-house (`src/i18n/`, nessuna dipendenza aggiuntiva, FE10); Vitest + Testing Library; in produzione impacchettata nel jar (`classpath:/static`) |
 
@@ -26,17 +26,17 @@ Assenze note (opzioni future, non bloccanti): CI (T5.5), PostgreSQL/Flyway, test
 ```
 src/main/java/com/example/library/
 ├── LibraryApplication.java       # entry point
-├── model/                        # Book, Member, Loan, User (FE9) + enum BookStatus/LoanStatus
+├── model/                        # Book, Member, Loan, User (FE9, campo active AM2) + enum BookStatus/LoanStatus/Role (AM2)
 ├── repository/                  # 4 interfacce JpaRepository (+ JpaSpecificationExecutor per filtri)
-├── service/                    # Book/Member/Loan + AuthService (FE9), PasswordHasher, SortSpec (@Transactional sui writer)
-├── config/                     # DataSeeder (seed admin, FE9), AuthFilter (protezione /api/**, FE9)
+├── service/                    # Book/Member/Loan/User (AM2) + AuthService (FE9), PasswordHasher, SortSpec (@Transactional sui writer)
+├── config/                     # DataSeeder (seed admin, FE9), AuthFilter (protezione /api/**, FE9; guard /api/admin/** + utente nella request, AM2)
 ├── dto/                        # record di richiesta/risposta (i controller non espongono entità JPA)
-├── exception/                  # ResourceNotFoundException, BusinessException, UnauthorizedException (FE9), GlobalExceptionHandler
-└── controller/                 # 4 classi @RestController (annotazioni @Operation/@Tag per springdoc)
+├── exception/                  # ResourceNotFoundException, BusinessException, UnauthorizedException (FE9), ForbiddenException (AM2), GlobalExceptionHandler
+└── controller/                 # 5 classi @RestController (annotazioni @Operation/@Tag per springdoc)
 frontend/                      # SPA (Vite + React + TS, Tailwind, TanStack Query) — FE1–FE10 (login, guard rotte, i18n IT/EN: `src/i18n/` + selettore in topbar)
 src/main/resources/
 └── application.properties
-src/test/java/com/example/library/   # unit service, slice repository, integrazione API (118 test)
+src/test/java/com/example/library/   # unit service, slice repository, integrazione API (131 test)
 Dockerfile, docker-compose.yml       # deploy single container (healthcheck + volume)
 ```
 
@@ -61,10 +61,16 @@ Flusso: Controller → Service → Repository → H2. Entità: `Book`, `Member`,
 | GET | `/api/loans/{id}` | |
 | POST | `/api/loans` | check-out atomico (libro → CHECKED_OUT); date opzionali, dueDate default +14gg |
 | POST | `/api/loans/{id}/return` | return atomico (libro → AVAILABLE) |
-| POST | `/api/auth/login` | FE9: `username`/`password` → 200 con token (TTL 12h); **401** credenziali errate; 400 body invalido |
+| POST | `/api/auth/login` | FE9: `username`/`password` → 200 con token (TTL 12h); **401** credenziali errate o utente disattivato; 400 body invalido |
 | POST | `/api/auth/logout` | FE9: invalida il token dell'header `Authorization` → 204 |
+| POST | `/api/auth/password` | AM2: cambio password del chiamante (`oldPassword`/`newPassword`); **401** vecchia password errata; invalida gli altri token dell'utente (il corrente resta valido) |
+| GET | `/api/admin/users?q=&page=&size=` | AM2 (solo ADMIN): elenco paginato, filtro `q` sull'username |
+| POST | `/api/admin/users` | AM2 (solo ADMIN): 201; `username`/`password`/`role`; **400** username già in uso |
+| PUT | `/api/admin/users/{id}` | AM2 (solo ADMIN): `role`/`password` (reset)/`active`; **400** nessun campo / auto-retrogradazione / ultimo ADMIN retrogradato, 404 assente |
+| DELETE | `/api/admin/users/{id}` | AM2 (solo ADMIN): 204; **400** ultimo ADMIN, 404 assente |
 
 **FE9**: tutti i `/api/**` tranne `POST /api/auth/login` richiedono l'header `Authorization: Bearer <token>` → 401 JSON standard se assente/non valido. Utente di default: `admin`/`admin` (seed al primo avvio; password hash SHA-256 + salt, tabella `app_user`).
+**AM2**: gli endpoint `/api/admin/**` richiedono il ruolo `ADMIN` → 403 JSON standard per gli altri ruoli. L'entità `User` ha il campo `active` (gli utenti disattivati non possono più autenticarsi); il cambio ruolo, il reset password, la disattivazione e la delezione invalidano i token in memoria dell'utente. **Guard ultimo Administrator**: la retrogradazione/delezione dell'unico ADMIN e l'auto-retrogradazione → 400 (l'app deve avere sempre almeno un ADMIN).
 
 **Regola**: ogni cambio di endpoint va riflesso in `README.md` e nelle annotazioni `@Operation`/`@Tag` (springdoc, `/v3/api-docs` — unica sorgente di verità) nella stessa sessione.
 
@@ -72,14 +78,14 @@ Flusso: Controller → Service → Repository → H2. Entità: `Book`, `Member`,
 
 ```bash
 mvn spring-boot:run        # avvio locale, http://localhost:8080
-mvn test                   # 118 test; `mvn verify` aggiunge il gate JaCoCo (≥ 80% sui service)
+mvn test                   # 131 test; `mvn verify` aggiunge il gate JaCoCo (≥ 80% sui service)
 mvn -DskipTests package    # jar eseguibile target/amelilib-1.1.0.jar
 docker compose up --build  # API completa in container, health su /actuator/health
 ```
 
 ## 6. Stato del codice — nota critica
 
-Stato **🟢 API + Frontend v1.1.0, fase v1.1 chiusa (FE6 in S19, FE7 in S20, FE8 in S21, FE9 in S22, FE10 in S23; tag `v1.1.0` su `develop`)**: backend **118 test** verdi (`mvn verify`, gate JaCoCo OK; la suite usa `app.auth.enabled=false` nella config di test, i test FE9 abilitano il filtro esplicitamente), frontend **56 test** verdi (Vitest + Testing Library), build `tsc && vite build` verde; `docker compose up --build` funzionante con health `UP`, SPA servita dallo stesso jar su `:8080` (same origin, zero CORS) e persistenza H2 file nel volume `library-data`. Defetti storici B-1…B-26 (tutti risolti, incluso B-26 della tabella `app_user`) in `PROGRESS.md` §2.
+Stato **🟢 API + Frontend v1.1.0 (tag `v1.1.0` su `develop`), fase v2.0 in corso — AM2 chiusa (TAM2.1–TAM2.6 completi, S27–S29)**: backend **131 test** verdi (`mvn verify`, gate JaCoCo OK; la suite usa `app.auth.enabled=false` nella config di test, i test FE9/AM2 abilitano il filtro esplicitamente), frontend **56 test** verdi (Vitest + Testing Library), build `tsc && vite build` verde; `docker compose up --build` funzionante con health `UP`, SPA servita dallo stesso jar su `:8080` (same origin, zero CORS) e persistenza H2 file nel volume `library-data`. Defetti storici B-1…B-26 (tutti risolti, incluso B-26 della tabella `app_user`) in `PROGRESS.md` §2.
 
 ## 7. Convenzioni per chi sviluppa
 
