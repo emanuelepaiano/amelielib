@@ -7,6 +7,8 @@ import { useBooksTotal } from '../hooks/use-books'
 import { useMembersTotal } from '../hooks/use-members'
 import { useLoansTotal } from '../hooks/use-loans'
 import { useLogout } from '../hooks/use-auth'
+import { useMe } from '../hooks/use-me'
+import { Avatar } from './avatar'
 import { Button } from './ui/button'
 import { IconBook, IconDashboard, IconLibrary, IconRepeat, IconSettings, IconUser, IconUsers } from './icons'
 
@@ -60,6 +62,7 @@ export function Sidebar() {
   const session = getSession()
   const logout = useLogout()
   const navigate = useNavigate()
+  const { data: me } = useMe() // AV1: avatar dell'utente corrente
   const counts: Record<string, number | undefined> = {
     '/libri': books.data?.totalElements,
     '/iscritti': members.data?.totalElements,
@@ -105,9 +108,7 @@ export function Sidebar() {
 
       <div className="hidden side:block border-t border-line px-3 py-3">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-soft text-[13px] font-bold text-primary-hover">
-            {(session?.username ?? '?').charAt(0).toUpperCase()}
-          </div>
+          <Avatar src={me?.avatar} name={session?.username} className="h-8 w-8 shrink-0 text-[13px]" />
           <div className="min-w-0 flex-1">
             <div className="truncate text-[13px] font-semibold">{session?.username}</div>
             <div className="text-[11px] text-faint">{session?.role}</div>

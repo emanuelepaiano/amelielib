@@ -273,6 +273,16 @@
   "profile.missingMsg": "Tutti i campi sono obbligatori.",
   "profile.mismatchTitle": "Conferma non corrispondente",
   "profile.mismatchMsg": "Le due nuove password non coincidono.",
+  "profile.avatar": "Avatar",
+  "profile.avatarChange": "Cambia avatar",
+  "profile.avatarRemove": "Rimuovi avatar",
+  "profile.avatarHint": "PNG, JPEG, WebP o GIF, massimo 256 KB.",
+  "profile.avatarInvalidTitle": "Immagine non valida",
+  "profile.avatarInvalidMsg": "Usa un'immagine PNG, JPEG, WebP o GIF di massimo 256 KB.",
+  "profile.avatarSavedToast": "Avatar aggiornato",
+  "profile.avatarSavedMsg": "Il tuo avatar è stato salvato.",
+  "profile.avatarRemovedToast": "Avatar rimosso",
+  "profile.avatarRemovedMsg": "Torna a mostrare l'iniziale del nome utente.",
   "api.unreachable": "Impossibile raggiungere il server. Il backend è attivo?",
   "api.errorStatus": "Errore {{status}}"
 }

@@ -97,6 +97,9 @@ campo o direzione non valida → 400.
 | POST | `/api/auth/login` | 200: `token` (valido 12 ore), `username`, `role`, `expiresAt`; **401** credenziali errate o utente disattivato; 400 body invalido |
 | POST | `/api/auth/logout` | 204; invalida il token dell'header `Authorization` (401 se il token non è valido) |
 | POST | `/api/auth/password` | AM2: cambia la password **del chiamante** (body `oldPassword`/`newPassword`); 200 al successo, **401** se la vecchia password è errata; invalida gli altri token dell'utente (il corrente resta valido) |
+| GET | `/api/auth/me` | AV1: dati dell'utente autenticato: `username`, `role`, `avatar` (data URL o `null` se assente) |
+| PUT | `/api/auth/avatar` | AV1: imposta l'avatar del chiamante — body `avatar` (data URL base64 `data:image/png|jpeg|webp|gif;base64,…`, max 256 KB); 204; **400** tipo non supportato, base64 non valido o immagine oltre il limite |
+| DELETE | `/api/auth/avatar` | AV1: rimuove l'avatar del chiamante → 204 (anche se già assente) |
 
 ### Gestione utenti (AM2, solo Administrator)
 
@@ -232,6 +235,17 @@ curl -X POST localhost:8080/api/auth/logout -H "Authorization: Bearer <token>"
 curl -X POST localhost:8080/api/auth/password -H "Authorization: Bearer <token>" \
   -H 'Content-Type: application/json' -d '{"oldPassword":"admin","newPassword":"nuova"}'
 
+# Dati dell'utente autenticato (AV1): username, ruolo, avatar
+curl localhost:8080/api/auth/me -H "Authorization: Bearer <token>"
+
+# Imposta l'avatar del chiamante (AV1): data URL base64, PNG/JPEG/WebP/GIF, max 256 KB
+curl -X PUT localhost:8080/api/auth/avatar -H "Authorization: Bearer <token>" \
+  -H 'Content-Type: application/json' \
+  -d '{"avatar":"data:image/png;base64,iVBORw0KGgo…"}'
+
+# Rimuove l'avatar (AV1)
+curl -X DELETE localhost:8080/api/auth/avatar -H "Authorization: Bearer <token>"
+
 # Crea un utente (AM2, solo ADMIN)
 curl -X POST localhost:8080/api/admin/users -H "Authorization: Bearer <token>" \
   -H 'Content-Type: application/json' -d '{"username":"mario","password":"pw123","role":"OPERATOR"}'
@@ -257,7 +271,7 @@ curl -X PUT localhost:8080/api/admin/advanced -H "Authorization: Bearer <token>"
 ## Test
 
 ```bash
-mvn test        # 175 test: unit (Mockito), slice (@DataJpaTest), integrazione (@SpringBootTest + MockMvc)
+mvn test        # 190 test: unit (Mockito), slice (@DataJpaTest), integrazione (@SpringBootTest + MockMvc)
 mvn verify      # aggiunge il report JaCoCo e il check ≥ 80% line coverage sui service
 ```
 

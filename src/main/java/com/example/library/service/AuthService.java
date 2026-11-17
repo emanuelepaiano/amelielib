@@ -1,5 +1,7 @@
 package com.example.library.service;
 
+import com.example.library.dto.MeResponse;
+import com.example.library.exception.BusinessException;
 import com.example.library.exception.UnauthorizedException;
 import com.example.library.model.Role;
 import com.example.library.model.User;
@@ -10,10 +12,12 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.Base64;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Pattern;
 
 /**
  * FE9: autenticazione minima in-house (senza Spring Security).
@@ -26,6 +30,12 @@ public class AuthService {
 
     /** Durata di vita del token (12 ore). */
     public static final Duration TOKEN_TTL = Duration.ofHours(12);
+
+    // AV1: avatar utente — solo data URL base64 di tipi immagine comuni,
+    // massimo 256 KB dopo il decoding
+    public static final int MAX_AVATAR_BYTES = 256 * 1024;
+    private static final Pattern AVATAR_DATA_URL = Pattern.compile(
+            "^data:image/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$");
 
     private final UserRepository userRepository;
     private final Map<String, TokenRecord> tokens = new ConcurrentHashMap<>();
@@ -86,6 +96,58 @@ public class AuthService {
         user.setPasswordHash(PasswordHasher.hash(newPassword, salt));
         userRepository.save(user);
         invalidateTokensForUser(session.username(), token);
+    }
+
+    /**
+     * AV1: dati dell'utente del token (username, ruolo, avatar).
+     * Token non valido → 401.
+     */
+    public MeResponse me(String token) {
+        AuthenticatedUser session = currentSession(token);
+        User user = userRepository.findByUsername(session.username())
+                .orElseThrow(() -> new UnauthorizedException("Non autenticato"));
+        return new MeResponse(user.getUsername(), user.getRole(), user.getAvatar());
+    }
+
+    /**
+     * AV1: imposta l'avatar dell'utente del token.
+     * Data URL non valida o immagine oltre 256 KB → 400.
+     */
+    public void saveAvatar(String token, String dataUrl) {
+        AuthenticatedUser session = currentSession(token);
+        User user = userRepository.findByUsername(session.username())
+                .orElseThrow(() -> new UnauthorizedException("Non autenticato"));
+        if (dataUrl == null || !AVATAR_DATA_URL.matcher(dataUrl).matches()) {
+            throw new BusinessException("Avatar non valido: deve essere un'immagine PNG, JPEG, WebP o GIF");
+        }
+        byte[] bytes;
+        try {
+            bytes = Base64.getDecoder().decode(dataUrl.substring(dataUrl.indexOf(',') + 1));
+        } catch (IllegalArgumentException e) {
+            throw new BusinessException("Avatar non valido: dati base64 non validi");
+        }
+        if (bytes.length == 0 || bytes.length > MAX_AVATAR_BYTES) {
+            throw new BusinessException("Avatar non valido: dimensione massima 256 KB");
+        }
+        user.setAvatar(dataUrl);
+        userRepository.save(user);
+    }
+
+    /**
+     * AV1: rimuove l'avatar dell'utente del token (204 anche se già assente).
+     */
+    public void removeAvatar(String token) {
+        AuthenticatedUser session = currentSession(token);
+        User user = userRepository.findByUsername(session.username())
+                .orElseThrow(() -> new UnauthorizedException("Non autenticato"));
+        user.setAvatar(null);
+        userRepository.save(user);
+    }
+
+    /** Restituisce l'utente del token o lancia 401 (token assente/non valido). */
+    private AuthenticatedUser currentSession(String token) {
+        return validate(token)
+                .orElseThrow(() -> new UnauthorizedException("Non autenticato: token assente o non valido"));
     }
 
     /**

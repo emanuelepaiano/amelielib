@@ -429,6 +429,20 @@ AM1 rename ──► AM2 ruoli/authz ──► AM3 multi-DB ──► AM4 impost
 
 **Dipendenze**: AM2, AM3. **Stima**: 2-3 sessioni.
 
+### AV1 — Avatar utente (fuori roadmap originale, richiesta a S37)
+
+**Obiettivo**: ogni utente può avere un'immagine avatar opzionale; se assente, l'UI mostra l'iniziale del nome (come oggi).
+
+**Decisione di design (S37)**: l'avatar è un **data URL base64** (PNG/JPEG/WebP/GIF, max 256 KB) persistito su `User.avatar` (TEXT) — nessun file su disco, quindi funziona identicamente su tutti e 4 gli engine (H2/SQLite/PostgreSQL/MySQL) e nell'export/import di AM5; gestione self-service in Profilo (non serve un endpoint admin dedicato).
+
+- [x] **TAV1.1** (backend): `User.avatar`; `GET /api/auth/me` (username/ruolo/avatar), `PUT /api/auth/avatar` (data URL; 400 tipo non supportato/oversize), `DELETE /api/auth/avatar`; validazione in `AuthService` + spec springdoc e README ✅ S37
+- [x] **TAV1.2** (frontend): pagina Profilo — sezione avatar (visualizzazione immagine/iniziale, caricamento con validazione client tipo/dimensione, rimozione); footer sidebar mostra l'immagine se presente; hook `use-me` (query + mutazioni con invalidazione); i18n it/en; tipi rigenerati da `/v3/api-docs`; test UI ✅ S37
+
+**Criteri di accettazione**
+- [x] Impostazione/rimozione dell'avatar via UI funzionante; se assente compare l'iniziale; file non valido → toast 400 (S37: E2E live `me`/`PUT`/`DELETE` verificati su istanza sandbox; `mvn verify` 190 test, `npm test` 80 + build verdi)
+
+**Dipendenze**: FE9 (auth). **Stima**: 1-2 sessioni.
+
 ### AM5 — Backup import/export e release v2.0
 
 **Obiettivo**: i dati si esportano/importano (anche per la migrazione tra engine di DB); release `v2.0.0`.
@@ -472,6 +486,7 @@ AM1 rename ──► AM2 ruoli/authz ──► AM3 multi-DB ──► AM4 impost
 | AM2 Ruoli e autorizzazione ✅ | — | 2 sessioni | 403 per ruolo + CRUD utenti + cambio password + guard ultimo admin |
 | AM3 Multi-DB SQLite/PG/MySQL ✅ | B-28 | 2-3 sessioni | 4 engine E2E (H2/SQLite/PG/MySQL) + settings API + doc |
 | AM4 Pannello impostazioni+profilo ✅ | — | 2-3 sessioni | UI per ruolo, tab Utenti/Database/Avanzate |
+| AV1 Avatar utente ✅ | — | 1-2 sessioni | avatar opzionale per utente (self-service) |
 | AM5 Backup + release v2.0.0 ⏳ | — | 1-2 sessioni | export/import + tag `v2.0.0` |
 
 **Totale: 6-9 sessioni (M0–M5, chiuse) + 5 sessioni per la fase Frontend (S13–S17, completata) + ~8-9 sessioni per la fase v1.1 (FE6–FE10, pianificata in S18) → chiusura con tag `v1.1.0`.**
