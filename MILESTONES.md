@@ -417,8 +417,8 @@ AM1 rename ──► AM2 ruoli/authz ──► AM3 multi-DB ──► AM4 impost
 
 - [x] **TAM4.1**: guard per ruolo — nav "Impostazioni" nascosta a Operator, route guard, 403 → toast + redirect ✅ S32
 - [x] **TAM4.2**: pagina **Impostazioni** (solo Admin) — tab **Utenti**: CRUD utenti (lista, crea, edit ruolo/password, elimina) ✅ S32
-- [ ] **TAM4.3**: tab **Database** (scelta H2/SQLite/Postgres/MySQL + campi di connessione, save con avviso "richiede restart") e tab **Avanzate** (durata predefinita del prestito)
-- [ ] **TAM4.4**: pagina **Profilo** (tutti i ruoli): form di cambio password
+- [x] **TAM4.3**: tab **Database** (scelta H2/SQLite/Postgres/MySQL + campi di connessione, save con avviso "richiede restart") e tab **Avanzate** (durata predefinita del prestito) ✅ S33 (nuovo endpoint backend `GET/PUT /api/admin/advanced` — `loanDays` ≥ 1, salvata in `data/amelilib-advanced.json`, usata dal `LoanService` per la `dueDate` di default; `PUT /api/admin/settings`: password omessa → mantiene quella già salvata, utile perché la GET la restituisce mascherata)
+- [x] **TAM4.4**: pagina **Profilo** (tutti i ruoli): form di cambio password ✅ S33 (route `/profilo`, voce nav per tutti i ruoli, `POST /api/auth/password` esistente in AM2; 401 vecchia password errata → toast)
 - [ ] **TAM4.5**: i18n (chiavi it/en nuove), tipi rigenerati da `/v3/api-docs`, test UI (visibilità per ruolo, 403)
 
 **Criteri di accettazione**
