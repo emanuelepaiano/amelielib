@@ -396,9 +396,9 @@ AM1 rename ──► AM2 ruoli/authz ──► AM3 multi-DB ──► AM4 impost
 
 **Obiettivo**: l'app gira su H2 (default), SQLite, PostgreSQL o MySQL; l'amministratore cambia la configurazione via API.
 
-- [ ] **TAM3.1**: driver `org.xerial:sqlite-jdbc`, `org.postgresql:postgresql`, `com.mysql:mysql-connector-j` (runtime) nel `pom.xml`; profili `h2` (default) / `sqlite` / `postgres` / `mysql`; rimossa `spring.jpa.database-platform` hardcodata (dialetto auto-rilevato da Hibernate)
-- [ ] **TAM3.2**: `data/amelilib-settings.json` — dbType + connessione (host/port/name/user/password o jdbcUrl), letto all'avvio e scritto al save; sovrascrivibile via env per Docker; la config resta sempre fuori dal DB di business
-- [ ] **TAM3.3**: API `GET /api/admin/settings` / `PUT /api/admin/settings` (solo ADMIN; password mascherata nella risposta)
+- [x] **TAM3.1**: driver `org.xerial:sqlite-jdbc`, `org.postgresql:postgresql`, `com.mysql:mysql-connector-j` (runtime) nel `pom.xml`; profili `h2` (default) / `sqlite` / `postgres` / `mysql`; rimossa `spring.jpa.database-platform` hardcodata (dialetto auto-rilevato da Hibernate) ✅ S30 (commit `3092868`)
+- [x] **TAM3.2**: `data/amelilib-settings.json` — dbType + connessione (host/port/name/user/password o jdbcUrl), letto all'avvio e scritto al save; sovrascrivibile via env per Docker; la config resta sempre fuori dal DB di business ✅ S30 (`DbSettingsEnvironmentPostProcessor` + `DbSettingsService`; priorità env > file > profilo; dialetto SQLite via `hibernate-community-dialects`)
+- [x] **TAM3.3**: API `GET /api/admin/settings` / `PUT /api/admin/settings` (solo ADMIN; password mascherata nella risposta) ✅ S30
 - [ ] **TAM3.4**: verifica E2E su ogni engine: H2 default, SQLite file, PostgreSQL e MySQL (docker); persistenza dati tra restart; suite test invariata (H2 in-memory come test DB)
 - [ ] **TAM3.5**: doc — README (profili, env, procedura cambio DB) e AGENTS.md §2 (stack)
 
@@ -466,7 +466,7 @@ AM1 rename ──► AM2 ruoli/authz ──► AM3 multi-DB ──► AM4 impost
 | FE10 i18n IT/EN ✅ | — | 2 sessioni | stringhe esternalizzate + selettore |
 | AM1 Rename Amelielib ⏳ | — | 1 sessione | brand rinominato, API/codice invariati |
 | AM2 Ruoli e autorizzazione ✅ | — | 2 sessioni | 403 per ruolo + CRUD utenti + cambio password + guard ultimo admin |
-| AM3 Multi-DB SQLite/PG/MySQL ⏳ | — | 2-3 sessioni | profili + settings, E2E sui 4 engine |
+| AM3 Multi-DB SQLite/PG/MySQL ⏳ | — | 2-3 sessioni | profili + settings ✅ (TAM3.4 E2E 4 engine + TAM3.5 doc rimasti) |
 | AM4 Pannello impostazioni+profilo ⏳ | — | 2-3 sessioni | UI per ruolo, tab Utenti/Database/Avanzate |
 | AM5 Backup + release v2.0.0 ⏳ | — | 1-2 sessioni | export/import + tag `v2.0.0` |
 

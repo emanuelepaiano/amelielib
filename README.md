@@ -107,6 +107,13 @@ campo o direzione non valida → 400.
 | PUT | `/api/admin/users/{id}` | aggiorna uno o più campi: `role`, `password` (reset), `active`; 200; **400** se nessun campo è presente, se c'è un'auto-retrogradazione o la retrogradazione dell'ultimo Administrator, 404 se l'utente è assente |
 | DELETE | `/api/admin/users/{id}` | 204; **400** se è l'ultimo Administrator, 404 se l'utente è assente |
 
+### Impostazioni database (AM3, solo Administrator)
+
+| Metodo | Path | Note |
+|---|---|---|
+| GET | `/api/admin/settings` | configurazione database corrente: dal file `data/amelilib-settings.json` se presente, altrimenti dal profilo/env attivo; la password è mascherata (`••••••`) |
+| PUT | `/api/admin/settings` | salva la configurazione: `dbType` (`h2`, `sqlite`, `postgres`, `mysql`) + `host`/`port`/`name`/`username`/`password` oppure `jdbcUrl` esplicito; **400** se `dbType` non valido o campi obbligatori mancanti per postgres/mysql. Il nuovo engine è attivo **dopo il restart** dell'app |
+
 **Tutti i `/api/**` tranne `POST /api/auth/login` richiedono l'header**
 `Authorization: Bearer <token>` — token assente o non valido → 401 JSON standard.
 Gli endpoint `/api/admin/**` richiedono il ruolo **`ADMIN`** — gli altri ruoli
@@ -118,6 +125,30 @@ amministratore — l'app deve avere sempre almeno un Administrator.
 Utente di default: **`admin`/`admin`** (creato automaticamente al primo avvio; la
 password è conservata come hash SHA-256 con salt, tabella `app_user`). I token vivono
 in memoria sul server: a ogni restart dell'app la sessione va rifatta.
+
+## Database e profili (AM3)
+
+L'app gira su **H2 (default)**, **SQLite**, **PostgreSQL** o **MySQL**.
+La scelta avviene a startup, in questo ordine di priorità:
+
+1. **Variabili d'ambiente** — `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_DRIVER_CLASS_NAME`,
+   `SPRING_DATASOURCE_USERNAME`/`PASSWORD` (e, per i profili, `SPRING_PROFILES_ACTIVE`).
+   Per un override completo servono tutti i campi della connessione: un override
+   parziale (es. solo l'URL) combina valori di fonti diverse e può rompere il boot.
+2. **File `data/amelilib-settings.json`** — scritto da `PUT /api/admin/settings`,
+   letto all'avvio (fuori dal database di business; nel container vive nel volume
+   `library-data`): `{"dbType": "postgres", "host": "db", "port": 5432, "name": "amelilib",
+   "username": "amelilib", "password": "…", "jdbcUrl": null}`.
+3. **Profilo Spring attivo** — `application-h2.properties` (default),
+   `application-sqlite.properties`, `application-postgres.properties`,
+   `application-mysql.properties`.
+
+**Cambiare engine = nuova configurazione + restart** (l'`EntityManagerFactory` si
+costruisce all'avvio; nessun live switch). Per migrare i dati tra engine: export
+JSON (AM5) → cambio engine → import. I dati restano nel volume Docker
+`library-data` (`./data/`) anche tra i restart. Il dialetto Hibernate è
+auto-rilevato dall'URL JDBC, tranne SQLite che usa il dialetto della
+`hibernate-community-dialects` (non presente nel core di Hibernate 6.4).
 
 ## Errori
 
@@ -134,7 +165,7 @@ Tutti gli errori hanno lo stesso corpo JSON:
 
 | Status | Causa |
 |---|---|
-| 400 | Validazione Bean (`Dati di richiesta non validi: campo (motivo)`); query param enum non valido (`Parametro status non valido: FOO`); regole di dominio (senza copie disponibili, iscritto inattivo, delete con prestiti in corso, doppio return); `sort` non valido (campo/direzione); guard ultimo Administrator: auto-retrogradazione o retrogradazione/delezione dell'unico ADMIN (AM2) |
+| 400 | Validazione Bean (`Dati di richiesta non validi: campo (motivo)`); query param enum non valido (`Parametro status non valido: FOO`); regole di dominio (senza copie disponibili, iscritto inattivo, delete con prestiti in corso, doppio return); `sort` non valido (campo/direzione); guard ultimo Administrator: auto-retrogradazione o retrogradazione/delezione dell'unico ADMIN (AM2); impostazioni database invalide: `dbType` non valido o campi obbligatori mancanti per postgres/mysql (AM3) |
 | 401 | Non autenticato: token assente/invalido su un endpoint protetto, oppure credenziali errate al login (FE9), vecchia password errata nel cambio password (AM2) |
 | 403 | Ruolo insufficiente: endpoint `/api/admin/**` con un ruolo diverso da `ADMIN` (AM2) |
 | 404 | `Libro non trovato`, `Iscritto non trovato`, `Prestito non trovato`, `Utente non trovato` |
@@ -199,12 +230,20 @@ curl -X POST localhost:8080/api/admin/users -H "Authorization: Bearer <token>" \
 
 # Elenco utenti (AM2, solo ADMIN)
 curl 'localhost:8080/api/admin/users?q=mar' -H "Authorization: Bearer <token>"
+
+# Impostazioni database correnti (AM3, solo ADMIN)
+curl 'localhost:8080/api/admin/settings' -H "Authorization: Bearer <token>"
+
+# Cambia il database: PostgreSQL (AM3) — attivo dopo il restart
+curl -X PUT localhost:8080/api/admin/settings -H "Authorization: Bearer <token>" \
+  -H 'Content-Type: application/json' \
+  -d '{"dbType":"postgres","host":"db.lab","port":5433,"name":"lib","username":"u1","password":"pw1"}'
 ```
 
 ## Test
 
 ```bash
-mvn test        # 126 test: unit (Mockito), slice (@DataJpaTest), integrazione (@SpringBootTest + MockMvc)
+mvn test        # 161 test: unit (Mockito), slice (@DataJpaTest), integrazione (@SpringBootTest + MockMvc)
 mvn verify      # aggiunge il report JaCoCo e il check ≥ 80% line coverage sui service
 ```
 
@@ -275,7 +314,7 @@ docker compose up --build -d
 - **Immagine**: build multi-stage (`Dockerfile`) — stage frontend (Node → `dist/`), stage Maven, runtime Alpine con solo il JRE 17 headless, utente non root.
 - **SPA**: in produzione è servita dallo stesso container su <http://localhost:8080> (resorse statiche in `/app/static`, same origin, zero CORS); il `docker-compose.yml` resta invariato (un solo servizio).
 - **Health check**: `GET /actuator/health` (configurato in `docker-compose.yml`, gruppo `liveness`/`readiness`).
-- **Persistenza**: H2 file-based (`jdbc:h2:file:./data/librarydb`) in un volume Docker (`library-data` → `/app/data`): i dati sopravvivono a `docker compose down && docker compose up`. L'URL è overridibile via env `SPRING_DATASOURCE_URL` (PostgreSQL è un'evoluzione futura).
+- **Persistenza**: H2 file-based (`jdbc:h2:file:./data/librarydb`) in un volume Docker (`library-data` → `/app/data`): i dati sopravvivono a `docker compose down && docker compose up`. **AM3**: engine selezionabile tra H2/SQLite/PostgreSQL/MySQL — via `PUT /api/admin/settings` (file `data/amelilib-settings.json` nel volume), profili Spring o variabili d'ambiente (vedi sezione "Database e profili").
 - **Swagger UI** raggiungibile dal container su <http://localhost:8080/swagger-ui.html>.
 
 ## Convenzioni di sviluppo (estratto da AGENTS.md)
