@@ -60,6 +60,14 @@ export const IconUsers = ({ className }: P) => (
   </Svg>
 )
 
+// AM4 (TAM4.4): voce di navigazione "Profilo"
+export const IconUser = ({ className }: P) => (
+  <Svg className={className}>
+    <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+    <circle cx="12" cy="7" r="4" />
+  </Svg>
+)
+
 export const IconRepeat = ({ className }: P) => (
   <Svg className={className}>
     <path d="m17 2 4 4-4 4" />

@@ -82,4 +82,18 @@ describe('App (FE9: guard rotte)', () => {
     expect(await screen.findByText('Accesso non autorizzato')).toBeInTheDocument()
     expect(await screen.findByText('Libri in catalogo')).toBeInTheDocument()
   })
+
+  it('AM4 (TAM4.4): MOSTRA la pagina Profilo a tutti i ruoli', async () => {
+    setSession({ token: 'tok-3', username: 'maria', role: 'OPERATOR' })
+    mockApiOk()
+    renderWithProviders(
+      <MemoryRouter initialEntries={['/profilo']}>
+        <App />
+      </MemoryRouter>
+    )
+    // voce di navigazione (sidebar + bottom nav mobile) e form cambio password
+    expect((await screen.findAllByText('Profilo')).length).toBeGreaterThanOrEqual(1)
+    expect((await screen.findAllByText('maria')).length).toBeGreaterThanOrEqual(1)
+    expect(screen.getByText('Cambio password')).toBeInTheDocument()
+  })
 })

@@ -8,7 +8,7 @@ import { useMembersTotal } from '../hooks/use-members'
 import { useLoansTotal } from '../hooks/use-loans'
 import { useLogout } from '../hooks/use-auth'
 import { Button } from './ui/button'
-import { IconBook, IconDashboard, IconLibrary, IconRepeat, IconSettings, IconUsers } from './icons'
+import { IconBook, IconDashboard, IconLibrary, IconRepeat, IconSettings, IconUser, IconUsers } from './icons'
 
 /**
  * Voci di navigazione: `label` è una chiave i18n (FE10), tradotta al render.
@@ -28,6 +28,8 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/libri', label: 'nav.books', icon: IconBook, end: false },
   { to: '/iscritti', label: 'nav.members', icon: IconUsers, end: false },
   { to: '/prestiti', label: 'nav.loans', icon: IconRepeat, end: false },
+  // AM4 (TAM4.4): Profilo visibile a tutti i ruoli (cambio password)
+  { to: '/profilo', label: 'nav.profile', icon: IconUser, end: false },
   { to: '/impostazioni', label: 'nav.settings', icon: IconSettings, end: false, adminOnly: true }
 ]
 
@@ -42,6 +44,7 @@ export const TITLES: Record<string, MessageKey> = {
   '/libri': 'nav.books',
   '/iscritti': 'nav.members',
   '/prestiti': 'nav.loans',
+  '/profilo': 'nav.profile',
   '/impostazioni': 'nav.settings'
 }
 

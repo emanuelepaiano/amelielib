@@ -6,6 +6,7 @@ import { MembersPage } from './pages/MembersPage'
 import { LoansPage } from './pages/LoansPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { SettingsPage } from './pages/SettingsPage'
+import { ProfilePage } from './pages/ProfilePage'
 import { LoginPage } from './pages/LoginPage'
 import { getSession } from './lib/auth'
 import { useToast } from './lib/toast'
@@ -61,6 +62,7 @@ export default function App() {
         <Route path="libri" element={<BooksPage />} />
         <Route path="iscritti" element={<MembersPage />} />
         <Route path="prestiti" element={<LoansPage />} />
+        <Route path="profilo" element={<ProfilePage />} />
         <Route path="impostazioni" element={<RequireAdmin />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
