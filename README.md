@@ -130,7 +130,7 @@ campo o direzione non valida → 400.
 | Metodo | Path | Note |
 |---|---|---|
 | GET | `/api/admin/backup/export` | backup completo in JSON: `books`, `members`, `loans`, `users` con gli ID correnti (stabili). I prestiti riferiscono gli ID del backup; gli utenti includono salt e hash SHA-256 della password (mai in chiaro) e l'eventuale avatar |
-| POST | `/api/admin/backup/import` | importa un backup JSON — **atomico**: se anche una sola riga è invalida → **400** con il dettaglio per riga e nessun dato viene importato. Le entità vengono create con gli ID riassegnati dal database; i riferimenti dei prestiti (bookId/memberId) sono rimappati sugli ID importati (l'import funziona anche su un DB non vuoto: le entità vengono aggiunte, mai sovrascritte). Gli username già presenti nel database → 400 |
+| POST | `/api/admin/backup/import` | importa un backup JSON — **atomico**: se anche una sola riga è invalida → **400** con il dettaglio per riga e nessun dato viene importato. Le entità vengono create con gli ID riassegnati dal database; i riferimenti dei prestiti (bookId/memberId) sono rimappati sugli ID importati (l'import funziona anche su un DB non vuoto: libri/iscritti/prestiti vengono aggiunti, mai sovrascritti). Gli utenti sono identificati dall'username: se esiste già nel database viene **aggiornato** (salt/hash/ruolo/attivo/avatar/createdAt) — necessario per la migrazione tra engine (il DB di destinazione ha già l'`admin` di seed) |
 
 Flusso di migrazione tra database (con AM3): esporta il backup → cambia l'engine
 (`PUT /api/admin/settings` + restart) → importa il backup.

@@ -45,7 +45,9 @@ public class BackupController {
                     + "e nessun dato viene importato. Le entità vengono create con gli ID assegnati dal "
                     + "database; i riferimenti dei prestiti (bookId/memberId) sono rimappati sugli ID "
                     + "importati, quindi l'import può avvenire anche su un database non vuoto "
-                    + "(le entità vengono aggiunte, mai sovrascritte).")
+                    + "(i libri/iscritti/prestiti vengono aggiunti, mai sovrascritti). "
+                    + "Gli utenti sono identificati dall'username: se esiste già nel database viene aggiornato "
+                    + "(salt/hash/ruolo/attivo/avatar/createdAt) — necessario per la migrazione tra engine.")
     public BackupImportResponse importData(@RequestBody BackupImportRequest request) {
         return backupService.importData(request);
     }

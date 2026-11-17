@@ -44,8 +44,13 @@ import java.util.regex.Pattern;
  * import parziale). Le entità vengono poi create in una sola transazione con
  * gli ID riassegnati dal database; i riferimenti dei prestiti
  * (bookId/memberId) vengono rimappati sugli ID importati, quindi l'import può
- * avvenire anche su un database non vuoto (le entità vengono aggiunte, mai
- * sovrascritte).
+ * avvenire anche su un database non vuoto (libri/iscritti/prestiti vengono
+ * aggiunti, mai sovrascritti).
+ *
+ * <p>Gli utenti sono identificati dall'username: se esiste già nel database
+ * viene <b>aggiornato</b> (salt, hash, ruolo, attivo, avatar, createdAt) —
+ * necessario per la migrazione tra engine, dove il DB di destinazione ha già
+ * l'utente di seed {@code admin} (Decisione di design S43).
  */
 @Service
 public class BackupService {
@@ -168,7 +173,15 @@ public class BackupService {
         }
 
         for (BackupImportRequest.UserImport in : request.users()) {
-            User user = new User(in.username().trim(), in.salt(), in.passwordHash(), parseEnum(Role.class, in.role()));
+            String username = in.username().trim();
+            // Gli utenti sono identificati dall'username: se esiste già nel
+            // database viene aggiornato (migliore per la migrazione tra engine,
+            // dove il DB di destinazione ha già l'utente di seed admin).
+            User user = userRepository.findByUsername(username)
+                    .orElseGet(() -> new User(username, in.salt(), in.passwordHash(), parseEnum(Role.class, in.role())));
+            user.setSalt(in.salt());
+            user.setPasswordHash(in.passwordHash());
+            user.setRole(parseEnum(Role.class, in.role()));
             user.setActive(in.active() == null || in.active());
             user.setAvatar(in.avatar());
             if (in.createdAt() != null && !in.createdAt().isBlank()) {
@@ -263,7 +276,7 @@ public class BackupService {
         }
     }
 
-    /** Gli username devono essere unici anche rispetto al database esistente. */
+    /** Gli username devono essere unici dentro il backup (rispetto al DB esistente → upsert in fase di scrittura). */
     private void validateUsers(List<BackupImportRequest.UserImport> rows, List<String> errors) {
         Set<Long> seen = new HashSet<>();
         Set<String> usernames = new HashSet<>();
@@ -282,8 +295,6 @@ public class BackupService {
                 errors.add(prefix + ": username mancante");
             } else if (!usernames.add(u.username().trim())) {
                 errors.add(prefix + ": username \"" + u.username() + "\" duplicato nel backup");
-            } else if (userRepository.findByUsername(u.username().trim()).isPresent()) {
-                errors.add(prefix + ": username \"" + u.username() + "\" già presente nel database");
             }
             parseEnum(Role.class, u.role(), "role", prefix, errors);
             if (isBlank(u.salt())) errors.add(prefix + ": salt mancante (il backup deve includere gli hash password)");

@@ -272,7 +272,7 @@
   "settings.backup.exportMsg": "The JSON file has been downloaded.",
   "settings.backup.import": "Import backup",
   "settings.backup.importDialog": "Import the backup?",
-  "settings.backup.importBody": "The backup contains {{books}} books, {{members}} members, {{loans}} loans and {{users}} users. Entities will be added with reassigned IDs: no existing data is overwritten.",
+  "settings.backup.importBody": "The backup contains {{books}} books, {{members}} members, {{loans}} loans and {{users}} users. Books, members and loans will be added with reassigned IDs (no existing data is overwritten); users with an existing username are updated.",
   "settings.backup.importConfirm": "Import",
   "settings.backup.importing": "Importing…",
   "settings.backup.importSuccessToast": "Backup imported",

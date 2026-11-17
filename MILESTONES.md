@@ -358,6 +358,7 @@ AM6 descrizione+genere ──► AM7 posizioni ──► AM8 notifica posizione 
 - **Config DB fuori dal database di business**: `data/amelilib-settings.json` (sovrascrivibile via env per Docker), letto all'avvio.
 - **Ruoli**: enum `Role {ADMIN, OPERATOR}` — Operator = CRUD libri/iscritti/prestiti + cambio password propria; Administrator = tutto + `/api/admin/**` (CRUD utenti, config DB, avanzate, backup). Guard: ultimo ADMIN non eliminabile/retrogradabile; al cambio ruolo/delezione si invalidano i token dell'utente.
 - **"Avanzate"**: durata predefinita del prestito + config DB (+ backup in AM5). Flyway resta fuori scope; `ddl-auto=update` su tutti e 4 i DB (decisione esplicita, §8).
+- **Backup (AM5, decisione S43)**: l'import è atomico (una riga invalida → 400, nessun dato scritto) e gli ID sono riassegnati dal DB di destinazione. Gli **utenti sono identificati dall'username**: se esiste già nel database viene aggiornato (salt/hash/ruolo/attivo/avatar/createdAt) — necessario perché la migrazione tra engine parte da un DB di destinazione che ha già l'`admin` di seed (trovato durante la verifica E2E TAM5.3). Libri/iscritti/prestiti vengono sempre aggiunti, mai sovrascritti.
 
 ### AM1 — Rename "Amelielib"
 

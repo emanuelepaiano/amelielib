@@ -1,5 +1,6 @@
 package com.example.library.api;
 
+import com.example.library.service.PasswordHasher;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -300,33 +301,59 @@ class BackupApiIntegrationTest {
                 .andExpect(status().isBadRequest());
     }
 
-    // TAM5.1: importare un utente con username già presente nel database → 400
-    // (nessun duplicato creato)
+    // TAM5.1: importare un utente con username già presente nel database →
+    // l'utente viene AGGIORNATO (upsert per username, decisione di design S43:
+    // la migrazione tra engine parte da un DB di destinazione che ha già
+    // l'admin di seed). Nessun duplicato creato. Il test usa un utente
+    // dedicato (non l'admin condiviso) per non alterare lo stato del DB
+    // in-memory condiviso con le altre classi di test.
     @Test
-    void importConUsernameGiàPresenteNelDatabase_400() throws Exception {
+    void importConUsernameGiàPresenteNelDatabase_aggiornaLUtente() throws Exception {
         String token = login("admin", "admin");
+        String username = unique("upsert-user");
+        String password = "pw-orig-1";
+
+        MvcResult created = mockMvc.perform(post("/api/admin/users")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"" + username + "\",\"password\":\"" + password + "\",\"role\":\"OPERATOR\"}"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        assertThat(id(created)).isPositive();
         JsonNode export = export(token);
 
-        ObjectNode adminRow = null;
+        ObjectNode userRow = null;
         for (JsonNode u : export.get("users")) {
-            if ("admin".equals(u.get("username").asText())) {
-                adminRow = MAPPER.createObjectNode().setAll(((com.fasterxml.jackson.databind.node.ObjectNode) u));
+            if (username.equals(u.get("username").asText())) {
+                userRow = MAPPER.createObjectNode().setAll(((com.fasterxml.jackson.databind.node.ObjectNode) u));
             }
         }
-        assertThat(adminRow).isNotNull();
+        assertThat(userRow).isNotNull();
+
+        // il backup porta una nuova password (salt + hash) per lo stesso username
+        String salt = PasswordHasher.randomSalt();
+        userRow.put("salt", salt);
+        userRow.put("passwordHash", PasswordHasher.hash("pw-nuova-2", salt));
 
         ObjectNode backup = MAPPER.createObjectNode();
         backup.putArray("books");
         backup.putArray("members");
         backup.putArray("loans");
-        backup.putArray("users").add(adminRow);
+        backup.putArray("users").add(userRow);
 
         importBackup(token, backup)
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("username \"admin\" già presente")));
+                .andExpect(status().isOk());
 
-        // nessun duplicato: l'unico admin resta quello di default
-        MvcResult users = mockMvc.perform(get("/api/admin/users").param("q", "admin")
+        // l'utente è stato aggiornato: login solo con la nuova password
+        String newToken = login(username, "pw-nuova-2");
+        assertThat(newToken).isNotBlank();
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"" + username + "\",\"password\":\"" + password + "\"}"))
+                .andExpect(status().isUnauthorized());
+
+        // nessun duplicato: un solo utente con questo username
+        MvcResult users = mockMvc.perform(get("/api/admin/users").param("q", username)
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andReturn();
