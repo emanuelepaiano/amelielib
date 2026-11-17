@@ -3,14 +3,17 @@ import {
   useEffect,
   useImperativeHandle,
   useRef,
-  useState
+  useState,
+  type ChangeEvent
 } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ApiError } from '../lib/api'
+import { ApiError, api } from '../lib/api'
 import { cn } from '../lib/cn'
+import { downloadJson } from '../lib/download'
 import { useToast } from '../lib/toast'
 import { fmtDate } from '../lib/format'
 import { useI18n } from '../i18n'
+import type { components } from '../client/types'
 import { useUsers, useUserMutations, USER_PAGE_SIZE, type User, type UserCreateReq, type UserUpdateReq } from '../hooks/use-users'
 import {
   useDbSettings,
@@ -30,8 +33,12 @@ import { Input } from '../components/ui/input'
 import { Select } from '../components/ui/select'
 import { IconPencil, IconPlus, IconSearch, IconTrash } from '../components/icons'
 
-/** AM4 (TAM4.3): tab della pagina Impostazioni. */
-type SettingsTab = 'users' | 'database' | 'advanced'
+/** AM4 (TAM4.3) + AM5 (TAM5.2): tab della pagina Impostazioni. */
+type SettingsTab = 'users' | 'database' | 'advanced' | 'backup'
+
+/** AM5 (TAM5.2): tipi generati da /v3/api-docs per il backup. */
+type BackupExport = components['schemas']['BackupExportResponse']
+type BackupImportResp = components['schemas']['BackupImportResponse']
 
 type UserRole = 'ADMIN' | 'OPERATOR'
 
@@ -107,11 +114,12 @@ export function SettingsPage() {
 
   return (
     <div className="rounded-card border border-line bg-card shadow-card">
-      {/* TAM4.3: tab Utenti / Database / Avanzate */}
+      {/* TAM4.3 + TAM5.2: tab Utenti / Database / Avanzate / Backup */}
       <div className="flex gap-1 border-b border-line px-[18px] pt-2">
         <TabButton active={tab === 'users'} onClick={() => setTab('users')} label={t('settings.tabUsers')} />
         <TabButton active={tab === 'database'} onClick={() => setTab('database')} label={t('settings.tabDatabase')} />
         <TabButton active={tab === 'advanced'} onClick={() => setTab('advanced')} label={t('settings.tabAdvanced')} />
+        <TabButton active={tab === 'backup'} onClick={() => setTab('backup')} label={t('settings.tabBackup')} />
       </div>
 
       {tab === 'users' ? (
@@ -134,8 +142,10 @@ export function SettingsPage() {
         />
       ) : tab === 'database' ? (
         <DatabaseTab />
-      ) : (
+      ) : tab === 'advanced' ? (
         <AdvancedTab />
+      ) : (
+        <BackupTab />
       )}
 
       {/* Dialog create/edit */}
@@ -632,6 +642,148 @@ function AdvancedTab() {
       </div>
     </div>
   )
+}
+
+/**
+ * AM5 (TAM5.2): tab **Backup** — esporta tutti i dati in un file JSON
+ * (download client-side da `GET /api/admin/backup/export`) oppure importa
+ * un backup (file + dialog di conferma, `POST /api/admin/backup/import`).
+ * L'import è atomico lato API: una riga invalida → 400 e nessun dato importato.
+ */
+function BackupTab() {
+  const { t } = useI18n()
+  const { toast } = useToast()
+  const fileRef = useRef<HTMLInputElement>(null)
+
+  const [exporting, setExporting] = useState(false)
+  const [importing, setImporting] = useState(false)
+  const [pending, setPending] = useState<{
+    data: unknown
+    counts: { books: number; members: number; loans: number; users: number }
+  } | null>(null)
+
+  async function handleExport() {
+    setExporting(true)
+    try {
+      const data = await api<BackupExport>('/api/admin/backup/export')
+      downloadJson(`amelilib-backup-${new Date().toISOString().slice(0, 10)}.json`, data)
+      toast(t('settings.backup.exportToast'), t('settings.backup.exportMsg'))
+    } catch (e) {
+      toast(t('common.error'), e instanceof ApiError ? e.message : errMsg(e, t('common.unexpected')), 'error')
+    } finally {
+      setExporting(false)
+    }
+  }
+
+  function handleFile(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    e.target.value = '' // consente di selezionare di nuovo lo stesso file
+    if (!file) return
+    file
+      .text()
+      .then(text => {
+        let parsed: unknown
+        try {
+          parsed = JSON.parse(text)
+        } catch {
+          toast(t('settings.backup.invalidFileTitle'), t('settings.backup.invalidFileMsg'), 'error')
+          return
+        }
+        const counts = backupCounts(parsed)
+        if (!counts) {
+          toast(t('settings.backup.invalidFileTitle'), t('settings.backup.invalidFileMsg'), 'error')
+          return
+        }
+        setPending({ data: parsed, counts })
+      })
+      .catch(() => toast(t('settings.backup.invalidFileTitle'), t('settings.backup.invalidFileMsg'), 'error'))
+  }
+
+  function handleImport() {
+    if (!pending) return
+    setImporting(true)
+    api<BackupImportResp>('/api/admin/backup/import', {
+      method: 'POST',
+      body: JSON.stringify(pending.data)
+    })
+      .then(resp => {
+        setPending(null)
+        toast(
+          t('settings.backup.importSuccessToast'),
+          t('settings.backup.importSuccessMsg', {
+            books: resp.books ?? 0,
+            members: resp.members ?? 0,
+            loans: resp.loans ?? 0,
+            users: resp.users ?? 0
+          })
+        )
+      })
+      .catch(e => {
+        // errore → il dialog resta aperto (stesso pattern del dialog Estendi, LE1)
+        toast(t('common.error'), e instanceof ApiError ? e.message : errMsg(e, t('common.unexpected')), 'error')
+      })
+      .finally(() => setImporting(false))
+  }
+
+  return (
+    <div className="px-[18px] py-5">
+      <p className="max-w-[640px] text-[13px] text-muted">{t('settings.backup.desc')}</p>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <Button disabled={exporting} onClick={handleExport}>
+          {exporting ? t('settings.backup.exporting') : t('settings.backup.export')}
+        </Button>
+        <Button variant="outline" onClick={() => fileRef.current?.click()}>
+          {t('settings.backup.import')}
+        </Button>
+        <input
+          ref={fileRef}
+          type="file"
+          accept=".json,application/json"
+          className="hidden"
+          aria-label={t('settings.backup.import')}
+          onChange={handleFile}
+        />
+      </div>
+
+      {/* Conferma import */}
+      <Dialog open={pending !== null} onClose={() => setPending(null)}>
+        <DialogHead title={t('settings.backup.importDialog')} onClose={() => setPending(null)} />
+        <DialogBody>
+          <p className="text-[13.5px]">
+            {t('settings.backup.importBody', {
+              books: pending?.counts.books ?? 0,
+              members: pending?.counts.members ?? 0,
+              loans: pending?.counts.loans ?? 0,
+              users: pending?.counts.users ?? 0
+            })}
+          </p>
+        </DialogBody>
+        <DialogFoot>
+          <Button variant="outline" onClick={() => setPending(null)}>
+            {t('common.cancel')}
+          </Button>
+          <Button disabled={importing} onClick={handleImport}>
+            {importing ? t('settings.backup.importing') : t('settings.backup.importConfirm')}
+          </Button>
+        </DialogFoot>
+      </Dialog>
+    </div>
+  )
+}
+
+/** Conteggio righe del backup: restituisce i conteggi se il JSON ha le quattro sezioni (array), altrimenti null. */
+function backupCounts(data: unknown): { books: number; members: number; loans: number; users: number } | null {
+  if (typeof data !== 'object' || data === null || Array.isArray(data)) return null
+  const d = data as Record<string, unknown>
+  if (!Array.isArray(d.books) || !Array.isArray(d.members) || !Array.isArray(d.loans) || !Array.isArray(d.users)) {
+    return null
+  }
+  return {
+    books: d.books.length,
+    members: d.members.length,
+    loans: d.loans.length,
+    users: d.users.length
+  }
 }
 
 function errMsg(e: unknown, fallback: string): string {

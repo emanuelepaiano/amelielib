@@ -350,7 +350,7 @@ AM6 descrizione+genere ──► AM7 posizioni ──► AM8 notifica posizione 
 
 ## Fase v2.0 — "Amelielib" (AM1–AM5)
 
-> Stato: **In corso** (pianificata S25, 2026-11-16): **AM1** chiusa (S26), **AM2** chiusa (S27–S29), **AM3** chiusa (S30–S31), **AM4** chiusa (S32–S34); resta **AM5** (backup + release `v2.0.0`). Regime identico alle fasi precedenti: branch `features/implementazione_amX` staccato da `develop`, commit solo lì, merge in `develop` solo a criteri di accettazione verificati, `PROGRESS.md` aggiornato a fine sessione. A chiusura si tagga **`v2.0.0`** su `develop`.
+> Stato: **In corso** (pianificata S25, 2026-11-16): **AM1** chiusa (S26), **AM2** chiusa (S27–S29), **AM3** chiusa (S30–S31), **AM4** chiusa (S32–S34); **AM5** in corso — TAM5.1/TAM5.2 chiusi (S43), restano TAM5.3 (migrazione E2E) + TAM5.4 (release `v2.0.0`). Regime identico alle fasi precedenti: branch `features/implementazione_amX` staccato da `develop`, commit solo lì, merge in `develop` solo a criteri di accettazione verificati, `PROGRESS.md` aggiornato a fine sessione. A chiusura si tagga **`v2.0.0`** su `develop`.
 
 **Decisioni di design (chiusure S25; dettagli in `PROGRESS.md`)**:
 - **Rename**: solo nome applicativo/jar/doc/UI. Il package Java `com.example.library` resta invariato (decisione esplicita).
@@ -465,8 +465,8 @@ AM6 descrizione+genere ──► AM7 posizioni ──► AM8 notifica posizione 
 
 **Obiettivo**: i dati si esportano/importano (anche per la migrazione tra engine di DB); release `v2.0.0`.
 
-- [ ] **TAM5.1**: `GET /api/admin/backup/export` (JSON: books, members, loans, users con ID stabili) e `POST /api/admin/backup/import` (solo ADMIN; validazione JSON → 400)
-- [ ] **TAM5.2**: frontend — tab **Backup** in Impostazioni (download file JSON, upload file, conferma)
+- [x] **TAM5.1**: `GET /api/admin/backup/export` (JSON: books, members, loans, users con ID stabili) e `POST /api/admin/backup/import` (solo ADMIN; validazione JSON → 400) ✅ S43
+- [x] **TAM5.2**: frontend — tab **Backup** in Impostazioni (download file JSON, upload file, conferma) ✅ S43
 - [ ] **TAM5.3**: flusso di migrazione DB: export → cambio engine (restart) → import — verificato E2E (es. H2 → SQLite o PostgreSQL)
 - [ ] **TAM5.4**: release `v2.0.0` — tag su `develop`, versione pom, README/AGENTS/PROGRESS allineati, rebuild Docker + verifica health
 

@@ -125,6 +125,16 @@ campo o direzione non valida → 400.
 | GET | `/api/admin/advanced` | impostazioni avanzate correnti: `loanDays` (durata predefinita del prestito in giorni, default 14) |
 | PUT | `/api/admin/advanced` | body `loanDays` (≥ 1); il nuovo valore è attivo per i check-out **senza `dueDate` esplicita**; salvato in `data/amelilib-advanced.json` (fuori dal DB di business) |
 
+### Backup (AM5, solo Administrator)
+
+| Metodo | Path | Note |
+|---|---|---|
+| GET | `/api/admin/backup/export` | backup completo in JSON: `books`, `members`, `loans`, `users` con gli ID correnti (stabili). I prestiti riferiscono gli ID del backup; gli utenti includono salt e hash SHA-256 della password (mai in chiaro) e l'eventuale avatar |
+| POST | `/api/admin/backup/import` | importa un backup JSON — **atomico**: se anche una sola riga è invalida → **400** con il dettaglio per riga e nessun dato viene importato. Le entità vengono create con gli ID riassegnati dal database; i riferimenti dei prestiti (bookId/memberId) sono rimappati sugli ID importati (l'import funziona anche su un DB non vuoto: le entità vengono aggiunte, mai sovrascritte). Gli username già presenti nel database → 400 |
+
+Flusso di migrazione tra database (con AM3): esporta il backup → cambia l'engine
+(`PUT /api/admin/settings` + restart) → importa il backup.
+
 **Tutti i `/api/**` tranne `POST /api/auth/login` richiedono l'header**
 `Authorization: Bearer <token>` — token assente o non valido → 401 JSON standard.
 Gli endpoint `/api/admin/**` richiedono il ruolo **`ADMIN`** — gli altri ruoli
@@ -267,12 +277,19 @@ curl 'localhost:8080/api/admin/advanced' -H "Authorization: Bearer <token>"
 curl -X PUT localhost:8080/api/admin/advanced -H "Authorization: Bearer <token>" \
   -H 'Content-Type: application/json' \
   -d '{"loanDays":21}'
+
+# Backup (AM5, solo ADMIN): esporta tutti i dati in un file JSON
+curl 'localhost:8080/api/admin/backup/export' -H "Authorization: Bearer <token>" -o backup.json
+# …dopo il cambio engine (PUT /api/admin/settings + restart), importa il backup
+curl -X POST localhost:8080/api/admin/backup/import -H "Authorization: Bearer <token>" \
+  -H 'Content-Type: application/json' \
+  --data-binary @backup.json
 ```
 
 ## Test
 
 ```bash
-mvn test        # 190 test: unit (Mockito), slice (@DataJpaTest), integrazione (@SpringBootTest + MockMvc)
+mvn test        # 205 test: unit (Mockito), slice (@DataJpaTest), integrazione (@SpringBootTest + MockMvc)
 mvn verify      # aggiunge il report JaCoCo e il check ≥ 80% line coverage sui service
 ```
 

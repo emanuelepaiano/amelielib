@@ -15,7 +15,7 @@
 | Spring Boot | 3.2.5 | web + data-jpa + validation + actuator |
 | Database | H2 (default), SQLite, PostgreSQL, MySQL | AM3: engine da `data/amelilib-settings.json` (scritto via `PUT /api/admin/settings`, letto all'avvio), profilo Spring (`h2`/`sqlite`/`postgres`/`mysql`) o env; priorità env > file > profilo. H2 file-based `jdbc:h2:file:./data/librarydb` (Docker volume `library-data`); in-memory nei test. Dialetto Hibernate auto-rilevato, tranne SQLite (`hibernate-community-dialects`) |
 | Documentazione API | springdoc-openapi 2.5.0 | Swagger UI su `/swagger-ui.html`, spec su `/v3/api-docs` (unica sorgente di verità) |
-| Test | spring-boot-starter-test + JaCoCo | 195 test backend (83 frontend); gate ≥ 80% line coverage sui service |
+| Test | spring-boot-starter-test + JaCoCo | 205 test backend (88 frontend); gate ≥ 80% line coverage sui service |
 | Build/Deploy | Maven, Docker | jar via spring-boot-maven-plugin; `Dockerfile` multi-stage + `docker-compose.yml` (servizio singolo, healthcheck) |
 | Frontend | Vite 6 + React 18 + TS | SPA in `frontend/`; Tailwind CSS + shadcn/ui; TanStack Query; client tipizzato da `/v3/api-docs`; i18n IT/EN in-house (`src/i18n/`, nessuna dipendenza aggiuntiva, FE10); Vitest + Testing Library; in produzione impacchettata nel jar (`classpath:/static`) |
 
@@ -28,15 +28,15 @@ src/main/java/com/example/library/
 ├── LibraryApplication.java       # entry point
 ├── model/                        # Book, Member, Loan, User (FE9, campo active AM2) + enum BookStatus/LoanStatus/Role (AM2)
 ├── repository/                  # 4 interfacce JpaRepository (+ JpaSpecificationExecutor per filtri)
-├── service/                    # Book/Member/Loan/User (AM2) + AuthService (FE9), PasswordHasher, SortSpec, DbSettingsService (AM3), AdvancedSettingsService + LoanPeriodProvider (AM4) (@Transactional sui writer)
+├── service/                    # Book/Member/Loan/User (AM2) + AuthService (FE9), PasswordHasher, SortSpec, DbSettingsService (AM3), AdvancedSettingsService + LoanPeriodProvider (AM4), BackupService (AM5: export/import atomici) (@Transactional sui writer)
 ├── config/                     # DataSeeder (seed admin, FE9), AuthFilter (protezione /api/**, FE9; guard /api/admin/** + utente nella request, AM2), DbSettingsEnvironmentPostProcessor (AM3: legge data/amelilib-settings.json all'avvio, registrato in META-INF/spring.factories)
 ├── dto/                        # record di richiesta/risposta (i controller non espongono entità JPA)
 ├── exception/                  # ResourceNotFoundException, BusinessException, UnauthorizedException (FE9), ForbiddenException (AM2), GlobalExceptionHandler
-└── controller/                 # 7 classi @RestController (annotazioni @Operation/@Tag per springdoc)
-frontend/                      # SPA (Vite + React + TS, Tailwind, TanStack Query) — FE1–FE10 (login, guard rotte, i18n IT/EN: `src/i18n/` + selettore in topbar)
+└── controller/                 # 8 classi @RestController (annotazioni @Operation/@Tag per springdoc)
+frontend/                      # SPA (Vite + React + TS, Tailwind, TanStack Query) — FE1–FE10 + AV1/LE1/AM4 (login, guard rotte, i18n IT/EN: `src/i18n/` + selettore in topbar; tab Backup AM5 in Impostazioni)
 src/main/resources/
 └── application.properties
-src/test/java/com/example/library/   # unit service, slice repository, integrazione API (195 test)
+src/test/java/com/example/library/   # unit service, slice repository, integrazione API (205 test)
 Dockerfile, docker-compose.yml       # deploy single container (healthcheck + volume)
 ```
 
@@ -76,6 +76,8 @@ Flusso: Controller → Service → Repository → H2. Entità: `Book`, `Member`,
 | PUT | `/api/admin/settings` | AM3 (solo ADMIN): `dbType` (`h2`/`sqlite`/`postgres`/`mysql`) + `host`/`port`/`name`/`username`/`password` oppure `jdbcUrl`; **400** dbType non valido / campi obbligatori mancanti; per postgres/mysql, password assente → mantiene quella già salvata (la GET la restituisce solo mascherata); engine attivo dopo il restart |
 | GET | `/api/admin/advanced` | AM4 (solo ADMIN): impostazioni avanzate — `loanDays` (durata predefinita del prestito in giorni, default 14) |
 | PUT | `/api/admin/advanced` | AM4 (solo ADMIN): body `loanDays` (≥ 1, **400** < 1/assente); attivo per i check-out senza `dueDate` esplicita; salvato in `data/amelilib-advanced.json` |
+| GET | `/api/admin/backup/export` | AM5 (solo ADMIN): backup completo in JSON — books/members/loans/users con ID stabili (utenti con salt/hash + avatar) |
+| POST | `/api/admin/backup/import` | AM5 (solo ADMIN): importa un backup JSON — atomico (una riga invalida → **400** con dettaglio per riga, nessun dato importato); ID riassegnati dal DB, riferimenti dei prestiti rimappati |
 
 **FE9**: tutti i `/api/**` tranne `POST /api/auth/login` richiedono l'header `Authorization: Bearer <token>` → 401 JSON standard se assente/non valido. Utente di default: `admin`/`admin` (seed al primo avvio; password hash SHA-256 + salt, tabella `app_user`).
 **AM2**: gli endpoint `/api/admin/**` richiedono il ruolo `ADMIN` → 403 JSON standard per gli altri ruoli. L'entità `User` ha il campo `active` (gli utenti disattivati non possono più autenticarsi); il cambio ruolo, il reset password, la disattivazione e la delezione invalidano i token in memoria dell'utente. **Guard ultimo Administrator**: la retrogradazione/delezione dell'unico ADMIN e l'auto-retrogradazione → 400 (l'app deve avere sempre almeno un ADMIN).
@@ -86,14 +88,14 @@ Flusso: Controller → Service → Repository → H2. Entità: `Book`, `Member`,
 
 ```bash
 mvn spring-boot:run        # avvio locale, http://localhost:8080
-mvn test                   # 195 test; `mvn verify` aggiunge il gate JaCoCo (≥ 80% sui service)
+mvn test                   # 205 test; `mvn verify` aggiunge il gate JaCoCo (≥ 80% sui service)
 mvn -DskipTests package    # jar eseguibile target/amelilib-1.1.0.jar
 docker compose up --build  # API completa in container, health su /actuator/health
 ```
 
 ## 6. Stato del codice — nota critica
 
-Stato **🟢 API + Frontend v1.1.0 (tag `v1.1.0` su `develop`), fase v2.0 in corso — AM2 chiusa (S27–S29), AM3 chiusa (S30–S31), AM4 chiusa (S32–S34: TAM4.1 guard ruoli + TAM4.2 tab Utenti + TAM4.3 tab Database/Avanzate e endpoint `/api/admin/advanced` + TAM4.4 pagina Profilo + TAM4.5 i18n/tipi/test), AV1 avatar chiusa (S37: `User.avatar`, `GET /api/auth/me`, `PUT/DELETE /api/auth/avatar`, Profilo + footer sidebar), LE1 estensione prestito chiusa (S39: `POST /api/loans/{id}/extend` + dialog Estendi in Prestiti)**: backend **195 test** verdi (`mvn verify`, gate JaCoCo OK; la suite usa `app.auth.enabled=false` nella config di test, i test FE9/AM2/AM3/AM4/AV1 abilitano il filtro esplicitamente), frontend **83 test** verdi (Vitest + Testing Library), build `tsc && vite build` verde; `docker compose up --build` funzionante con health `UP`, SPA servita dallo stesso jar su `:8080` (same origin, zero CORS) e persistenza nel volume `library-data` (engine da `data/amelilib-settings.json`). Multi-DB verificato E2E su H2/SQLite/PostgreSQL/MySQL (S31). Defetti storici B-1…B-28 (tutti risolti) in `PROGRESS.md` §2.
+Stato **🟢 API + Frontend v1.1.0 (tag `v1.1.0` su `develop`), fase v2.0 in corso — AM2 chiusa (S27–S29), AM3 chiusa (S30–S31), AM4 chiusa (S32–S34: TAM4.1 guard ruoli + TAM4.2 tab Utenti + TAM4.3 tab Database/Avanzate e endpoint `/api/admin/advanced` + TAM4.4 pagina Profilo + TAM4.5 i18n/tipi/test), AV1 avatar chiusa (S37: `User.avatar`, `GET /api/auth/me`, `PUT/DELETE /api/auth/avatar`, Profilo + footer sidebar), LE1 estensione prestito chiusa (S39: `POST /api/loans/{id}/extend` + dialog Estendi in Prestiti); fase v2.0: **AM5** backup in corso (TAM5.1 export/import backend + TAM5.2 tab Backup in Impostazioni chiusi in S43, resta TAM5.3 migrazione E2E + TAM5.4 release `v2.0.0`)**: backend **205 test** verdi (`mvn verify`, gate JaCoCo OK; la suite usa `app.auth.enabled=false` nella config di test, i test FE9/AM2/AM3/AM4/AV1/AM5 abilitano il filtro esplicitamente), frontend **88 test** verdi (Vitest + Testing Library), build `tsc && vite build` verde; `docker compose up --build` funzionante con health `UP`, SPA servita dallo stesso jar su `:8080` (same origin, zero CORS) e persistenza nel volume `library-data` (engine da `data/amelilib-settings.json`). Multi-DB verificato E2E su H2/SQLite/PostgreSQL/MySQL (S31). Defetti storici B-1…B-28 (tutti risolti) in `PROGRESS.md` §2.
 
 ## 7. Convenzioni per chi sviluppa
 

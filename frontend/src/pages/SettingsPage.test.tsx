@@ -243,3 +243,133 @@ describe('SettingsPage (AM4, TAM4.3: tab Database e Avanzate)', () => {
     expect(await screen.findByText('Impostazioni avanzate aggiornate')).toBeInTheDocument()
   })
 })
+
+describe('SettingsPage (AM5, TAM5.2: tab Backup)', () => {
+  const backupExportBody = {
+    version: 1,
+    exportedAt: '2026-11-17T23:00:00',
+    books: [
+      { id: 1, title: 'Dune', author: 'Frank Herbert', isbn: null, publishedDate: '1965-08-01', genre: 'Fantasy', status: 'AVAILABLE', copies: 2, language: 'English' }
+    ],
+    members: [
+      { id: 1, firstName: 'Mario', lastName: 'Rossi', email: 'mario@example.com', phone: null, registrationDate: '2026-01-01', active: true }
+    ],
+    loans: [
+      { id: 1, bookId: 1, memberId: 1, checkoutDate: '2026-01-02', dueDate: '2026-01-16', returnDate: null, status: 'PENDING' }
+    ],
+    users: [
+      { id: 1, username: 'admin', role: 'ADMIN', active: true, salt: 's', passwordHash: 'h', avatar: null, createdAt: '2026-01-01T09:00:00' }
+    ]
+  }
+
+  function backupHandler(
+    overrides?: (url: string, init?: RequestInit) => { status: number; body?: unknown } | undefined
+  ) {
+    return (url: string, init?: RequestInit) => {
+      if (overrides) {
+        const r = overrides(url, init)
+        if (r) return r
+      }
+      if (url.startsWith('/api/admin/users?')) return { status: 200, body: page(2, users) }
+      if (url === '/api/admin/backup/export') return { status: 200, body: backupExportBody }
+      return { status: 404, body: { message: 'Risorsa non trovata' } }
+    }
+  }
+
+  function selectFile(content: string) {
+    const fileInput = document.querySelector('input[type=file]')!
+    // il File di jsdom non implementa text(): sostituto minimale con lo stesso contratto
+    const file = { name: 'backup.json', text: () => Promise.resolve(content) } as unknown as File
+    fireEvent.change(fileInput, { target: { files: [file] } })
+  }
+
+  // jsdom non implementa URL.createObjectURL né la navigazione dell'anchor
+  beforeEach(() => {
+    vi.unstubAllGlobals()
+    Object.assign(URL, {
+      createObjectURL: vi.fn(() => 'blob:fake'),
+      revokeObjectURL: vi.fn()
+    })
+    vi.spyOn(HTMLElement.prototype, 'click').mockImplementation(() => {})
+  })
+
+  it('RENDER la tab Backup con i pulsanti Esporta/Importa', async () => {
+    mockFetch(backupHandler())
+    renderSettings()
+
+    fireEvent.click(await screen.findByText('Backup'))
+    expect(screen.getByText('Esporta backup')).toBeInTheDocument()
+    expect(screen.getByText('Importa backup')).toBeInTheDocument()
+  })
+
+  it('ESPORTA il backup (GET /api/admin/backup/export → download JSON + toast)', async () => {
+    const { calls } = mockFetch(backupHandler())
+    renderSettings()
+
+    fireEvent.click(await screen.findByText('Backup'))
+    fireEvent.click(screen.getByText('Esporta backup'))
+
+    await waitFor(() => {
+      expect(calls.some(c => c.url === '/api/admin/backup/export')).toBe(true)
+    })
+    expect(await screen.findByText('Backup esportato')).toBeInTheDocument()
+  })
+
+  it('IMPORTA un backup valido (dialog di conferma → POST 200 → toast con i conteggi)', async () => {
+    const importResp = { books: 1, members: 1, loans: 1, users: 1 }
+    const { calls } = mockFetch(
+      backupHandler((url, init) =>
+        url === '/api/admin/backup/import' && init?.method === 'POST' ? { status: 200, body: importResp } : undefined
+      )
+    )
+    renderSettings()
+
+    fireEvent.click(await screen.findByText('Backup'))
+    selectFile(JSON.stringify(backupExportBody))
+
+    // dialog di conferma con i conteggi delle righe
+    expect(await screen.findByText('Importare il backup?')).toBeInTheDocument()
+    expect(screen.getByText(/Il backup contiene 1 libri, 1 iscritti, 1 prestiti e 1 utenti/)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByText('Importa'))
+
+    await waitFor(() => {
+      expect(calls.some(c => c.url === '/api/admin/backup/import' && c.init?.method === 'POST')).toBe(true)
+    })
+    const body = JSON.parse(calls.find(c => c.init?.method === 'POST')!.init!.body as string)
+    expect(body.books).toHaveLength(1)
+    expect(body.users).toHaveLength(1)
+    expect(await screen.findByText('Backup importato')).toBeInTheDocument()
+    expect(screen.getByText('1 libri, 1 iscritti, 1 prestiti e 1 utenti importati.')).toBeInTheDocument()
+  })
+
+  it('MOSTRA il toast di errore se l\'import restituisce 400 (dialog rimasto aperto)', async () => {
+    mockFetch(
+      backupHandler((url, init) =>
+        url === '/api/admin/backup/import' && init?.method === 'POST'
+          ? { status: 400, body: { message: 'Import non valida: books[0]: title mancante' } }
+          : undefined
+      )
+    )
+    renderSettings()
+
+    fireEvent.click(await screen.findByText('Backup'))
+    selectFile(JSON.stringify(backupExportBody))
+    await screen.findByText('Importare il backup?')
+    fireEvent.click(screen.getByText('Importa'))
+
+    expect(await screen.findByText('Import non valida: books[0]: title mancante')).toBeInTheDocument()
+    // il dialog resta aperto per permettere la correzione
+    expect(screen.getByText('Importare il backup?')).toBeInTheDocument()
+  })
+
+  it('RIFIUTA un file che non è un JSON di backup valido', async () => {
+    mockFetch(backupHandler())
+    renderSettings()
+
+    fireEvent.click(await screen.findByText('Backup'))
+    selectFile('questo non è un json')
+
+    expect(await screen.findByText('File non valido')).toBeInTheDocument()
+  })
+})
