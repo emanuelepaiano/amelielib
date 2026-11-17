@@ -1,3 +1,4 @@
+import type { ComponentType } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
 import { cn } from '../lib/cn'
 import { getSession } from '../lib/auth'
@@ -7,22 +8,41 @@ import { useMembersTotal } from '../hooks/use-members'
 import { useLoansTotal } from '../hooks/use-loans'
 import { useLogout } from '../hooks/use-auth'
 import { Button } from './ui/button'
-import { IconBook, IconDashboard, IconLibrary, IconRepeat, IconUsers } from './icons'
+import { IconBook, IconDashboard, IconLibrary, IconRepeat, IconSettings, IconUsers } from './icons'
 
-/** Voci di navigazione: `label` è una chiave i18n (FE10), tradotta al render. */
-export const NAV_ITEMS = [
+/**
+ * Voci di navigazione: `label` è una chiave i18n (FE10), tradotta al render.
+ * AM4 (TAM4.1): `adminOnly` restringe la voce al ruolo Administrator
+ * (nessun `adminOnly` = visibile a tutti i ruoli).
+ */
+export interface NavItem {
+  to: string
+  label: MessageKey
+  icon: ComponentType<{ className?: string }>
+  end: boolean
+  adminOnly?: boolean
+}
+
+export const NAV_ITEMS: NavItem[] = [
   { to: '/', label: 'nav.dashboard', icon: IconDashboard, end: true },
   { to: '/libri', label: 'nav.books', icon: IconBook, end: false },
   { to: '/iscritti', label: 'nav.members', icon: IconUsers, end: false },
-  { to: '/prestiti', label: 'nav.loans', icon: IconRepeat, end: false }
-] as const
+  { to: '/prestiti', label: 'nav.loans', icon: IconRepeat, end: false },
+  { to: '/impostazioni', label: 'nav.settings', icon: IconSettings, end: false, adminOnly: true }
+]
+
+/** Voci visibili per il ruolo della sessione corrente (AM4, TAM4.1). */
+export function visibleNavItems(role?: string): NavItem[] {
+  return NAV_ITEMS.filter(item => !item.adminOnly || role === 'ADMIN')
+}
 
 /** Titolo di pagina per pathname (chiave i18n, tradotta nel Topbar). */
 export const TITLES: Record<string, MessageKey> = {
   '/': 'nav.dashboard',
   '/libri': 'nav.books',
   '/iscritti': 'nav.members',
-  '/prestiti': 'nav.loans'
+  '/prestiti': 'nav.loans',
+  '/impostazioni': 'nav.settings'
 }
 
 /** Sidebar con brand, menu (contatori totali) e footer utente (FE9). */
@@ -39,6 +59,7 @@ export function Sidebar() {
     '/iscritti': members.data?.totalElements,
     '/prestiti': loans.data?.totalElements
   }
+  const items = visibleNavItems(session?.role)
 
   function onLogout() {
     logout.mutate(undefined, {
@@ -62,8 +83,8 @@ export function Sidebar() {
         <div className="hidden side:block px-2.5 pb-2 pt-1.5 text-[11px] uppercase tracking-[0.06em] text-faint">
           {t('common.menu')}
         </div>
-        {NAV_ITEMS.map(item => (
-          <NavItem key={item.to} {...item} count={counts[item.to]} />
+        {items.map(item => (
+          <NavRow key={item.to} {...item} count={counts[item.to]} />
         ))}
       </nav>
 
@@ -93,13 +114,13 @@ export function Sidebar() {
   )
 }
 
-function NavItem({
+function NavRow({
   to,
   label,
   icon: Icon,
   end,
   count
-}: (typeof NAV_ITEMS)[number] & { count?: number }) {
+}: NavItem & { count?: number }) {
   const { t } = useI18n()
   return (
     <NavLink

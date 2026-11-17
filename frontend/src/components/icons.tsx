@@ -125,6 +125,13 @@ export const IconInfo = ({ className, size = 15 }: P & { size?: number }) => (
   </Svg>
 )
 
+export const IconSettings = ({ className }: P) => (
+  <Svg className={className}>
+    <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.18.1a2 2 0 0 1-2 0l-.15-.09a2 2 0 0 0-2.73.73l-.26.46a2 2 0 0 0 .73 2.73l.15.09a2 2 0 0 1 1 1.74v.18a2 2 0 0 0 2 2h.18a2 2 0 0 1 1.73 1l.1.18a2 2 0 0 0 2.73.73l.46-.26a2 2 0 0 0 .73-2.73l-.09-.15a2 2 0 0 1 0-2 2 2 0 0 1 .73-1l.18-.1a2 2 0 0 0 1-1.73V6a2 2 0 0 0-2-2h-.18a2 2 0 0 1-1.73-1l-.1-.18a2 2 0 0 0-2.73-.73l-.46.26a2 2 0 0 0-.73 2.73l.09.15a2 2 0 0 1 0 1.74" />
+    <circle cx="12" cy="12" r="3" />
+  </Svg>
+)
+
 export const IconLibrary = ({ className, size = 19 }: P & { size?: number }) => (
   <Svg className={className} size={size}>
     <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />

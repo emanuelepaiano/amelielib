@@ -46,4 +46,40 @@ describe('App (FE9: guard rotte)', () => {
     )
     expect(await screen.findByText('Libri in catalogo')).toBeInTheDocument()
   })
+
+  it('AM4: MOSTRA la voce Impostazioni solo al ruolo ADMIN', async () => {
+    setSession({ token: 'tok-1', username: 'admin', role: 'ADMIN' })
+    mockApiOk()
+    renderWithProviders(
+      <MemoryRouter initialEntries={['/']}>
+        <App />
+      </MemoryRouter>
+    )
+    // la voce compare nella sidebar e nella bottom nav mobile (entrambe nel DOM)
+    expect((await screen.findAllByText('Impostazioni')).length).toBeGreaterThanOrEqual(1)
+  })
+
+  it('AM4: NASCONDE la voce Impostazioni per il ruolo OPERATOR', async () => {
+    setSession({ token: 'tok-2', username: 'maria', role: 'OPERATOR' })
+    mockApiOk()
+    renderWithProviders(
+      <MemoryRouter initialEntries={['/']}>
+        <App />
+      </MemoryRouter>
+    )
+    expect(await screen.findByText('Libri in catalogo')).toBeInTheDocument()
+    expect(screen.queryAllByText('Impostazioni')).toHaveLength(0)
+  })
+
+  it('AM4: REDIRIGE un OPERATOR da /impostazioni alla dashboard (toast 403)', async () => {
+    setSession({ token: 'tok-2', username: 'maria', role: 'OPERATOR' })
+    mockApiOk()
+    renderWithProviders(
+      <MemoryRouter initialEntries={['/impostazioni']}>
+        <App />
+      </MemoryRouter>
+    )
+    expect(await screen.findByText('Accesso non autorizzato')).toBeInTheDocument()
+    expect(await screen.findByText('Libri in catalogo')).toBeInTheDocument()
+  })
 })
