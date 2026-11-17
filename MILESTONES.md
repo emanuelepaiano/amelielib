@@ -6,6 +6,15 @@
 M0 baseline ──► M1 refactor ──► M2 dominio ──► M3 test ──► M4 docker ──► M5 release
 (compila e    (struttura       (regole di     (copertura  (deploy      (doc e
  si avvia)     pulita)         di business)    verificata)  container)  consegna)
+
+Fase Frontend (proposta S12, da validare):
+FE1 scaffold+Libri ──► FE2 Iscritti/Prestiti/Dashboard ──► FE3 test+Docker+doc
+
+Fase v1.1 (pianificata S18):
+FE6 ordini ──► FE7 copie ──► FE8 lingua ──► FE9 login ──► FE10 i18n ──► tag v1.1.0
+
+Fase v2.0 (pianificata S25):
+AM1 rename ──► AM2 ruoli/authz ──► AM3 multi-DB ──► AM4 impostazioni UI ──► AM5 backup+release v2.0.0
 ```
 
 ---
@@ -152,6 +161,322 @@ M0 baseline ──► M1 refactor ──► M2 dominio ──► M3 test ──�
 
 ---
 
+## Fase Frontend — SPA web
+
+> Stato: **COMPLETATA** (validata e realizzata in S13–S15, 2026-11-15). Regime identico alle milestone: branch `features/implementazione_feX` staccato da `develop`, commit solo lì, merge in `develop` solo a criteri di accettazione verificati, `PROGRESS.md` aggiornato a fine sessione.
+
+**Obiettivo generale**: una SPA che consuma l'API v1.0.0 **senza modificarla** (la spec `/v3/api-docs` resta unica sorgente di verità), servita dallo stesso jar in produzione (single container, zero CORS).
+
+**Stack proposto**: Vite + React + TypeScript · Tailwind CSS + shadcn/ui · TanStack Query · client tipizzato generato da OpenAPI (openapi-typescript) · Vitest + Testing Library.
+
+### FE1 — Scaffold e CRUD Libri
+
+**Obiettivo**: base navigabile della SPA + CRUD completo libri.
+
+- [x] **TFE1.1**: scaffold Vite + React + TS in `frontend/`; react-router (HashRouter, nessun cambio al backend); `vite.config.ts` con proxy `/api` → `localhost:8080` ✅ S13
+- [x] **TFE1.2**: client API tipizzato generato da `/v3/api-docs` (openapi-typescript) + wrapper fetch che mappa gli errori `{timestamp, status, error, message}` in toast ✅ S13
+- [x] **TFE1.3**: Tailwind CSS + shadcn/ui — tema con variabili CSS, `cn()`, componenti: Table, Dialog, Badge, Input, Select, Pagination, Button, Sonner ✅ S13
+- [x] **TFE1.4**: TanStack Query per lo stato server (cache, refetch, paginazione) ✅ S13
+- [x] **TFE1.5**: pagina **Libri** — tabella paginata, filtri `title`/`status`, form create/edit in Dialog, delete con gestione 400/404 ✅ S13
+
+**Criteri di accettazione**
+- [x] `npm run dev` (:5173) con backend su :8080: CRUD libri completo via UI (201/200/204, 404 e 400 in toast)
+- [x] Tipi del client coerenti con `/v3/api-docs`, rigenerabili con un comando (`npm run gen:types`)
+- [x] API v1.0.0 invariata: nessun endpoint modificato
+
+> **Milestone FE1: CHIUSA** (S13, 2026-11-15: commit `745c511`, merge in `develop` `27bfe29`).
+
+**Dipendenze**: nessuna (API chiusa in v1.0.0). **Stima**: 1-2 sessioni.
+
+### FE2 — Iscritti, Prestiti e Dashboard
+
+**Obiettivo**: schermate complete + flussi di business.
+
+- [x] **TFE2.1**: pagina **Iscritti** — tabella con filtri `firstName`/`lastName`/`active`, CRUD, link ai prestiti dell'iscritto (`GET /api/members/{id}/loans`) ✅ S14
+- [x] **TFE2.2**: pagina **Prestiti** — tabella con filtri `status`/`overdue`, badge `overdue`, form check-out (libro + iscritto), azione return ✅ S14
+- [x] **TFE2.3** (opzionale): pagina **Dashboard** — contatori (libri disponibili, prestiti in corso, overdue) riutilizzando gli endpoint di filtro esistenti ✅ S14
+
+**Criteri di accettazione**
+- [x] Scenario E2E via UI: crea libro → crea iscritto → check-out (CHECKED_OUT) → return (AVAILABLE)
+- [x] Prestito non valido (libro indisponibile / iscritto inattivo) → toast 400; righe overdue evidenziate
+- [x] Paginazione e filtri funzionanti su tutte e 3 le entità
+
+> **Milestone FE2: CHIUSA** (S14, 2026-11-15: commit `5be2110`, merge in `develop` `c987a2e`; fix mobile preview seguito in `4c287f8`).
+
+**Dipendenze**: FE1. **Stima**: 2 sessioni.
+
+### FE3 — Test, Docker e doc
+
+**Obiettivo**: SPA testata, deployata nel singolo container esistente, documentata.
+
+- [x] **TFE3.1**: Vitest + Testing Library — percorsi happy/error per books/members/loans e gestione errori del wrapper fetch ✅ S15
+- [x] **TFE3.2**: `Dockerfile` multi-stage (stage `node` → `dist/` copiato in `static/` del jar); `docker-compose.yml` invariato (un solo servizio, same origin, zero CORS) ✅ S15
+- [x] **TFE3.3**: README — sezione frontend (setup dev, build, deploy); AGENTS.md aggiornato (stack e convenzioni frontend) ✅ S15
+
+**Criteri di accettazione**
+- [x] Test frontend verdi (`npm test`): 27 test in 6 file
+- [x] `docker compose up --build` → SPA servita su `:8080` + scenario E2E check-out/return funzionante
+- [x] Clone fresco → dev e prod avviabili senza istruzioni non documentate
+
+> **Milestone FE3: CHIUSA** (S15, 2026-11-15: `npm test` 27/27; `npm run build` verde; `docker compose up --build` → `GET /` restituisce la SPA, health `UP`, E2E check-out/return via container (CHECKED_OUT → AVAILABLE, loan RETURNED); igiene: `frontend/.vite/` de-traccato da git).
+
+**Dipendenze**: FE2. **Stima**: 1-2 sessioni.
+
+### FE5 — Ricerca in Prestiti e fix paginazione (fuori roadmap originale, richiesto a S17)
+
+**Obiettivo**: rendere efficiente la tabella Prestiti con molti dati — ricerca per libro/iscritto (con nuovo parametro `q` sull'API) e correzione dei difetti di paginazione (B-23, B-24).
+
+- [x] **TFE5.1** (backend): `GET /api/loans?q=` — ricerca sottoset case-insensitive su titolo/autore del libro o nome/cognome dell'iscritto; query risolve gli ID di `Book`/`Member` e filtra i prestiti (Specification; filtro `overdue` combinato in memoria); spec springdoc e README aggiornati ✅ S17
+- [x] **TFE5.2** (frontend): search box in Prestiti (debounce 300 ms, azzera la pagina) + parametro `q` in `useLoans`; tipi client rigenerati da `/v3/api-docs` ✅ S17
+- [x] **TFE5.3** (frontend): fix **B-23** — off-by-one in `Pagination.onPage` (il "precedente" era un no-op e il "successivo" saltava una pagina; tutte e 3 le tabelle) e **B-24** — clamp della pagina fuori range in Prestiti (allineato a Libri/Iscritti) ✅ S17
+- [x] **TFE5.4**: test — backend 9 nuovi (unit `LoanService` ×4, slice `Book`/`Member` ×4, integrazione ×1), frontend 5 nuovi (`pagination.test.tsx` ×4, ricerca Prestiti ×1) ✅ S17
+
+**Criteri di accettazione**
+- [x] `mvn verify` verde: 70 test, gate JaCoCo ≥ 80% sui service soddisfatto
+- [x] `npm test` 40/40 + `npm run build` verde
+- [x] Ricerca per titolo/autore/nome/cognome verificata via API (curl + test di integrazione), combinabile con `status`/`overdue`
+- [x] Paginazione: ‹/› naviga pagina per pagina in tutte le tabelle; pagina fuori range rientra all'ultima
+
+> **Milestone FE5: CHIUSA** (S17, 2026-11-15: `mvn verify` verde (70 test, JaCoCo gate OK), `npm test` 40/40, build verde; verifica live: `GET /api/loans?q=…` per titolo/autore/nome/cognome + `status`, pagina vuota senza match).
+
+**Dipendenze**: FE1–FE4. **Stima**: 1 sessione.
+
+> **Fase Frontend: COMPLETATA** (S13–S17). Nota: l'API è stata ampliata in FE5 con il parametro opzionale `q` su `GET /api/loans` (nessun endpoint rimosso o ridenominato; spec springdoc aggiornata).
+
+---
+
+## Fase v1.1 — Evoluzioni richieste a S18 (FE6–FE10)
+
+> Stato: **COMPLETATA** — FE6 (S19), FE7 (S20), FE8 (S21), FE9 (S22) e FE10 (S23) chiuse; **tag `v1.1.0`** su `develop`. Regime identico alle milestone precedenti: branch `features/implementazione_feX` staccato da `develop`, commit solo lì, merge in `develop` solo a criteri di accettazione verificati, `PROGRESS.md` aggiornato a fine sessione. Queste milestone cambiano l'API (nuovi campi/endpoint) → a chiusura si tagga **`v1.1.0`** su `develop`.
+
+**Ordine consigliato e razionale**: FE6 (ordini, pura) → FE7 (copie, dominio) → FE8 (lingua, stesso modello di FE7) → FE9 (login, trasversale) → FE10 (i18n, tocca tutte le stringhe UI inclusa la login).
+
+### FE6 — Ordini per colonna (Pageable)
+
+**Obiettivo**: ordinare le tabelle (Libri, Iscritti, Prestiti) cliccando sulle intestazioni delle colonne; l'ordinamento è eseguito lato API con `Pageable` (`sort=campo,asc|desc`).
+
+- [x] **TFE6.1** (backend): parametro `sort` opzionale su `GET /api/books`, `/api/members`, `/api/loans` — `PageRequest.of(page, size, Sort)` con whitelist di campi ordinabili per entità (campo non ordinabile → 400 JSON). Campi previsti: books `title, author, publishedDate, status`; members `firstName, lastName, registrationDate, active`; loans `id, checkoutDate, dueDate, returnDate, status` (eventuale `bookTitle`/`memberName` via JOIN solo se richiesto) ✅ S19
+- [x] **TFE6.2** (frontend): intestazioni di colonna cliccabili nelle 3 tabelle (ciclo asc → desc → nessuno, indicatore visivo ↑/↓), sort nello `queryKey` TanStack Query, azzeramento di `page` al cambio di ordine ✅ S19
+- [x] **TFE6.3**: test (integrazione: ordine asc/desc, campo invalido → 400; frontend: click header → param `sort` + page reset) + spec `@Operation` e README aggiornati ✅ S19
+
+**Criteri di accettazione**
+- [x] `GET /api/books?sort=title,desc` (e analoghi) restituisce pagine ordinate; sort invalido → 400
+- [x] In UI il click su una colonna ordina la tabella con indicatore persistente tra le navigazioni di pagina
+- [x] `mvn verify` + `npm test` + build verdi
+
+> **Milestone FE6: CHIUSA** (S19, 2026-11-16: `mvn verify` verde — 81 test, gate JaCoCo OK; `npm test` 41/41 + build verde; verifica live `sort=title,desc` e 400 su campo non ordinabile. Nota: scoperto e risolto **B-25** — la navigazione tra pagine non avanzava perché il clamp si attivava durante il fetch della nuova pagina (fix: `placeholderData` nei hook).)
+
+**Dipendenze**: nessuna. **Stima**: 1-2 sessioni.
+
+### FE7 — Copie per libro
+
+**Obiettivo**: ogni libro ha un attributo `copies` (numero di copie); la business logic del prestito considera le copie disponibili invece del binario `AVAILABLE`/`CHECKED_OUT`.
+
+**Decisione di design da chiudere in apertura di milestone** (documentare in `PROGRESS.md`): `copies` int ≥ 1 (default 1 per i dati esistenti); regola check-out = `prestiti attivi del libro < copies`; `BookStatus` resta lo stato aggregato del libro (CHECKED_OUT solo se nessuna copia disponibile) oppure si introduce un campo derivato `availableCopies` in `BookResponse`.
+
+- [x] **TFE7.1**: dominio — `Book.copies` (Bean Validation `@Min(1)`), DTO request/response, default 1 sui dati esistenti ✅ S20
+- [x] **TFE7.2**: business logic — check-out consentito se `prestiti attivi < copies` (altrimenti 400 "copie non disponibili"); return che libera una copia; stato libro sincronizzato; guard delete invariato (prestiti PENDING) ✅ S20
+- [x] **TFE7.3**: UI — colonna "Copie" nella tabella Libri (es. `1/2`), campo copie nel form create/edit (validazione ≥ 1), hint aggiornati nella modale "Nuovo prestito" (solo libri con copie disponibili) ✅ S20
+- [x] **TFE7.4**: test (2 copie → 2 check-out simultanei; il terzo → 400; return libera una copia; librerie esistenti con `copies=1` invariati) + spec/README ✅ S20
+
+**Criteri di accettazione**
+- [x] Libro con `copies=2`: 2 prestiti attivi possibili, il terzo → 400
+- [x] Il return libera una copia (il libro torna disponibile se ne resta almeno una)
+- [x] UI mostra copie disponibili/totali; il form valida ≥ 1
+- [x] `mvn verify` + `npm test` + build verdi
+
+> **Milestone FE7: CHIUSA** (S20, 2026-11-16: `mvn verify` verde — 93 test, gate JaCoCo OK; `npm test` 42/42 + build verde; verifica live E2E: 1° check-out → `AVAILABLE 2/1`, 2° → `CHECKED_OUT 2/0`, 3° → 400 "non ha copie disponibili (2 di 2 in prestito)", return → `AVAILABLE 2/1`. Decisione di design: `copies` int ≥ 1 con default 1 (righe pre-FE7 con NULL lette come 1), regola di prestito sul conteggio dei PENDING, `BookStatus` aggregato ricalcolato al check-out/return, `availableCopies` derivata in `BookResponse` — dettagli in `PROGRESS.md` §4.)
+
+**Dipendenze**: nessuna (FE8 consigliata subito dopo). **Stima**: 2 sessioni.
+
+### FE8 — Lingua del libro
+
+**Obiettivo**: nuovo campo `Book.language` (es. "Italiano", "English"), modificabile, mostrato e filtrabile.
+
+- [x] **TFE8.1**: dominio — `language` su entità e DTO (opzionale nel request) ✅ S21
+- [x] **TFE8.2**: filtro `language` su `GET /api/books` (sottoset case-insensitive, stesso pattern di `title`) + spec `@Operation` ✅ S21
+- [x] **TFE8.3**: UI — colonna "Lingua", campo nel form, filtro opzionale nell'header della pagina Libri ✅ S21
+- [x] **TFE8.4**: test (CRUD con language + filtro) + README ✅ S21
+
+**Criteri di accettazione**
+- [x] CRUD libri con `language`; `GET /api/books?language=it` filtra correttamente
+- [x] `mvn verify` + `npm test` + build verdi
+
+> **Milestone FE8: CHIUSA** (S21, 2026-11-16: `mvn verify` verde — 99 test, gate JaCoCo OK; `npm test` 43/43 + build verde; verifica live: create con `language`, `GET /api/books?language=ita` → 1 match, `language=ENG` case-insensitive, combinato con `title`, PUT che aggiorna la lingua. Nota: l'istanza di verifica era su :8081 (in-memory) perché un'istanza obsoleta occupava :8080.)
+
+**Dipendenze**: FE7 (stesso modello, per evitare conflitti). **Stima**: 1 sessione.
+
+### FE9 — Login (default admin/admin)
+
+**Obiettivo**: schermata di login nella SPA con utente di default `admin`/`admin`; endpoint API protetti; sessione persistente.
+
+**Decisione di design (chiusa in S22, dettagli in `PROGRESS.md`)**: auth minima **in-house senza Spring Security/OAuth** — entità `User` in H2 (tabella `app_user`) con seed `admin`/`admin`, password hash SHA-256 + salt per utente; `POST /api/auth/login` → token UUID in memoria (TTL 12h); `POST /api/auth/logout` → invalidazione; `AuthFilter` protegge `/api/**` (tranne il login) con 401 JSON standard; `app.auth.enabled` per disattivare il filtro nella suite di test ermetica. La SPA non modifica gli endpoint esistenti: solo nuove rotte `/api/auth/*`.
+
+- [x] **TFE9.1** (backend): `User` (model + seed), endpoint `login`/`logout`, validazione token su `/api/**`, 401 gestito dal `GlobalExceptionHandler` ✅ S22
+- [x] **TFE9.2** (frontend): schermata login (redirect a `#/login` se non autenticato), token persistito in `localStorage`, 401 → redirect alla login, pulsante di logout in sidebar; il wrapper `api.ts` invia l'header ✅ S22
+- [x] **TFE9.3**: test (login 200/401, endpoint protetto senza token → 401 / con token → 200, logout che invalida; frontend: flusso login e pagina protetta) + README (credenziali di default documentate) ✅ S22
+
+**Criteri di accettazione**
+- [x] Apertura fresca dell'app senza sessione → schermata login; `admin`/`admin` → app utilizzabile
+- [x] Credenziali errate → 401 + messaggio; il refresh mantiene la sessione; il logout riporta alla login
+- [x] `mvn verify` + `npm test` + build verdi
+
+> **Milestone FE9: CHIUSA** (S22, 2026-11-16: `mvn verify` verde — **118 test**, gate JaCoCo OK; `npm test` **51/51** + build verde; verifica live via container `docker compose up --build`: SPA servita su `:8080`, 401 JSON senza token, login `admin`/`admin` → 200 + token, 401 credenziali errate con messaggio, 200/201 con token, logout 204 → 401. Note: login fallito → 401 (allineato al criterio), token in memoria → a ogni restart la sessione va rifatta; container su fuso CET vs host CEST (cosmetico). Merge in `develop`.)
+
+**Dipendenze**: FE6–FE8 (consigliato avere il dominio stabile prima). **Stima**: 2 sessioni.
+
+### FE10 — i18n multilingua
+
+**Obiettivo**: UI multilingua (IT/EN) con selettore di lingua; tutte le stringhe per l'utente esternalizzate.
+
+- [x] **TFE10.1**: approccio — contesto in-house leggero (scelta documentata in `PROGRESS.md`, senza dipendenza i18next) con `it.json`/`en.json` in `frontend/src/i18n/`; `I18nProvider` + hook `useI18n()` (`t(key, params?)` con interpolazione `{{…}}`); selettore IT/EN nella topbar; scelta persistita in `localStorage` (`lib-lang`); default italiano ✅ S23
+- [x] **TFE10.2**: estrazione di tutte le stringhe UI (sidebar, topbar, pagine, form, dialog, toast, stati vuoti, paginazione, selettore) inclusa la schermata login di FE9; date che rispettano la locale (`fmtDate(iso, lang)` in `format.ts`: `it-IT`/`en-GB` day-first); messaggi fallback del wrapper `api.ts` nella lingua persistita ✅ S23
+- [x] **TFE10.3**: test (cambio lingua che cambia le label, default `it`, persistenza, interpolazione; `i18n.test.tsx` + caso locale in `format.test.ts`) + README (sezione "Lingua dell'interfaccia" con procedura per aggiungere una lingua) ✅ S23
+
+**Criteri di accettazione**
+- [x] Il selettore IT/EN cambia tutte le label della UI (nessuna stringa hardcoded nei componenti — verificato con grep: restano solo stringhe in test, commenti e tipi generati)
+- [x] `npm test` (56 test) + build verdi
+
+> **Milestone FE10: CHIUSA** (S23, 2026-11-16: i18n in-house senza dipendenze — dizionari `it.json`/`en.json` (chiavi tipate da `it.json`), `I18nProvider` + `useI18n()`, selettore in topbar, scelta persistita (`lib-lang`, default `it`), date `it-IT`/`en-GB`; tutte le stringhe UI esternalizzate (pagine, sidebar, topbar, dialog, toasts, paginazione, login); `npm test` 56/56 + build verdi; topbar: nome utente dalla sessione al posto del nome hardcoded del mockup.)
+
+**Dipendenze**: FE9 (anche la schermata login va tradotta). **Stima**: 2 sessioni.
+
+> **Chiusura fase: ESEGUITA (S23)** — FE6–FE10 completi → **release `v1.1.0`**: tag `v1.1.0` su `develop`, versione pom `1.1.0`, README/AGENTS/PROGRESS allineati, `mvn -DskipTests package` + rebuild Docker verificata.
+
+---
+
+## Fase v2.0 — "Amelielib" (AM1–AM5)
+
+> Stato: **In corso** (pianificata S25, 2026-11-16): **AM1** chiusa (S26), **AM2** chiusa (S27–S29), **AM3** chiusa (S30–S31), **AM4** chiusa (S32–S34); resta **AM5** (backup + release `v2.0.0`). Regime identico alle fasi precedenti: branch `features/implementazione_amX` staccato da `develop`, commit solo lì, merge in `develop` solo a criteri di accettazione verificati, `PROGRESS.md` aggiornato a fine sessione. A chiusura si tagga **`v2.0.0`** su `develop`.
+
+**Decisioni di design (chiusure S25; dettagli in `PROGRESS.md`)**:
+- **Rename**: solo nome applicativo/jar/doc/UI. Il package Java `com.example.library` resta invariato (decisione esplicita).
+- **Multi-DB**: cambio database = nuova configurazione + restart dell'app (l'`EntityManagerFactory` si costruisce all'avvio; nessun live switch). I dati esistenti si portano via export/import JSON (AM5).
+- **Config DB fuori dal database di business**: `data/amelilib-settings.json` (sovrascrivibile via env per Docker), letto all'avvio.
+- **Ruoli**: enum `Role {ADMIN, OPERATOR}` — Operator = CRUD libri/iscritti/prestiti + cambio password propria; Administrator = tutto + `/api/admin/**` (CRUD utenti, config DB, avanzate, backup). Guard: ultimo ADMIN non eliminabile/retrogradabile; al cambio ruolo/delezione si invalidano i token dell'utente.
+- **"Avanzate"**: durata predefinita del prestito + config DB (+ backup in AM5). Flyway resta fuori scope; `ddl-auto=update` su tutti e 4 i DB (decisione esplicita, §8).
+
+### AM1 — Rename "Amelielib"
+
+**Obiettivo**: l'app è identificata come "Amelielib" ovunque (config, artifact, doc, UI); API e codice invariati.
+
+- [x] **TAM1.1**: `spring.application.name=amelilib` in `application.properties` ✅ S26
+- [x] **TAM1.2**: `artifactId` in `pom.xml` `spring-controller` → `amelilib` (jar `amelilib-<version>.jar`); aggiornati i riferimenti nel `Dockerfile` (riga `COPY` jar) e nell'immagine di `docker-compose.yml` ✅ S26
+- [x] **TAM1.3**: frontend — `common.brand`/`login.title` in `it.json`/`en.json` → "Amelielib"; titolo di `frontend/index.html` ✅ S26
+- [x] **TAM1.4**: titoli README/AGENTS/PROMPT/MILESTONES aggiornati; `mvn -DskipTests package` + `mvn test` + `npm test` + build verdi ✅ S26
+
+**Criteri di accettazione**
+- [x] "Amelielib" visibile nella SPA (sidebar, login) e nei doc; nessuna variazione funzionale (tutti i test verdi)
+
+> **Milestone AM1: CHIUSA** (S26, 2026-11-16: `spring.application.name=amelilib`, artifactId `amelilib` (jar `amelilib-1.1.0.jar`), Dockerfile/compose allineati, brand "Amelielib" in `it.json`/`en.json` + titolo `index.html`, titoli README/AGENTS/PROMPT aggiornati; `mvn verify` verde (118 test, gate JaCoCo OK), `npm test` 56/56 + build verdi; package Java `com.example.library` invariato per decisione di design S25).
+
+**Dipendenze**: nessuna. **Stima**: 1 sessione.
+
+### AM2 — Ruoli e autorizzazione (backend)
+
+**Obiettivo**: l'API distingue Operator e Administrator: Operator = CRUD + cambio password; Administrator = gestione utenti.
+
+- [x] **TAM2.1**: enum `Role` (`ADMIN`, `OPERATOR`) su `User` con `@Enumerated(STRING)`; migrazione dei valori esistenti (oggi stringa `"ADMIN"`); `DataSeeder` aggiornato ✅ S27
+- [x] **TAM2.2**: `ForbiddenException` (403) + handler in `GlobalExceptionHandler`; `AuthFilter` espone l'utente autenticato alla request; regole: `/api/admin/**` solo ADMIN, CRUD libri/iscritti/prestiti a entrambi i ruoli ✅ S27
+- [x] **TAM2.3**: `POST /api/auth/password` (self): vecchia password + nuova; invalida gli altri token dell'utente (il corrente resta valido); 401 se la vecchia password è errata ✅ S28
+- [x] **TAM2.4**: gestione utenti — `GET /api/admin/users` (paginato), `POST /api/admin/users` (username/password/role), `PUT /api/admin/users/{id}` (role, reset password, attivo/inattivo), `DELETE /api/admin/users/{id}` ✅ S28 — `User.active` (righe pre-AM2 con NULL → attive; login degli inattivi rifiutato con 401)
+- [x] **TAM2.5**: guard — ultimo ADMIN non eliminabile/retrogradabile (400), auto-retrogradazione → 400; invalidazione dei token dell'utente al cambio ruolo/delezione ✅ S29 (l'invalidazione era già in TAM2.4; aggiunto `UserRepository.countByRole` + guard in `UserService.update/delete` + utente corrente dalla request nel controller)
+- [x] **TAM2.6**: test (Operator su `/api/admin/**` → 403, Admin → 200; cambio password 200/400/401; guard ultimo admin) + spec springdoc e README ✅ S29 (+5 test: auto-retrogradazione 400, demotion 2° admin 200, delete ultimo admin 400, cambio password 400 Bean Validation, guard ultimo admin con auth disabilitata; `@Operation`/README/AGENTS allineati)
+
+**Criteri di accettazione**
+- [x] Operator: CRUD OK, `/api/admin/**` → 403; Admin: CRUD utenti OK
+- [x] Cambio password funzionante; ultimo admin non rimuovibile/retrogradabile
+- [x] `mvn verify` verde, spec e README aggiornati
+
+> **Milestone AM2: CHIUSA** (S29, 2026-11-17: `mvn verify` verde — **131 test**, gate JaCoCo OK; guard ultimo Administrator (auto-retrogradazione e retrogradazione/delezione dell'unico ADMIN → 400, l'app mantiene sempre almeno un ADMIN); Operator 403 su `/api/admin/**` e CRUD utenti Admin verificati; cambio password 200/400/401; spec springdoc, README e AGENTS.md allineati).
+
+**Dipendenze**: AM1. **Stima**: 2 sessioni.
+
+### AM3 — Supporto multi-database (SQLite/PostgreSQL/MySQL)
+
+**Obiettivo**: l'app gira su H2 (default), SQLite, PostgreSQL o MySQL; l'amministratore cambia la configurazione via API.
+
+- [x] **TAM3.1**: driver `org.xerial:sqlite-jdbc`, `org.postgresql:postgresql`, `com.mysql:mysql-connector-j` (runtime) nel `pom.xml`; profili `h2` (default) / `sqlite` / `postgres` / `mysql`; rimossa `spring.jpa.database-platform` hardcodata (dialetto auto-rilevato da Hibernate) ✅ S30 (commit `3092868`)
+- [x] **TAM3.2**: `data/amelilib-settings.json` — dbType + connessione (host/port/name/user/password o jdbcUrl), letto all'avvio e scritto al save; sovrascrivibile via env per Docker; la config resta sempre fuori dal DB di business ✅ S30 (`DbSettingsEnvironmentPostProcessor` + `DbSettingsService`; priorità env > file > profilo; dialetto SQLite via `hibernate-community-dialects`)
+- [x] **TAM3.3**: API `GET /api/admin/settings` / `PUT /api/admin/settings` (solo ADMIN; password mascherata nella risposta) ✅ S30
+- [x] **TAM3.4**: verifica E2E su ogni engine: H2 default, SQLite file, PostgreSQL e MySQL (docker); persistenza dati tra restart; suite test invariata (H2 in-memory come test DB) ✅ S31
+- [x] **TAM3.5**: doc — README (profili, env, procedura cambio DB) e AGENTS.md §2 (stack) ✅ S30–S31 (sezioni README/AGENTS scritte in S30; allineamento finale e conteggi in S31)
+
+**Criteri di accettazione**
+- [x] L'app si avvia su ciascuno dei 4 engine con `/actuator/health` → UP e persistenza dati (S31: E2E H2/SQLite/PostgreSQL/MySQL, dati sopravvissuti al restart su tutti e 4)
+- [x] Cambio config DB via API funzionante; switch engine = config + restart (documentato) (S31: H2 → `PUT /api/admin/settings` postgres → restart → boot PostgreSQL; idem per MySQL)
+- [x] `mvn verify` verde (S31: 162 test, gate JaCoCo OK)
+
+> **Milestone AM3: CHIUSA** (S31, 2026-11-17: E2E verificato su tutti e 4 gli engine — H2 (default, file), SQLite (file settings), PostgreSQL e MySQL (Docker): in ogni caso health `UP`, scenario libro/iscritto/prestito/return, dati persistenti tra restart; switch engine via `PUT /api/admin/settings` + restart verificato per PG e MySQL; fix **B-28** (URL derivato nella risposta settings per file senza `jdbcUrl`); `mvn verify` 162 test verdi, gate JaCoCo OK; doc README/AGENTS allineate).
+
+**Dipendenze**: AM2. **Stima**: 2-3 sessioni.
+
+### AM4 — Pannello impostazioni e profilo (frontend)
+
+**Obiettivo**: la SPA gestisce utenti, config DB e avanzate in base al ruolo.
+
+- [x] **TAM4.1**: guard per ruolo — nav "Impostazioni" nascosta a Operator, route guard, 403 → toast + redirect ✅ S32
+- [x] **TAM4.2**: pagina **Impostazioni** (solo Admin) — tab **Utenti**: CRUD utenti (lista, crea, edit ruolo/password, elimina) ✅ S32
+- [x] **TAM4.3**: tab **Database** (scelta H2/SQLite/Postgres/MySQL + campi di connessione, save con avviso "richiede restart") e tab **Avanzate** (durata predefinita del prestito) ✅ S33 (nuovo endpoint backend `GET/PUT /api/admin/advanced` — `loanDays` ≥ 1, salvata in `data/amelilib-advanced.json`, usata dal `LoanService` per la `dueDate` di default; `PUT /api/admin/settings`: password omessa → mantiene quella già salvata, utile perché la GET la restituisce mascherata)
+- [x] **TAM4.4**: pagina **Profilo** (tutti i ruoli): form di cambio password ✅ S33 (route `/profilo`, voce nav per tutti i ruoli, `POST /api/auth/password` esistente in AM2; 401 vecchia password errata → toast)
+- [x] **TAM4.5**: i18n (chiavi it/en nuove), tipi rigenerati da `/v3/api-docs`, test UI (visibilità per ruolo, 403) ✅ S34
+
+**Criteri di accettazione**
+- [x] E2E via UI: Admin crea un Operator → l'Operator login vede solo CRUD + Profilo, senza Impostazioni (S34: E2E live — Admin crea Operator 201, Operator 403 su `/api/admin/**` e CRUD OK; visibilità UI coperta da `App.test.tsx`)
+- [x] Le tab Impostazioni salvano config DB e avanzate; test UI + build verdi (S34: `SettingsPage.test.tsx` 9 test, `npm test` 73/73 + build verdi, `mvn verify` 175 test)
+
+> **Milestone AM4: CHIUSA** (S34, 2026-11-17: guard per ruolo + tab Utenti/Database/Avanzate + pagina Profilo; tipi rigenerati da spec live, i18n completo, test UI 73 + build verdi, `mvn verify` 175 test; E2E live ruoli verificato).
+
+**Dipendenze**: AM2, AM3. **Stima**: 2-3 sessioni.
+
+### AV1 — Avatar utente (fuori roadmap originale, richiesta a S37)
+
+**Obiettivo**: ogni utente può avere un'immagine avatar opzionale; se assente, l'UI mostra l'iniziale del nome (come oggi).
+
+**Decisione di design (S37)**: l'avatar è un **data URL base64** (PNG/JPEG/WebP/GIF, max 256 KB) persistito su `User.avatar` (TEXT) — nessun file su disco, quindi funziona identicamente su tutti e 4 gli engine (H2/SQLite/PostgreSQL/MySQL) e nell'export/import di AM5; gestione self-service in Profilo (non serve un endpoint admin dedicato).
+
+- [x] **TAV1.1** (backend): `User.avatar`; `GET /api/auth/me` (username/ruolo/avatar), `PUT /api/auth/avatar` (data URL; 400 tipo non supportato/oversize), `DELETE /api/auth/avatar`; validazione in `AuthService` + spec springdoc e README ✅ S37
+- [x] **TAV1.2** (frontend): pagina Profilo — sezione avatar (visualizzazione immagine/iniziale, caricamento con validazione client tipo/dimensione, rimozione); footer sidebar mostra l'immagine se presente; hook `use-me` (query + mutazioni con invalidazione); i18n it/en; tipi rigenerati da `/v3/api-docs`; test UI ✅ S37
+
+**Criteri di accettazione**
+- [x] Impostazione/rimozione dell'avatar via UI funzionante; se assente compare l'iniziale; file non valido → toast 400 (S37: E2E live `me`/`PUT`/`DELETE` verificati su istanza sandbox; `mvn verify` 190 test, `npm test` 80 + build verdi)
+
+**Dipendenze**: FE9 (auth). **Stima**: 1-2 sessioni.
+
+### LE1 — Estensione del prestito (fuori roadmap originale, richiesta in S39)
+
+**Obiettivo**: l'operatore può estendere la data di scadenza di un prestito ancora attivo, senza bisogno di renderlo e ricrearlo.
+
+**Decisione di design (S39)**: nuovo endpoint `POST /api/loans/{id}/extend` con body `dueDate` obbligatoria; vincoli: solo prestiti `PENDING` (400 se già restituito), prestito non scaduto (400 se `dueDate < oggi`), nuova data successiva all'attuale (400); lo stato del libro non cambia (la copia resta in prestito fino al return). Nessun nuovo campo su `Loan`.
+
+- [x] **TLE1.1** (backend): `POST /api/loans/{id}/extend` — `dto/LoanExtendRequest` (`dueDate` `@NotNull`), `LoanService.extend` (404 assente, 400 già restituito / scaduto / data non successiva), `@Operation` springdoc + README ✅ S39
+- [x] **TLE1.2** (frontend): pulsante **Estendi** sulle righe `PENDING` di Prestiti + dialog con la nuova data (preimpostata con la scadenza attuale), toast di conferma/errore, hook `use-loans` (mutazione `extend`), i18n it/en, tipi client rigenerati da `/v3/api-docs` ✅ S39
+- [x] **TLE1.3**: test — backend 5 test di integrazione (200 con nuova scadenza, 400 già restituito, 400 scaduto, 400 data non successiva, 400 Bean Validation), frontend 2 test (estensione con toast, 400 con toast + dialog aperto) ✅ S39
+
+**Criteri di accettazione**
+- [x] Estensione funzionante via API e UI; i 4 casi 400 e il 404 sono verificati dai test (S39: `mvn verify` 195 test, `npm test` 83 + build verdi)
+
+**Dipendenze**: nessuna (FE2). **Stima**: 1 sessione.
+
+### AM5 — Backup import/export e release v2.0
+
+**Obiettivo**: i dati si esportano/importano (anche per la migrazione tra engine di DB); release `v2.0.0`.
+
+- [ ] **TAM5.1**: `GET /api/admin/backup/export` (JSON: books, members, loans, users con ID stabili) e `POST /api/admin/backup/import` (solo ADMIN; validazione JSON → 400)
+- [ ] **TAM5.2**: frontend — tab **Backup** in Impostazioni (download file JSON, upload file, conferma)
+- [ ] **TAM5.3**: flusso di migrazione DB: export → cambio engine (restart) → import — verificato E2E (es. H2 → SQLite o PostgreSQL)
+- [ ] **TAM5.4**: release `v2.0.0` — tag su `develop`, versione pom, README/AGENTS/PROGRESS allineati, rebuild Docker + verifica health
+
+**Criteri di accettazione**
+- [ ] Export → cambio engine → import conserva i dati (verificato E2E)
+- [ ] Clone → `docker compose up --build` → UP; `mvn verify` + `npm test` + build verdi
+
+**Dipendenze**: AM3, AM4. **Stima**: 1-2 sessioni.
+
+> **Totale fase v2.0: ~8-11 sessioni → chiusura con tag `v2.0.0`.**
+
+---
+
 ## Piano operativo
 
 | Milestone | Defetti risolti | Stima | Gate (DoD) |
@@ -162,8 +487,25 @@ M0 baseline ──► M1 refactor ──► M2 dominio ──► M3 test ──�
 | M3 Test | B-16 | 1-2 sessioni | `mvn test` verde |
 | M4 Docker | B-18 | 1 (+1) sessione | Health UP, dati persistenti |
 | M5 Release | B-15, B-17 | 1 sessione | Clone→deploy da zero senza guide |
+| FE1 Scaffold+Libri ✅ | — | 1-2 sessioni | CRUD libri via UI |
+| FE2 Iscritti/Prestiti ✅ | — | 2 sessioni | Scenario E2E via UI |
+| FE3 Test/Docker/Doc ✅ | — | 1-2 sessioni | SPA nel container + test verdi |
+| FE4 Ricerca nel check-out ✅ | — | 1 sessione | Combobox libri/iscritti nella modale |
+| FE5 Ricerca Prestiti + fix paginazione ✅ | B-23, B-24 | 1 sessione | `q` su `/api/loans` + pager corretto |
+| FE6 Ordini per colonna ✅ | — | 1-2 sessioni | `sort` Pageable + header cliccabili |
+| FE7 Copie per libro ✅ | — | 2 sessioni | prestito multi-copia (`copies`) |
+| FE8 Lingua libro ✅ | — | 1 sessione | campo `language` + filtro |
+| FE9 Login admin ✅ | B-26 | 2 sessioni | auth minima, admin/admin |
+| FE10 i18n IT/EN ✅ | — | 2 sessioni | stringhe esternalizzate + selettore |
+| AM1 Rename Amelielib ✅ | — | 1 sessione | brand rinominato, API/codice invariati |
+| AM2 Ruoli e autorizzazione ✅ | — | 2 sessioni | 403 per ruolo + CRUD utenti + cambio password + guard ultimo admin |
+| AM3 Multi-DB SQLite/PG/MySQL ✅ | B-28 | 2-3 sessioni | 4 engine E2E (H2/SQLite/PG/MySQL) + settings API + doc |
+| AM4 Pannello impostazioni+profilo ✅ | — | 2-3 sessioni | UI per ruolo, tab Utenti/Database/Avanzate |
+| AV1 Avatar utente ✅ | — | 1-2 sessioni | avatar opzionale per utente (self-service) |
+| LE1 Estensione prestito ✅ | — | 1 sessione | `POST /api/loans/{id}/extend` + dialog Estendi in Prestiti |
+| AM5 Backup + release v2.0.0 ⏳ | — | 1-2 sessioni | export/import + tag `v2.0.0` |
 
-**Totale stimato: 6-9 sessioni.**
+**Totale: 6-9 sessioni (M0–M5, chiuse) + 5 sessioni per la fase Frontend (S13–S17, completata) + ~8-9 sessioni per la fase v1.1 (FE6–FE10, pianificata in S18) → chiusura con tag `v1.1.0`.**
 
 ### Regole operative
 - Una sessione = un massimo di 2 task; mai saltare milestone (le dipendenze sono reali: il test di M3 presuppone gli enum di M1).

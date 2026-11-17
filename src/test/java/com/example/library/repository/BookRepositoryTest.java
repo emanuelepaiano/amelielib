@@ -26,16 +26,24 @@ class BookRepositoryTest {
     private BookRepository bookRepository;
 
     private Book saveBook(String title, BookStatus status) {
+        return saveBook(title, null, status);
+    }
+
+    private Book saveBook(String title, String language, BookStatus status) {
         Book book = new Book(title, "Autore", "isbn", LocalDate.now(), "Fantasy", status);
+        book.setLanguage(language);
         return bookRepository.save(book);
     }
 
     // Stessa logica di BookService.buildSpecification, replicata qui per testare la query
-    private Specification<Book> spec(String title, BookStatus status) {
+    private Specification<Book> spec(String title, String language, BookStatus status) {
         return (root, query, cb) -> {
             List<Predicate> predicates = new java.util.ArrayList<>();
             if (title != null && !title.isBlank()) {
                 predicates.add(cb.like(cb.lower(root.get("title")), "%" + title.trim().toLowerCase() + "%"));
+            }
+            if (language != null && !language.isBlank()) {
+                predicates.add(cb.like(cb.lower(root.get("language")), "%" + language.trim().toLowerCase() + "%"));
             }
             if (status != null) {
                 predicates.add(cb.equal(root.get("status"), status));
@@ -49,7 +57,7 @@ class BookRepositoryTest {
         saveBook("Il Nome della Rosa", BookStatus.AVAILABLE);
         saveBook("Dune", BookStatus.AVAILABLE);
 
-        Page<Book> page = bookRepository.findAll(spec("rosa", null), PageRequest.of(0, 10));
+        Page<Book> page = bookRepository.findAll(spec("rosa", null, null), PageRequest.of(0, 10));
 
         assertThat(page.getTotalElements()).isEqualTo(1);
         assertThat(page.getContent().get(0).getTitle()).isEqualTo("Il Nome della Rosa");
@@ -60,7 +68,7 @@ class BookRepositoryTest {
         saveBook("Dune", BookStatus.AVAILABLE);
         saveBook("Il Nome della Rosa", BookStatus.CHECKED_OUT);
 
-        Page<Book> page = bookRepository.findAll(spec(null, BookStatus.CHECKED_OUT), PageRequest.of(0, 10));
+        Page<Book> page = bookRepository.findAll(spec(null, null, BookStatus.CHECKED_OUT), PageRequest.of(0, 10));
 
         assertThat(page.getTotalElements()).isEqualTo(1);
         assertThat(page.getContent().get(0).getStatus()).isEqualTo(BookStatus.CHECKED_OUT);
@@ -72,7 +80,56 @@ class BookRepositoryTest {
         saveBook("Dune Messiah", BookStatus.CHECKED_OUT);
         saveBook("Il Nome della Rosa", BookStatus.CHECKED_OUT);
 
-        Page<Book> page = bookRepository.findAll(spec("dune", BookStatus.CHECKED_OUT), PageRequest.of(0, 10));
+        Page<Book> page = bookRepository.findAll(spec("dune", null, BookStatus.CHECKED_OUT), PageRequest.of(0, 10));
+
+        assertThat(page.getTotalElements()).isEqualTo(1);
+        assertThat(page.getContent().get(0).getTitle()).isEqualTo("Dune Messiah");
+    }
+
+    @Test
+    void findAllByTitleContainingIgnoreCase_cercaSottosetInsensibileAlCase() {
+        Book match = bookRepository.save(
+                new Book("Il Nome della Rosa", "Umberto Eco", "isbn", LocalDate.now(), "Romanzo", BookStatus.AVAILABLE));
+        bookRepository.save(
+                new Book("Dune", "Frank Herbert", "isbn", LocalDate.now(), "Fantasy", BookStatus.AVAILABLE));
+
+        List<Book> result = bookRepository.findAllByTitleContainingIgnoreCase("Rosa");
+
+        assertThat(result).containsExactly(match);
+    }
+
+    @Test
+    void findAllByAuthorContainingIgnoreCase_cercaSottosetInsensibileAlCase() {
+        Book match = bookRepository.save(
+                new Book("Dune", "Frank Herbert", "isbn", LocalDate.now(), "Fantasy", BookStatus.AVAILABLE));
+        bookRepository.save(
+                new Book("Il Nome della Rosa", "Umberto Eco", "isbn", LocalDate.now(), "Romanzo", BookStatus.AVAILABLE));
+
+        List<Book> result = bookRepository.findAllByAuthorContainingIgnoreCase("herbert");
+
+        assertThat(result).containsExactly(match);
+    }
+
+    // ---- FE8 (TFE8.4): filtro language (sottoset case-insensitive) -------------
+
+    @Test
+    void findAll_conLinguaFiltraPerSottosetInsensibileAlCase() {
+        saveBook("Il Nome della Rosa", "Italiano", BookStatus.AVAILABLE);
+        saveBook("Dune", "English", BookStatus.AVAILABLE);
+
+        Page<Book> page = bookRepository.findAll(spec(null, "ita", null), PageRequest.of(0, 10));
+
+        assertThat(page.getTotalElements()).isEqualTo(1);
+        assertThat(page.getContent().get(0).getTitle()).isEqualTo("Il Nome della Rosa");
+    }
+
+    @Test
+    void findAll_conLinguaEStato_applicaEntrambi() {
+        saveBook("Dune", "English", BookStatus.AVAILABLE);
+        saveBook("Dune Messiah", "English", BookStatus.CHECKED_OUT);
+        saveBook("Il Nome della Rosa", "Italiano", BookStatus.CHECKED_OUT);
+
+        Page<Book> page = bookRepository.findAll(spec(null, "eng", BookStatus.CHECKED_OUT), PageRequest.of(0, 10));
 
         assertThat(page.getTotalElements()).isEqualTo(1);
         assertThat(page.getContent().get(0).getTitle()).isEqualTo("Dune Messiah");
@@ -84,8 +141,8 @@ class BookRepositoryTest {
             saveBook("Libro " + i, BookStatus.AVAILABLE);
         }
 
-        Page<Book> page0 = bookRepository.findAll(spec(null, null), PageRequest.of(0, 10));
-        Page<Book> page1 = bookRepository.findAll(spec(null, null), PageRequest.of(1, 10));
+        Page<Book> page0 = bookRepository.findAll(spec(null, null, null), PageRequest.of(0, 10));
+        Page<Book> page1 = bookRepository.findAll(spec(null, null, null), PageRequest.of(1, 10));
 
         assertThat(page0.getTotalElements()).isEqualTo(12);
         assertThat(page0.getContent()).hasSize(10);

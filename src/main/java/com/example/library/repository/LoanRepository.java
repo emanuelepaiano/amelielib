@@ -5,6 +5,7 @@ import com.example.library.model.LoanStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
@@ -14,7 +15,7 @@ import java.util.List;
 import java.util.Optional;
 
 @Repository
-public interface LoanRepository extends JpaRepository<Loan, Long> {
+public interface LoanRepository extends JpaRepository<Loan, Long>, JpaSpecificationExecutor<Loan> {
     // Prestito attivo (PENDING) sul libro indicato, se esiste
     @Query("SELECT l FROM Loan l WHERE l.bookId = :bookId " +
            "AND l.status = com.example.library.model.LoanStatus.PENDING")
@@ -28,6 +29,12 @@ public interface LoanRepository extends JpaRepository<Loan, Long> {
 
     // T2.4: prestiti in ritardo (PENDING con scadenza passata)
     List<Loan> findAllByStatusAndDueDateBefore(LoanStatus status, LocalDate dueDate);
+
+    // FE7: prestiti attivi (PENDING) su un insieme di libri — conteggio copie disponibili in batch
+    List<Loan> findAllByBookIdInAndStatus(Collection<Long> bookIds, LoanStatus status);
+
+    // FE7: numero di prestiti attivi (PENDING) sul libro
+    long countByBookIdAndStatus(Long bookId, LoanStatus status);
 
     // T2.6: pagina di prestiti filtrata per stato
     Page<Loan> findAllByStatus(LoanStatus status, Pageable pageable);

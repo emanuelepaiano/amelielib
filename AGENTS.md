@@ -5,91 +5,114 @@
 
 ## 1. Contesto
 
-**spring-controller** è un'API REST Spring Boot che gestisce una biblioteca: libri, iscritti (members) e prestiti (loans). Stato attuale: **il progetto non compila** (vedi §6 e `PROGRESS.md`); il lavoro in corso è un refactor in 6 milestone, dalla baseline compilabile fino al deploy Docker.
+**Amelielib** è un'API REST Spring Boot che gestisce una biblioteca: libri, iscritti (members) e prestiti (loans). Stato attuale: **🟢 API + Frontend v1.1.0 (tag `v1.1.0` su `develop`), fase v2.0 in corso** (M0–M5 chiuse in S3–S11 con tag `v1.0.0`; fase Frontend FE1–FE5 completata in S13–S17; fase v1.1: **FE6** ordini per colonna, **FE7** copie per libro, **FE8** lingua del libro, **FE9** login e **FE10** i18n IT/EN chiuse in S19–S23; fase v2.0 "Amelielib": **AM1** rename chiusa in S26, **AM2** ruoli/autorizzazione chiusa in S27–S29, **AM3** multi-DB chiusa in S30–S31, **AM4** pannello impostazioni chiusa in S32–S34 (TAM4.1 guard ruoli, TAM4.2 tab Utenti, TAM4.3 tab Database/Avanzate + endpoint avanzate, TAM4.4 pagina Profilo, TAM4.5 i18n/tipi/test), **AV1** avatar utente chiusa in S37, **LE1** estensione prestito chiusa in S39): API compilabile, testata e deployata in Docker; SPA React in `frontend/` servita dallo stesso jar in produzione (same origin, zero CORS).
 
 ## 2. Stack
 
 | Componente | Versione | Note |
 |---|---|---|
 | Java | 17 | target e runtime |
-| Spring Boot | 3.2.5 | web + data-jpa |
-| Database | H2 in-memory | `jdbc:h2:mem:librarydb`, console attiva su `/h2-console` |
-| Documentazione API | springdoc-openapi 2.5.0 | Swagger UI su `/swagger-ui.html`, spec su `/v3/api-docs` |
-| Build | Maven | `pom.xml`, jar via spring-boot-maven-plugin |
+| Spring Boot | 3.2.5 | web + data-jpa + validation + actuator |
+| Database | H2 (default), SQLite, PostgreSQL, MySQL | AM3: engine da `data/amelilib-settings.json` (scritto via `PUT /api/admin/settings`, letto all'avvio), profilo Spring (`h2`/`sqlite`/`postgres`/`mysql`) o env; priorità env > file > profilo. H2 file-based `jdbc:h2:file:./data/librarydb` (Docker volume `library-data`); in-memory nei test. Dialetto Hibernate auto-rilevato, tranne SQLite (`hibernate-community-dialects`) |
+| Documentazione API | springdoc-openapi 2.5.0 | Swagger UI su `/swagger-ui.html`, spec su `/v3/api-docs` (unica sorgente di verità) |
+| Test | spring-boot-starter-test + JaCoCo | 195 test backend (83 frontend); gate ≥ 80% line coverage sui service |
+| Build/Deploy | Maven, Docker | jar via spring-boot-maven-plugin; `Dockerfile` multi-stage + `docker-compose.yml` (servizio singolo, healthcheck) |
+| Frontend | Vite 6 + React 18 + TS | SPA in `frontend/`; Tailwind CSS + shadcn/ui; TanStack Query; client tipizzato da `/v3/api-docs`; i18n IT/EN in-house (`src/i18n/`, nessuna dipendenza aggiuntiva, FE10); Vitest + Testing Library; in produzione impacchettata nel jar (`classpath:/static`) |
 
-Assenza da segnalare: nessun test, nessuna validazione Bean, nessun actuator, nessun Dockerfile, nessun `.gitignore`.
+Assenze note (opzioni future, non bloccanti): CI (T5.5), PostgreSQL/Flyway, test in Docker.
 
 ## 3. Architettura
 
 ```
 src/main/java/com/example/library/
 ├── LibraryApplication.java       # entry point
-├── model/                        # Member, Loan  ⚠️ Book MANCANTE
-├── repository/                  # 3 interfacce JpaRepository
-├── service/                    # 3 classi @Service
-└── controller/                 # 3 classi @RestController
+├── model/                        # Book, Member, Loan, User (FE9, campo active AM2) + enum BookStatus/LoanStatus/Role (AM2)
+├── repository/                  # 4 interfacce JpaRepository (+ JpaSpecificationExecutor per filtri)
+├── service/                    # Book/Member/Loan/User (AM2) + AuthService (FE9), PasswordHasher, SortSpec, DbSettingsService (AM3), AdvancedSettingsService + LoanPeriodProvider (AM4) (@Transactional sui writer)
+├── config/                     # DataSeeder (seed admin, FE9), AuthFilter (protezione /api/**, FE9; guard /api/admin/** + utente nella request, AM2), DbSettingsEnvironmentPostProcessor (AM3: legge data/amelilib-settings.json all'avvio, registrato in META-INF/spring.factories)
+├── dto/                        # record di richiesta/risposta (i controller non espongono entità JPA)
+├── exception/                  # ResourceNotFoundException, BusinessException, UnauthorizedException (FE9), ForbiddenException (AM2), GlobalExceptionHandler
+└── controller/                 # 7 classi @RestController (annotazioni @Operation/@Tag per springdoc)
+frontend/                      # SPA (Vite + React + TS, Tailwind, TanStack Query) — FE1–FE10 (login, guard rotte, i18n IT/EN: `src/i18n/` + selettore in topbar)
 src/main/resources/
-├── application.properties
-└── swagger.yaml                # ⚠️ NON collegato a springdoc (non viene usato)
+└── application.properties
+src/test/java/com/example/library/   # unit service, slice repository, integrazione API (195 test)
+Dockerfile, docker-compose.yml       # deploy single container (healthcheck + volume)
 ```
 
-Flusso: Controller → Service → Repository → H2. Entità: `Book` (mancante), `Member`, `Loan`. I prestiti oggi collegano libro e iscritto con **stringhe** (`bookTitle`, `memberName`) invece di riferimenti: da correggere nel refactor.
+Flusso: Controller → Service → Repository → H2. Entità: `Book`, `Member`, `Loan`; i prestiti riferiscono `bookId`/`memberId` (S8) e `LoanResponse` è arricchito con titolo/nome + campo `overdue`. La spec OpenAPI è generata da springdoc; `swagger.yaml` e `docs.html` sono stati eliminati in S11.
 
-## 4. Mappa API completa
+## 4. Mappa API completa (v1.1.0)
 
-| Metodo | Endpoint | Stato docs |
+| Metodo | Endpoint | Note |
 |---|---|---|
-| GET | `/api/books` | README + swagger.yaml ✅ |
-| GET | `/api/books/{id}` | solo swagger.yaml (mancante in README/docs.html) |
-| POST | `/api/books` | ✅ |
-| PUT | `/api/books/{id}` | ✅ |
-| DELETE | `/api/books/{id}` | README ✅, docs.html ❌ |
-| GET/POST | `/api/members` | ✅ |
-| GET/PUT/DELETE | `/api/members/{id}` | docs.html parziale |
-| GET/POST | `/api/loans` | ✅ |
-| GET | `/api/loans/{id}` | ⚠️ presente nel codice, mancante in tutte le docs |
-| POST | `/api/loans/{id}/return` | ✅ |
-| GET | `/api/loans/member/{name}` | ✅ |
+| GET | `/api/books?title=&language=&status=&page=&size=` | lista paginata con filtri (title/language: sottoset case-insensitive) |
+| GET | `/api/books/{id}` | |
+| POST | `/api/books` | validazione Bean |
+| PUT | `/api/books/{id}` | |
+| DELETE | `/api/books/{id}` | 400 se prestiti PENDING |
+| GET | `/api/members?firstName=&lastName=&active=&page=&size=` | lista paginata con filtri |
+| GET | `/api/members/{id}` | |
+| POST | `/api/members` | default: `active=true`, `registrationDate=oggi` |
+| PUT | `/api/members/{id}` | |
+| DELETE | `/api/members/{id}` | 400 se prestiti PENDING |
+| GET | `/api/members/{id}/loans` | aggiunto S8 (sostituisce l'alias per nome, rimosso in S11) |
+| GET | `/api/loans?status=&overdue=&q=&page=&size=` | filtri status/overdue + ricerca `q` (libro/iscritto) |
+| GET | `/api/loans/{id}` | |
+| POST | `/api/loans` | check-out atomico (libro → CHECKED_OUT); date opzionali, dueDate default = checkout + durata predefinita (configurabile via `/api/admin/advanced`, default 14gg) |
+| POST | `/api/loans/{id}/return` | return atomico (libro → AVAILABLE) |
+| POST | `/api/loans/{id}/extend` | LE1: estende un prestito attivo a una nuova scadenza — body `dueDate` (obbligatoria); solo prestiti `PENDING` non scaduti, nuova data successiva all'attuale → **400** altrimenti; 404 assente |
+| POST | `/api/auth/login` | FE9: `username`/`password` → 200 con token (TTL 12h); **401** credenziali errate o utente disattivato; 400 body invalido |
+| POST | `/api/auth/logout` | FE9: invalida il token dell'header `Authorization` → 204 |
+| POST | `/api/auth/password` | AM2: cambio password del chiamante (`oldPassword`/`newPassword`); **401** vecchia password errata; invalida gli altri token dell'utente (il corrente resta valido) |
+| GET | `/api/auth/me` | AV1: dati dell'utente autenticato — `username`/`role`/`avatar` (data URL o null) |
+| PUT | `/api/auth/avatar` | AV1: imposta l'avatar — body `avatar` (data URL PNG/JPEG/WebP/GIF, max 256 KB); **400** formato non valido o oversize; 204 |
+| DELETE | `/api/auth/avatar` | AV1: rimuove l'avatar → 204 (anche se già assente) |
+| GET | `/api/admin/users?q=&page=&size=` | AM2 (solo ADMIN): elenco paginato, filtro `q` sull'username |
+| POST | `/api/admin/users` | AM2 (solo ADMIN): 201; `username`/`password`/`role`; **400** username già in uso |
+| PUT | `/api/admin/users/{id}` | AM2 (solo ADMIN): `role`/`password` (reset)/`active`; **400** nessun campo / auto-retrogradazione / ultimo ADMIN retrogradato, 404 assente |
+| DELETE | `/api/admin/users/{id}` | AM2 (solo ADMIN): 204; **400** ultimo ADMIN, 404 assente |
+| GET | `/api/admin/settings` | AM3 (solo ADMIN): configurazione DB corrente (file `data/amelilib-settings.json` o profilo/env); password mascherata |
+| PUT | `/api/admin/settings` | AM3 (solo ADMIN): `dbType` (`h2`/`sqlite`/`postgres`/`mysql`) + `host`/`port`/`name`/`username`/`password` oppure `jdbcUrl`; **400** dbType non valido / campi obbligatori mancanti; per postgres/mysql, password assente → mantiene quella già salvata (la GET la restituisce solo mascherata); engine attivo dopo il restart |
+| GET | `/api/admin/advanced` | AM4 (solo ADMIN): impostazioni avanzate — `loanDays` (durata predefinita del prestito in giorni, default 14) |
+| PUT | `/api/admin/advanced` | AM4 (solo ADMIN): body `loanDays` (≥ 1, **400** < 1/assente); attivo per i check-out senza `dueDate` esplicita; salvato in `data/amelilib-advanced.json` |
 
-**Regola**: ogni cambio di endpoint va riflesso in README.md, swagger.yaml e (se resta) docs.html nella stessa sessione.
+**FE9**: tutti i `/api/**` tranne `POST /api/auth/login` richiedono l'header `Authorization: Bearer <token>` → 401 JSON standard se assente/non valido. Utente di default: `admin`/`admin` (seed al primo avvio; password hash SHA-256 + salt, tabella `app_user`).
+**AM2**: gli endpoint `/api/admin/**` richiedono il ruolo `ADMIN` → 403 JSON standard per gli altri ruoli. L'entità `User` ha il campo `active` (gli utenti disattivati non possono più autenticarsi); il cambio ruolo, il reset password, la disattivazione e la delezione invalidano i token in memoria dell'utente. **Guard ultimo Administrator**: la retrogradazione/delezione dell'unico ADMIN e l'auto-retrogradazione → 400 (l'app deve avere sempre almeno un ADMIN).
+
+**Regola**: ogni cambio di endpoint va riflesso in `README.md` e nelle annotazioni `@Operation`/`@Tag` (springdoc, `/v3/api-docs` — unica sorgente di verità) nella stessa sessione.
 
 ## 5. Comandi di sviluppo
 
 ```bash
 mvn spring-boot:run        # avvio locale, http://localhost:8080
-mvn test                   # test (oggi: nessun test presente)
-mvn -DskipTests package    # jar eseguibile target/spring-controller-1.0.0.jar
-docker compose up --build  # (dopo la Milestone M4)
+mvn test                   # 195 test; `mvn verify` aggiunge il gate JaCoCo (≥ 80% sui service)
+mvn -DskipTests package    # jar eseguibile target/amelilib-1.1.0.jar
+docker compose up --build  # API completa in container, health su /actuator/health
 ```
 
 ## 6. Stato del codice — nota critica
 
-Il progetto **non compila oggi**. Errori bloccanti (dettagli e riferimenti in `PROGRESS.md` §2):
-
-1. `Book.java` non esiste (importato da 3 file col path sbagliato `com.example.library.Book`).
-2. `LoanService:27` — assegna `List<Loan>` a variabile `Loan`.
-3. `LoanController:41,55` — `ResponseEntity.badRequest().body(String)` in metodi che dichiarano `ResponseEntity<Loan>`.
-4. `Member.java` e `Loan.java` — **mancano `@Entity`**: anche compilando, JPA non li gestisce.
-
-Inoltre query JPQL rotta (`LIKE %:name%`), logica di stato libro/prestito non sincronizzata, gestione errori assente, zero test.
+Stato **🟢 API + Frontend v1.1.0 (tag `v1.1.0` su `develop`), fase v2.0 in corso — AM2 chiusa (S27–S29), AM3 chiusa (S30–S31), AM4 chiusa (S32–S34: TAM4.1 guard ruoli + TAM4.2 tab Utenti + TAM4.3 tab Database/Avanzate e endpoint `/api/admin/advanced` + TAM4.4 pagina Profilo + TAM4.5 i18n/tipi/test), AV1 avatar chiusa (S37: `User.avatar`, `GET /api/auth/me`, `PUT/DELETE /api/auth/avatar`, Profilo + footer sidebar), LE1 estensione prestito chiusa (S39: `POST /api/loans/{id}/extend` + dialog Estendi in Prestiti)**: backend **195 test** verdi (`mvn verify`, gate JaCoCo OK; la suite usa `app.auth.enabled=false` nella config di test, i test FE9/AM2/AM3/AM4/AV1 abilitano il filtro esplicitamente), frontend **83 test** verdi (Vitest + Testing Library), build `tsc && vite build` verde; `docker compose up --build` funzionante con health `UP`, SPA servita dallo stesso jar su `:8080` (same origin, zero CORS) e persistenza nel volume `library-data` (engine da `data/amelilib-settings.json`). Multi-DB verificato E2E su H2/SQLite/PostgreSQL/MySQL (S31). Defetti storici B-1…B-28 (tutti risolti) in `PROGRESS.md` §2.
 
 ## 7. Convenzioni per chi sviluppa
 
-- **Iniezione dipendenze**: constructor injection, mai `@Autowired` sui campi (il codice attuale usa i campi: da rifattorizzare in M1).
+- **Iniezione dipendenzi**: constructor injection, mai `@Autowired` sui campi.
 - **Stati**: usare enum (`BookStatus`, `LoanStatus`), mai stringhe magiche.
-- **DTO**: le entità JPA non escono dai controller; usare record di richiesta/risposta (M1).
-- **Errori**: un unico `@RestControllerAdvice`; eccezioni di dominio `ResourceNotFoundException` (404) e `BusinessException` (400).
+- **DTO**: le entità JPA non escono dai controller; usare record di richiesta/risposta in `dto/`.
+- **Errori**: un unico `@RestControllerAdvice`; eccezioni di dominio `ResourceNotFoundException` (404) e `BusinessException` (400); body JSON `{timestamp, status, error, message}`.
 - **Transazioni**: `@Transactional` sui metodi service che scrivono.
 - **Validazione**: `spring-boot-starter-validation` + annotazioni sui DTO.
 - **Lingua**: identificatori e codice in inglese; commenti, README e doc in italiano.
+- **Frontend** *(dal FE1 in poi)*: codice solo in `frontend/` (mai mescolato al backend); **stringhe per l'utente mai hardcoded: sempre dai dizionari `frontend/src/i18n/` (it/en, FE10)** tramite `useI18n()`; tipi API generati da `/v3/api-docs` (niente tipi mantenuti a mano); la SPA non introduce modifiche all'API v1.0.0 (estesa in FE5/FE7/FE8/FE9 per campi/endpoint opzionali, spec springdoc aggiornata).
 - **Commit unitari**: una task = un'unità di lavoro verificabile; mai mescolare milestone.
-- **Flusso branch per milestone**: ogni milestone si sviluppa su un branch dedicato `features/implementazione_mX` (es. `features/implementazione_m2`) staccato da `develop`; tutti i commit della milestone restano su quel branch. A fine milestone, solo se `mvn -DskipTests package` è verde e i criteri di accettazione passano, si merge in `develop` e si elimina il branch. `develop` deve restare sempre in uno stato compilabile. (Nota: M1 è stata completata su `features/m1`; da M2 in poi si usa il naming unificato `features/implementazione_mX`.)
+- **Flusso branch per milestone**: ogni milestone si sviluppa su un branch dedicato `features/implementazione_mX` (es. `features/implementazione_m2`; per il frontend `features/implementazione_feX`) staccato da `develop`; tutti i commit della milestone restano su quel branch. A fine milestone, solo se la build è verde e i criteri di accettazione passano, si merge in `develop` e si elimina il branch. `develop` deve restare sempre in uno stato compilabile.
 
 ## 8. Regole d'oro
 
-- **Mai** rimuovere/ridenominare un endpoint senza aggiornare tutte le 3 fonti di documentazione.
-- **Sempre** verificare che `mvn -DskipTests package` passi a fine task.
-- **Non** toccare `swagger.yaml` come sorgente di verità: la spec reale è quella generata da springdoc (`/v3/api-docs`); in M1-M5 il file yaml va rallineato o eliminato a favore delle annotazioni.
-- **Non** introdurre PostgreSQL o Flyway prima di M4: sono decisi lì, con la scelta del dato persistente per Docker.
+- **Mai** rimuovere o ridenominare un endpoint senza aggiornare `README.md` e le annotazioni OpenAPI (springdoc) nella stessa sessione.
+- **Sempre** verificare che `mvn -DskipTests package` passi a fine task backend (per i task frontend: `npm test` + build verde).
+- **La spec OpenAPI è quella generata da springdoc** (`/v3/api-docs`): `swagger.yaml` e `docs.html` sono stati eliminati in S11 e non vanno reintrodotti.
+- **PostgreSQL/Flyway**: restano opzione futura, da introdurre solo con decisione esplicita documentata (in M4 è stata scelta la persistenza H2 file).
 - **Una milestone = un branch**: mai lavorare direttamente su `develop`; il merge avviene solo a milestone verificata (vedi §7 "Flusso branch per milestone").
 - Aggiornare `PROGRESS.md` (sessioni + stato task) **prima di terminare la sessione**.

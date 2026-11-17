@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 @Service
 public class MemberService {
@@ -31,11 +32,15 @@ public class MemberService {
         this.loanRepository = loanRepository;
     }
 
-    // T2.6: ricerca con filtri (firstName/lastName contiene, active) e paginazione
+    // FE6 (TFE6.1): campi ordinabili lato API (whitelist; campo non ordinabile → 400)
+    private static final Set<String> SORTABLE = Set.of("firstName", "lastName", "registrationDate", "active");
+
+    // T2.6: ricerca con filtri (firstName/lastName contiene, active) e paginazione; FE6: ordine via `sort`
     public Page<MemberResponse> findAll(String firstName, String lastName, Boolean active,
-                                        int page, int size) {
+                                        int page, int size, String sort) {
         Specification<Member> spec = buildSpecification(firstName, lastName, active);
-        Page<Member> members = memberRepository.findAll(spec, PageRequest.of(page, size));
+        Page<Member> members = memberRepository.findAll(spec,
+                PageRequest.of(page, size, SortSpec.parse(sort, SORTABLE)));
         return members.map(this::toResponse);
     }
 

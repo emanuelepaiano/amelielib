@@ -18,7 +18,15 @@ public class Book {
     @Enumerated(EnumType.STRING)
     private BookStatus status;
 
-    public Book() {}
+    // FE7: numero di copie del libro (default 1; i dati esistenti con NULL sono letti come 1)
+    private Integer copies;
+
+    // FE8: lingua del libro (es. "Italiano", "English"); opzionale
+    private String language;
+
+    public Book() {
+        this.copies = 1;
+    }
 
     public Book(String title, String author, String isbn, LocalDate publishedDate,
                 String genre, BookStatus status) {
@@ -28,6 +36,12 @@ public class Book {
         this.publishedDate = publishedDate;
         this.genre = genre;
         this.status = status;
+        this.copies = 1;
+    }
+
+    /** FE7: copie effettive (i dati pre-FE7 possono avere NULL → 1). */
+    public int copiesOrOne() {
+        return copies != null ? copies : 1;
     }
 
     // Getters e setters
@@ -51,4 +65,10 @@ public class Book {
 
     public BookStatus getStatus() { return status; }
     public void setStatus(BookStatus status) { this.status = status; }
+
+    public Integer getCopies() { return copies; }
+    public void setCopies(Integer copies) { this.copies = copies; }
+
+    public String getLanguage() { return language; }
+    public void setLanguage(String language) { this.language = language; }
 }

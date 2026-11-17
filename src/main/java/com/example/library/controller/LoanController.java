@@ -1,5 +1,6 @@
 package com.example.library.controller;
 
+import com.example.library.dto.LoanExtendRequest;
 import com.example.library.dto.LoanRequest;
 import com.example.library.dto.LoanResponse;
 import com.example.library.model.LoanStatus;
@@ -24,15 +25,19 @@ public class LoanController {
         this.loanService = loanService;
     }
 
-    // T2.4/T2.6: GET /api/loans?status=&overdue=&page=&size=
-    @Operation(summary = "Elenco prestiti (paginato)", description = "Filtri: status (PENDING, RETURNED), overdue=true (solo PENDING con dueDate nel passato). Parametri di pagina: page (default 0), size (default 10).")
+    // T2.4/T2.6: GET /api/loans?status=&overdue=&q=&sort=&page=&size=
+    // FE5 (S17): q = ricerca (sottoset, case-insensitive) su titolo/autore del libro o nome/cognome dell'iscritto
+    // FE6 (TFE6.1): sort = "campo" oppure "campo,asc|desc" (campi: id, checkoutDate, dueDate, returnDate, status)
+    @Operation(summary = "Elenco prestiti (paginato)", description = "Filtri: status (PENDING, RETURNED), overdue=true (solo PENDING con dueDate nel passato), q (sottoset case-insensitive su titolo/autore del libro o nome/cognome dell'iscritto). Ordine: sort=campo oppure sort=campo,asc|desc (campi: id, checkoutDate, dueDate, returnDate, status; campo non ordinabile → 400). Parametri di pagina: page (default 0), size (default 10).")
     @GetMapping
     public ResponseEntity<Page<LoanResponse>> getAllLoans(
             @RequestParam(required = false) LoanStatus status,
             @RequestParam(required = false) Boolean overdue,
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) String sort,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
-        return ResponseEntity.ok(loanService.findAll(status, overdue, page, size));
+        return ResponseEntity.ok(loanService.findAll(status, overdue, q, page, size, sort));
     }
 
     // GET /api/loans/{id} - singolo prestito per ID
@@ -44,7 +49,7 @@ public class LoanController {
 
     // POST /api/loans - crea un nuovo prestito (check-out)
     // T1.4: nessun try/catch — gli errori sono gestiti dal GlobalExceptionHandler
-    @Operation(summary = "Check-out (crea un prestito)", description = "body: bookId e memberId obbligatori; checkoutDate di default oggi, dueDate di default oggi+14 giorni. Il libro passa ad AVAILABLE→CHECKED_OUT. 404 se libro/iscritto assenti, 400 se iscritto inattivo o libro già in prestito.")
+    @Operation(summary = "Check-out (crea un prestito)", description = "body: bookId e memberId obbligatori; checkoutDate di default oggi, dueDate di default oggi + durata predefinita del prestito (configurabile via /api/admin/advanced, default 14 giorni). FE7: prestito consentito finché i prestiti attivi sono < copie del libro; il libro resta CHECKED_OUT solo se nessuna copia è disponibile. 404 se libro/iscritto assenti, 400 se iscritto inattivo o senza copie disponibili.")
     @PostMapping
     public ResponseEntity<LoanResponse> createLoan(@Valid @RequestBody LoanRequest loan) {
         LoanResponse saved = loanService.save(loan);
@@ -59,4 +64,13 @@ public class LoanController {
         return ResponseEntity.ok(loanService.returnLoan(id));
     }
 
+    // POST /api/loans/{id}/extend - LE1: estende un prestito attivo a una nuova scadenza
+    @Operation(summary = "Estensione del prestito",
+            description = "body: dueDate (nuova data di scadenza, YYYY-MM-DD). Solo per prestiti PENDING non scaduti; "
+                    + "la nuova data deve essere successiva a quella attuale → 400 altrimenti. 404 se il prestito è assente.")
+    @PostMapping("/{id}/extend")
+    public ResponseEntity<LoanResponse> extendLoan(
+            @PathVariable Long id, @Valid @RequestBody LoanExtendRequest request) {
+        return ResponseEntity.ok(loanService.extend(id, request.dueDate()));
+    }
 }

@@ -1,9 +1,10 @@
-# spring-controller — API REST Biblioteca
+# Amelielib — API REST Biblioteca + SPA
 
-API REST Spring Boot per la gestione di una biblioteca: **libri**, **iscritti** e **prestiti**.
+API REST Spring Boot per la gestione di una biblioteca: **libri**, **iscritti** e **prestiti**, con SPA web che la consuma.
 
-- **Java 17** · **Spring Boot 3.2.5** · **Spring Data JPA** · **H2** (file-based per il deploy, in-memory per i test) · **springdoc-openapi 2.5.0** · **Maven**
-- **Versione**: 1.0.0 (tag `v1.0.0`)
+- **Backend**: **Java 17** · **Spring Boot 3.2.5** · **Spring Data JPA** · **H2** (file-based per il deploy, in-memory per i test) · **springdoc-openapi 2.5.0** · **Maven**
+- **Frontend**: **Vite** · **React 18** · **TypeScript** · **Tailwind CSS** · **TanStack Query** · client tipizzato generato da `/v3/api-docs` (openapi-typescript) · **Vitest** + Testing Library
+- **Versione**: **v1.1.0** (API + frontend, fase v1.1 FE6–FE10 completa; tag `v1.1.0` su `develop`)
 
 ## Struttura del progetto
 
@@ -18,13 +19,25 @@ src/main/java/com/example/library/
 └── exception/                    # GlobalExceptionHandler (@RestControllerAdvice)
 src/main/resources/application.properties
 src/test/java/…                   # unit test (Mockito), slice (@DataJpaTest), integrazione (MockMvc)
+frontend/                        # SPA (Vite + React + TS, Tailwind, TanStack Query)
+├── src/pages/                   # Dashboard, Libri, Iscritti, Prestiti
+├── src/hooks/                  # query/mutazioni TanStack Query per entità
+├── src/components/ui/          # componenti stile shadcn (Button, Dialog, Table, Badge, …)
+├── src/client/types.ts         # tipi generati da /v3/api-docs (npm run gen:types)
+└── scripts/generate-types.mjs  # rigenerazione dei tipi dall'API live
 Dockerfile · docker-compose.yml · .dockerignore
 ```
 
 ## Setup locale
 
 ```bash
+# Backend (primo)
 mvn spring-boot:run        # app su http://localhost:8080
+
+# Frontend (secondo terminale)
+cd frontend
+npm install
+npm run dev                # SPA su http://localhost:5173 (proxy /api → :8080)
 ```
 
 - **Swagger UI**: <http://localhost:8080/swagger-ui.html> — è l'unica fonte di verità della spec (JSON su `/v3/api-docs`).
@@ -35,15 +48,19 @@ mvn spring-boot:run        # app su http://localhost:8080
 
 Elenco completo con stati HTTP attesi. Gli elenchi restituiscono un oggetto `Page`
 (`content`, `totalElements`, `totalPages`, `number`, `size`, …) con `page` (default 0)
-e `size` (default 10).
+e `size` (default 10). L'ordinamento si controlla con il parametro opzionale
+`sort=campo` oppure `sort=campo,asc|desc` (campi ordinabili per entità:
+libri `title, author, publishedDate, status` · iscritti `firstName, lastName,
+registrationDate, active` · prestiti `id, checkoutDate, dueDate, returnDate, status`);
+campo o direzione non valida → 400.
 
 ### Libri
 
 | Metodo | Path | Note |
 |---|---|---|
-| GET | `/api/books` | filtri: `title` (sottoset, case-insensitive), `status`; paginato |
+| GET | `/api/books` | filtri: `title`, `language` (sottoset, case-insensitive), `status`; ordine: `sort` (campi `title, author, publishedDate, status`); paginato |
 | GET | `/api/books/{id}` | 404 se assente |
-| POST | `/api/books` | 201; `title`/`author` obbligatori |
+| POST | `/api/books` | 201; `title`/`author` obbligatori; `copies` opzionale (≥ 1, default 1, FE7); `language` opzionale (es. "Italiano", FE8) |
 | PUT | `/api/books/{id}` | 404 se assente |
 | DELETE | `/api/books/{id}` | 204; 404 se assente; **400 se ha prestiti PENDING** |
 
@@ -51,7 +68,7 @@ e `size` (default 10).
 
 | Metodo | Path | Note |
 |---|---|---|
-| GET | `/api/members` | filtri: `firstName`, `lastName` (sottoset), `active`; paginato |
+| GET | `/api/members` | filtri: `firstName`, `lastName` (sottoset), `active`; ordine: `sort` (campi `firstName, lastName, registrationDate, active`); paginato |
 | GET | `/api/members/{id}` | 404 se assente |
 | GET | `/api/members/{id}/loans` | lista (non paginata) dei prestiti dell'iscritto |
 | POST | `/api/members` | 201; `firstName`/`lastName`/`email` (valida) obbligatori; default `active=true`, `registrationDate`=oggi |
@@ -62,16 +79,88 @@ e `size` (default 10).
 
 | Metodo | Path | Note |
 |---|---|---|
-| GET | `/api/loans` | filtri: `status` (PENDING, RETURNED), `overdue=true`; paginato |
+| GET | `/api/loans` | filtri: `status` (PENDING, RETURNED), `overdue=true`, `q` (cerca per titolo/autore del libro o nome/cognome dell'iscritto, sottoset case-insensitive); ordine: `sort` (campi `id, checkoutDate, dueDate, returnDate, status`); paginato |
 | GET | `/api/loans/{id}` | arricchito: `bookTitle`, `memberName`, `overdue` |
-| POST | `/api/loans` | 201; `bookId`/`memberId` obbligatori; default `checkoutDate`=oggi, `dueDate`=oggi+14gg; il libro passa a `CHECKED_OUT`. 404 libro/iscritto assenti, 400 iscritto inattivo, 400 libro già in prestito |
+| POST | `/api/loans` | 201; `bookId`/`memberId` obbligatori; default `checkoutDate`=oggi, `dueDate`=oggi + durata predefinita del prestito (configurabile via `PUT /api/admin/advanced`, default 14gg). FE7: prestito consentito finché i prestiti attivi (PENDING) sono < `copies` del libro; il libro è `CHECKED_OUT` solo se nessuna copia è disponibile (altrove resta `AVAILABLE`). 404 libro/iscritto assenti, 400 iscritto inattivo, 400 senza copie disponibili |
 | POST | `/api/loans/{id}/return` | il libro torna `AVAILABLE`, `returnDate` impostato; 400 se già restituito |
+| POST | `/api/loans/{id}/extend` | LE1: estende un prestito attivo a una nuova scadenza — body `dueDate` (obbligatoria); solo prestiti `PENDING` non scaduti e nuova data successiva all'attuale → **400** altrimenti; 404 se il prestito è assente |
 
 ### Operativo
 
 | Metodo | Path | Note |
 |---|---|---|
 | GET | `/actuator/health` | `{"status":"UP","groups":["liveness","readiness"]}`; usato dal healthcheck del container (gli altri endpoint actuator sono nascosti) |
+
+### Autenticazione (FE9)
+
+| Metodo | Path | Note |
+|---|---|---|
+| POST | `/api/auth/login` | 200: `token` (valido 12 ore), `username`, `role`, `expiresAt`; **401** credenziali errate o utente disattivato; 400 body invalido |
+| POST | `/api/auth/logout` | 204; invalida il token dell'header `Authorization` (401 se il token non è valido) |
+| POST | `/api/auth/password` | AM2: cambia la password **del chiamante** (body `oldPassword`/`newPassword`); 200 al successo, **401** se la vecchia password è errata; invalida gli altri token dell'utente (il corrente resta valido) |
+| GET | `/api/auth/me` | AV1: dati dell'utente autenticato: `username`, `role`, `avatar` (data URL o `null` se assente) |
+| PUT | `/api/auth/avatar` | AV1: imposta l'avatar del chiamante — body `avatar` (data URL base64 `data:image/png|jpeg|webp|gif;base64,…`, max 256 KB); 204; **400** tipo non supportato, base64 non valido o immagine oltre il limite |
+| DELETE | `/api/auth/avatar` | AV1: rimuove l'avatar del chiamante → 204 (anche se già assente) |
+
+### Gestione utenti (AM2, solo Administrator)
+
+| Metodo | Path | Note |
+|---|---|---|
+| GET | `/api/admin/users` | elenco paginato; filtro `q` (username, sottoset case-insensitive); risposta `id, username, role, active, createdAt` |
+| POST | `/api/admin/users` | 201; `username`/`password`/`role` (`ADMIN`/`OPERATOR`) obbligatori; **400** se l'username è già in uso |
+| PUT | `/api/admin/users/{id}` | aggiorna uno o più campi: `role`, `password` (reset), `active`; 200; **400** se nessun campo è presente, se c'è un'auto-retrogradazione o la retrogradazione dell'ultimo Administrator, 404 se l'utente è assente |
+| DELETE | `/api/admin/users/{id}` | 204; **400** se è l'ultimo Administrator, 404 se l'utente è assente |
+
+### Impostazioni database (AM3, solo Administrator)
+
+| Metodo | Path | Note |
+|---|---|---|
+| GET | `/api/admin/settings` | configurazione database corrente: dal file `data/amelilib-settings.json` se presente, altrimenti dal profilo/env attivo; la password è mascherata (`••••••`) |
+| PUT | `/api/admin/settings` | salva la configurazione: `dbType` (`h2`, `sqlite`, `postgres`, `mysql`) + `host`/`port`/`name`/`username`/`password` oppure `jdbcUrl` esplicito; **400** se `dbType` non valido o campi obbligatori mancanti per postgres/mysql. Per postgres/mysql, se la password non è fornita si mantiene quella già salvata (utile perché la GET la restituisce solo mascherata). Il nuovo engine è attivo **dopo il restart** dell'app |
+
+### Impostazioni avanzate (AM4, solo Administrator)
+
+| Metodo | Path | Note |
+|---|---|---|
+| GET | `/api/admin/advanced` | impostazioni avanzate correnti: `loanDays` (durata predefinita del prestito in giorni, default 14) |
+| PUT | `/api/admin/advanced` | body `loanDays` (≥ 1); il nuovo valore è attivo per i check-out **senza `dueDate` esplicita**; salvato in `data/amelilib-advanced.json` (fuori dal DB di business) |
+
+**Tutti i `/api/**` tranne `POST /api/auth/login` richiedono l'header**
+`Authorization: Bearer <token>` — token assente o non valido → 401 JSON standard.
+Gli endpoint `/api/admin/**` richiedono il ruolo **`ADMIN`** — gli altri ruoli
+ricevono 403 JSON standard. Cambi di ruolo, reset password, disattivazione o
+delezione di un utente invalidano i suoi token in memoria. **Guard ultimo
+Administrator** (AM2): la retrogradazione o la delezione dell'unico ADMIN
+restante è rifiutata con 400, così come l'auto-retrogradazione di un
+amministratore — l'app deve avere sempre almeno un Administrator.
+Utente di default: **`admin`/`admin`** (creato automaticamente al primo avvio; la
+password è conservata come hash SHA-256 con salt, tabella `app_user`). I token vivono
+in memoria sul server: a ogni restart dell'app la sessione va rifatta.
+
+## Database e profili (AM3)
+
+L'app gira su **H2 (default)**, **SQLite**, **PostgreSQL** o **MySQL**.
+La scelta avviene a startup, in questo ordine di priorità:
+
+1. **Variabili d'ambiente** — `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_DRIVER_CLASS_NAME`,
+   `SPRING_DATASOURCE_USERNAME`/`PASSWORD` (e, per i profili, `SPRING_PROFILES_ACTIVE`).
+   Per un override completo servono tutti i campi della connessione: un override
+   parziale (es. solo l'URL) combina valori di fonti diverse e può rompere il boot.
+2. **File `data/amelilib-settings.json`** — scritto da `PUT /api/admin/settings`,
+   letto all'avvio (fuori dal database di business; nel container vive nel volume
+   `library-data`): `{"dbType": "postgres", "host": "db", "port": 5432, "name": "amelilib",
+   "username": "amelilib", "password": "…", "jdbcUrl": "jdbc:postgresql://db:5432/amelilib"}`
+   (l'`jdbcUrl` è sempre derivato e salvato da `PUT /api/admin/settings`).
+3. **Profilo Spring attivo** — `application-h2.properties` (default),
+   `application-sqlite.properties`, `application-postgres.properties`,
+   `application-mysql.properties`.
+
+**Cambiare engine = nuova configurazione + restart** (l'`EntityManagerFactory` si
+costruisce all'avvio; nessun live switch). Per migrare i dati tra engine: export
+JSON (AM5) → cambio engine → import. I dati restano nel volume Docker
+`library-data` (`./data/`) anche tra i restart. Il dialetto Hibernate è
+auto-rilevato dall'URL JDBC, tranne SQLite che usa il dialetto della
+`hibernate-community-dialects` (non presente nel core di Hibernate 6.4).
 
 ## Errori
 
@@ -88,13 +177,22 @@ Tutti gli errori hanno lo stesso corpo JSON:
 
 | Status | Causa |
 |---|---|
-| 400 | Validazione Bean (`Dati di richiesta non validi: campo (motivo)`); query param enum non valido (`Parametro status non valido: FOO`); regole di dominio (libro già in prestito, iscritto inattivo, delete con prestiti in corso, doppio return) |
-| 404 | `Libro non trovato`, `Iscritto non trovato`, `Prestito non trovato` |
+| 400 | Validazione Bean (`Dati di richiesta non validi: campo (motivo)`); query param enum non valido (`Parametro status non valido: FOO`); regole di dominio (senza copie disponibili, iscritto inattivo, delete con prestiti in corso, doppio return); `sort` non valido (campo/direzione); guard ultimo Administrator: auto-retrogradazione o retrogradazione/delezione dell'unico ADMIN (AM2); impostazioni database invalide: `dbType` non valido o campi obbligatori mancanti per postgres/mysql (AM3) |
+| 401 | Non autenticato: token assente/invalido su un endpoint protetto, oppure credenziali errate al login (FE9), vecchia password errata nel cambio password (AM2) |
+| 403 | Ruolo insufficiente: endpoint `/api/admin/**` con un ruolo diverso da `ADMIN` (AM2) |
+| 404 | `Libro non trovato`, `Iscritto non trovato`, `Prestito non trovato`, `Utente non trovato` |
 | 500 | Errore interno imprevisto |
 
 ## Esempi curl
 
+> **FE9**: gli esempi sotto richiedono l'header `Authorization: Bearer <token>`
+> (ottenuto dal login). Il login è l'unico endpoint pubblico.
+
 ```bash
+# Login (FE9): ottieni il token
+curl -X POST localhost:8080/api/auth/login -H 'Content-Type: application/json' \
+  -d '{"username":"admin","password":"admin"}'
+
 # Crea un libro
 curl -X POST localhost:8080/api/books -H 'Content-Type: application/json' \
   -d '{"title":"Dune","author":"Frank Herbert","isbn":"9780441172719","publishedDate":"1965-08-01","genre":"Fantasy"}'
@@ -109,24 +207,132 @@ curl -X POST localhost:8080/api/loans -H 'Content-Type: application/json' -d '{"
 # Elenco prestiti in scadenza
 curl 'localhost:8080/api/loans?status=PENDING&overdue=true'
 
+# Cerca i prestiti per libro o iscritto (sottoset, case-insensitive)
+curl 'localhost:8080/api/loans?q=Dune'
+
 # Restituzione
 curl -X POST localhost:8080/api/loans/1/return
 
 # Libri disponibili con filtro per titolo
 curl 'localhost:8080/api/books?title=Dune&status=AVAILABLE'
 
+# Libri ordinati per titolo in ordine decrescente
+curl 'localhost:8080/api/books?sort=title,desc'
+
+# Libri in una determinata lingua (sottoset, case-insensitive) — FE8
+curl 'localhost:8080/api/books?language=ita'
+
+# Crea un libro con 3 copie (FE7)
+curl -X POST localhost:8080/api/books -H 'Content-Type: application/json' \
+  -d '{"title":"Dune","author":"Frank Herbert","copies":3}'
+
 # Health
 curl localhost:8080/actuator/health
+
+# Logout (FE9): invalida il token
+curl -X POST localhost:8080/api/auth/logout -H "Authorization: Bearer <token>"
+
+# Cambia la password del chiamante (AM2)
+curl -X POST localhost:8080/api/auth/password -H "Authorization: Bearer <token>" \
+  -H 'Content-Type: application/json' -d '{"oldPassword":"admin","newPassword":"nuova"}'
+
+# Dati dell'utente autenticato (AV1): username, ruolo, avatar
+curl localhost:8080/api/auth/me -H "Authorization: Bearer <token>"
+
+# Imposta l'avatar del chiamante (AV1): data URL base64, PNG/JPEG/WebP/GIF, max 256 KB
+curl -X PUT localhost:8080/api/auth/avatar -H "Authorization: Bearer <token>" \
+  -H 'Content-Type: application/json' \
+  -d '{"avatar":"data:image/png;base64,iVBORw0KGgo…"}'
+
+# Rimuove l'avatar (AV1)
+curl -X DELETE localhost:8080/api/auth/avatar -H "Authorization: Bearer <token>"
+
+# Crea un utente (AM2, solo ADMIN)
+curl -X POST localhost:8080/api/admin/users -H "Authorization: Bearer <token>" \
+  -H 'Content-Type: application/json' -d '{"username":"mario","password":"pw123","role":"OPERATOR"}'
+
+# Elenco utenti (AM2, solo ADMIN)
+curl 'localhost:8080/api/admin/users?q=mar' -H "Authorization: Bearer <token>"
+
+# Impostazioni database correnti (AM3, solo ADMIN)
+curl 'localhost:8080/api/admin/settings' -H "Authorization: Bearer <token>"
+
+# Cambia il database: PostgreSQL (AM3) — attivo dopo il restart
+curl -X PUT localhost:8080/api/admin/settings -H "Authorization: Bearer <token>" \
+  -H 'Content-Type: application/json' \
+  -d '{"dbType":"postgres","host":"db.lab","port":5433,"name":"lib","username":"u1","password":"pw1"}'
+
+# Impostazioni avanzate (AM4, solo ADMIN): durata predefinita del prestito
+curl 'localhost:8080/api/admin/advanced' -H "Authorization: Bearer <token>"
+curl -X PUT localhost:8080/api/admin/advanced -H "Authorization: Bearer <token>" \
+  -H 'Content-Type: application/json' \
+  -d '{"loanDays":21}'
 ```
 
 ## Test
 
 ```bash
-mvn test        # 61 test: unit (Mockito), slice (@DataJpaTest), integrazione (@SpringBootTest + MockMvc)
+mvn test        # 190 test: unit (Mockito), slice (@DataJpaTest), integrazione (@SpringBootTest + MockMvc)
 mvn verify      # aggiunge il report JaCoCo e il check ≥ 80% line coverage sui service
 ```
 
 Report di copertura: `target/site/jacoco/index.html`.
+
+## Frontend (SPA)
+
+SPA in `frontend/` che consuma l'API: Dashboard, Libri, Iscritti, Prestiti — CRUD con filtri e paginazione, ricerca in tutte le tabelle (per i prestiti via `GET /api/loans?q=`), **ordinamento per colonna** (click sull'intestazione: ciclo asc → desc → nessuno, eseguito lato API via `sort`), colonna **Copie** (`disponibili/totale`) con campo `copies` nel form libro (FE7), colonna/filtro **Lingua** (FE8), flussi check-out/return, selettori con ricerca (combobox) nella modale "Nuovo prestito" (solo libri con copie disponibili), evidenziazione overdue, tema chiaro/scuro. **FE9**: schermata di **login** (utente di default `admin`/`admin`) con token persistito in `localStorage`; senza sessione attiva l'app riporta a `#/login`, un 401 dalla API fa lo stesso; pulsante **Esci** nel footer della sidebar. **FE10**: UI **multilingua IT/EN** con selettore nella topbar (vedi sotto).
+
+### Sviluppo locale
+
+```bash
+# terminale 1 — backend su :8080
+mvn spring-boot:run
+
+# terminale 2 — SPA su :5173 (Vite proxya /api → :8080)
+cd frontend
+npm install
+npm run dev
+```
+
+Apri <http://localhost:5173>.
+
+### Lingua dell'interfaccia (FE10, i18n)
+
+Tutte le stringhe per l'utente (sidebar, topbar, pagine, form, toast, stati vuoti, paginazione, schermata di login) sono esternalizzate in due dizionari JSON: `frontend/src/i18n/it.json` e `frontend/src/i18n/en.json`. Il modulo `frontend/src/i18n/index.tsx` espone il provider (`I18nProvider`) e l'hook `useI18n()` → `{ lang, setLang, t }`, dove `t(key, params?)` traduce la chiave (es. `t('loans.createdMsg', { title, name, date })`, interpolazione `{{…}}`).
+
+- **Selettore**: nella topbar, accanto al toggle del tema; le opzioni mostrano l'esonimo (Italiano / English).
+- **Default**: italiano; la scelta è persistita in `localStorage` (chiave `lib-lang`) e sopravvive al refresh.
+- **Date**: `fmtDate(iso, lang)` in `frontend/src/lib/format.ts` formatta secondo la locale UI (`it-IT` / `en-GB`, day-first).
+- **Messaggi di errore del wrapper fetch** (`frontend/src/lib/api.ts`) usano la lingua persistita (niente contesto React necessario).
+
+**Aggiungere una lingua**: (1) copiare `it.json` in `xx.json` e tradurre tutti i valori (le chiavi restano identiche — `en.json` è tipato sulle chiavi di `it.json`); (2) aggiungere la lingua al tipo `Lang` e alla costante `LANGS` in `frontend/src/i18n/index.tsx` (la label dell'esonimo compare nel selettore); (3) se la locale deve cambiare il formato delle date, estendere il mapping in `fmtDate`.
+
+### Tipi generati dalla spec
+
+`frontend/src/client/types.ts` è generato da `/v3/api-docs` (openapi-typescript, nessun tipo mantenuto a mano). Con il backend in esecuzione:
+
+```bash
+cd frontend
+npm run gen:types
+```
+
+### Test e build del frontend
+
+```bash
+cd frontend
+npm test        # Vitest + Testing Library: percorsi happy/error delle pagine + wrapper fetch
+npm run build   # tsc (tipi) + vite build → dist/
+```
+
+### Produzione locale (senza Docker)
+
+```bash
+cd frontend && npm run build
+cd ..
+cp -r frontend/dist static
+SPRING_WEB_RESOURCES_STATIC_LOCATIONS=file:./static mvn spring-boot:run
+# SPA su http://localhost:8080
+```
 
 ## Deploy Docker
 
@@ -134,9 +340,10 @@ Report di copertura: `target/site/jacoco/index.html`.
 docker compose up --build -d
 ```
 
-- **Immagine**: build multi-stage (`Dockerfile`) — stage di build Maven, runtime Alpine con solo il JRE 17 headless, utente non root; dimensione reale ≈ 112 MB.
+- **Immagine**: build multi-stage (`Dockerfile`) — stage frontend (Node → `dist/`), stage Maven, runtime Alpine con solo il JRE 17 headless, utente non root.
+- **SPA**: in produzione è servita dallo stesso container su <http://localhost:8080> (resorse statiche in `/app/static`, same origin, zero CORS); il `docker-compose.yml` resta invariato (un solo servizio).
 - **Health check**: `GET /actuator/health` (configurato in `docker-compose.yml`, gruppo `liveness`/`readiness`).
-- **Persistenza**: H2 file-based (`jdbc:h2:file:./data/librarydb`) in un volume Docker (`library-data` → `/app/data`): i dati sopravvivono a `docker compose down && docker compose up`. L'URL è overridibile via env `SPRING_DATASOURCE_URL` (PostgreSQL è un'evoluzione futura).
+- **Persistenza**: H2 file-based (`jdbc:h2:file:./data/librarydb`) in un volume Docker (`library-data` → `/app/data`): i dati sopravvivono a `docker compose down && docker compose up`. **AM3**: engine selezionabile tra H2/SQLite/PostgreSQL/MySQL — via `PUT /api/admin/settings` (file `data/amelilib-settings.json` nel volume), profili Spring o variabili d'ambiente (vedi sezione "Database e profili").
 - **Swagger UI** raggiungibile dal container su <http://localhost:8080/swagger-ui.html>.
 
 ## Convenzioni di sviluppo (estratto da AGENTS.md)
@@ -149,4 +356,4 @@ docker compose up --build -d
 
 ## Roadmap / stato
 
-Vedi `MILESTONES.md` (roadmap M0–M5, tutte chiuse) e `PROGRESS.md` (log di sessione, defetti, stato).
+Vedi `MILESTONES.md` (roadmap M0–M5 chiuse, fase Frontend FE1–FE5 + fase v1.1 FE6–FE10) e `PROGRESS.md` (log di sessione, defetti, stato).

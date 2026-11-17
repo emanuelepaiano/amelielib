@@ -21,6 +21,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -32,6 +34,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -48,6 +51,9 @@ class LoanServiceTest {
     private BookRepository bookRepository;
     @Mock
     private MemberRepository memberRepository;
+    // AM4 (TAM4.3): durata predefinita del prestito dalle impostazioni avanzate
+    @Mock
+    private LoanPeriodProvider loanPeriodProvider;
 
     @InjectMocks
     private LoanService loanService;
@@ -59,6 +65,8 @@ class LoanServiceTest {
         // enrich() chiama findAllById per libri e iscritti: default di risposta vuota
         lenient().when(bookRepository.findAllById(anyList())).thenReturn(List.of());
         lenient().when(memberRepository.findAllById(anyList())).thenReturn(List.of());
+        // AM4 (TAM4.3): durata predefinita = 14 giorni (default delle avanzate)
+        lenient().when(loanPeriodProvider.loanDays()).thenReturn(AdvancedSettingsService.DEFAULT_LOAN_PERIOD_DAYS);
     }
 
     private Book book(Long id, BookStatus status, String title) {
@@ -119,6 +127,22 @@ class LoanServiceTest {
         assertThat(response.dueDate()).isEqualTo(TODAY.plusDays(7));
     }
 
+    // AM4 (TAM4.3): senza dueDate, la scadenza segue la durata configurata
+    // nelle impostazioni avanzate (qui 21 giorni, non il default 14).
+    @Test
+    void checkOut_senzaDueDate_usaLaDurataConfigurataDelleAvanzate() {
+        Book book = book(1L, BookStatus.AVAILABLE, "Dune");
+        Member member = member(1L, "Mario", "Rossi", true);
+        when(bookRepository.findById(1L)).thenReturn(Optional.of(book));
+        when(memberRepository.findById(1L)).thenReturn(Optional.of(member));
+        when(loanRepository.save(any(Loan.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(loanPeriodProvider.loanDays()).thenReturn(21);
+
+        LoanResponse response = loanService.save(new LoanRequest(1L, 1L, null, null));
+
+        assertThat(response.dueDate()).isEqualTo(TODAY.plusDays(21));
+    }
+
     @Test
     void checkOut_libroInesistente_lanciaResourceNotFound() {
         when(bookRepository.findById(99L)).thenReturn(Optional.empty());
@@ -145,13 +169,16 @@ class LoanServiceTest {
                 .hasMessageContaining("non è attivo");
     }
 
+    // FE7: il blocco non dipende più dallo stato binario, ma dal numero di
+    // prestiti attivi rispetto alle copie
     @Test
-    void checkOut_libroNonDisponibile_lanciaBusiness() {
+    void checkOut_tutteLeCopieInPrestito_lanciaBusiness() {
         when(bookRepository.findById(1L)).thenReturn(Optional.of(book(1L, BookStatus.CHECKED_OUT, "X")));
         when(memberRepository.findById(1L)).thenReturn(Optional.of(member(1L, "Mario", "Rossi", true)));
+        when(loanRepository.countByBookIdAndStatus(1L, LoanStatus.PENDING)).thenReturn(1L);
         assertThatThrownBy(() -> loanService.save(new LoanRequest(1L, 1L, null, null)))
                 .isInstanceOf(BusinessException.class)
-                .hasMessageContaining("non è disponibile");
+                .hasMessageContaining("non ha copie disponibili");
     }
 
     @Test
@@ -239,7 +266,7 @@ class LoanServiceTest {
         when(bookRepository.findAllById(anyList())).thenReturn(List.of());
         when(memberRepository.findAllById(anyList())).thenReturn(List.of());
 
-        var page = loanService.findAll(null, true, 0, 1);
+        var page = loanService.findAll(null, true, null, 0, 1, null);
 
         assertThat(page.getTotalElements()).isEqualTo(2);
         assertThat(page.getContent()).hasSize(1);
@@ -255,9 +282,176 @@ class LoanServiceTest {
         when(bookRepository.findAllById(anyList())).thenReturn(List.of());
         when(memberRepository.findAllById(anyList())).thenReturn(List.of());
 
-        var page = loanService.findAll(LoanStatus.PENDING, null, 0, 10);
+        var page = loanService.findAll(LoanStatus.PENDING, null, null, 0, 10, null);
 
         assertThat(page.getTotalElements()).isEqualTo(1);
         assertThat(page.getContent().get(0).status()).isEqualTo(LoanStatus.PENDING);
+    }
+
+    // ---- FE5 (S17): filtro q (cerca per libro o iscritto) ----------------------
+
+    @Test
+    void findAll_conQuerySuTitoloLibro_filtraConSpecification() {
+        Loan loan = pendingLoan(1L, 1L, 1L, TODAY);
+        Book book = book(1L, BookStatus.CHECKED_OUT, "Il Nome della Rosa");
+        Pageable pageable = PageRequest.of(0, 10);
+        when(bookRepository.findAllByTitleContainingIgnoreCase("rosa")).thenReturn(List.of(book));
+        when(bookRepository.findAllByAuthorContainingIgnoreCase("rosa")).thenReturn(List.of());
+        when(memberRepository.findAllByFirstNameContainingIgnoreCase("rosa")).thenReturn(List.of());
+        when(memberRepository.findAllByLastNameContainingIgnoreCase("rosa")).thenReturn(List.of());
+        when(loanRepository.findAll(any(Specification.class), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(loan), pageable, 1));
+        when(bookRepository.findAllById(anyList())).thenReturn(List.of());
+        when(memberRepository.findAllById(anyList())).thenReturn(List.of());
+
+        var page = loanService.findAll(null, null, "rosa", 0, 10, null);
+
+        assertThat(page.getTotalElements()).isEqualTo(1);
+        verify(loanRepository).findAll(any(Specification.class), any(Pageable.class));
+    }
+
+    @Test
+    void findAll_conQuerySuNomeIscritto_eStato_filtraConSpecification() {
+        Loan loan = pendingLoan(1L, 1L, 1L, TODAY);
+        Member member = member(1L, "Mario", "Rossi", true);
+        Pageable pageable = PageRequest.of(0, 10);
+        when(bookRepository.findAllByTitleContainingIgnoreCase("mario")).thenReturn(List.of());
+        when(bookRepository.findAllByAuthorContainingIgnoreCase("mario")).thenReturn(List.of());
+        when(memberRepository.findAllByFirstNameContainingIgnoreCase("mario")).thenReturn(List.of(member));
+        when(memberRepository.findAllByLastNameContainingIgnoreCase("mario")).thenReturn(List.of());
+        when(loanRepository.findAll(any(Specification.class), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(loan), pageable, 1));
+        when(bookRepository.findAllById(anyList())).thenReturn(List.of());
+        when(memberRepository.findAllById(anyList())).thenReturn(List.of());
+
+        var page = loanService.findAll(LoanStatus.PENDING, null, "mario", 0, 10, null);
+
+        assertThat(page.getTotalElements()).isEqualTo(1);
+        verify(loanRepository).findAll(any(Specification.class), any(Pageable.class));
+    }
+
+    @Test
+    void findAll_conQuerySenzaCorrispondenze_ritornaPaginaVuota() {
+        when(bookRepository.findAllByTitleContainingIgnoreCase("inesistente")).thenReturn(List.of());
+        when(bookRepository.findAllByAuthorContainingIgnoreCase("inesistente")).thenReturn(List.of());
+        when(memberRepository.findAllByFirstNameContainingIgnoreCase("inesistente")).thenReturn(List.of());
+        when(memberRepository.findAllByLastNameContainingIgnoreCase("inesistente")).thenReturn(List.of());
+
+        var page = loanService.findAll(null, null, "inesistente", 0, 10, null);
+
+        assertThat(page.getTotalElements()).isZero();
+        assertThat(page.getContent()).isEmpty();
+        verify(loanRepository, never()).findAll(any(Specification.class), any(Pageable.class));
+    }
+
+    @Test
+    void findAll_overdueConQuery_filtraInMemoria() {
+        Loan dueMatching = pendingLoan(1L, 1L, 1L, TODAY.minusDays(1));
+        Loan dueOther = pendingLoan(2L, 2L, 2L, TODAY.minusDays(2));
+        when(loanRepository.findAllByStatusAndDueDateBefore(eq(LoanStatus.PENDING), eq(TODAY)))
+                .thenReturn(List.of(dueMatching, dueOther));
+        when(bookRepository.findAllByTitleContainingIgnoreCase("rosa")).thenReturn(List.of(book(1L, BookStatus.CHECKED_OUT, "X")));
+        when(bookRepository.findAllByAuthorContainingIgnoreCase("rosa")).thenReturn(List.of());
+        when(memberRepository.findAllByFirstNameContainingIgnoreCase("rosa")).thenReturn(List.of());
+        when(memberRepository.findAllByLastNameContainingIgnoreCase("rosa")).thenReturn(List.of());
+        when(bookRepository.findAllById(anyList())).thenReturn(List.of());
+        when(memberRepository.findAllById(anyList())).thenReturn(List.of());
+
+        var page = loanService.findAll(null, true, "rosa", 0, 10, null);
+
+        assertThat(page.getTotalElements()).isEqualTo(1);
+        assertThat(page.getContent().get(0).id()).isEqualTo(1L);
+    }
+
+    // ---- FE6 (TFE6.3): sort lato API -----------------------------------------
+
+    @Test
+    void findAll_overdueConSort_ordinaInMemoria() {
+        Loan older = pendingLoan(1L, 1L, 1L, TODAY.minusDays(5));
+        Loan newer = pendingLoan(2L, 2L, 2L, TODAY.minusDays(1));
+        when(loanRepository.findAllByStatusAndDueDateBefore(eq(LoanStatus.PENDING), eq(TODAY)))
+                .thenReturn(List.of(older, newer));
+
+        var page = loanService.findAll(null, true, null, 0, 10, "dueDate,desc");
+
+        assertThat(page.getContent()).hasSize(2);
+        assertThat(page.getContent().get(0).id()).isEqualTo(2L);
+        assertThat(page.getContent().get(1).id()).isEqualTo(1L);
+    }
+
+    @Test
+    void findAll_conSort_costruiscePageableConSort() {
+        Loan loan = pendingLoan(1L, 1L, 1L, TODAY);
+        when(loanRepository.findAll(any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(loan), PageRequest.of(0, 10), 1));
+
+        var page = loanService.findAll(null, null, null, 0, 10, "dueDate,asc");
+
+        assertThat(page.getTotalElements()).isEqualTo(1);
+        verify(loanRepository).findAll(eq(PageRequest.of(0, 10, Sort.by(Sort.Direction.ASC, "dueDate"))));
+    }
+
+    @Test
+    void findAll_conCampoNonOrdinabile_lanciaBusinessException() {
+        assertThatThrownBy(() -> loanService.findAll(null, null, null, 0, 10, "bookTitle,asc"))
+                .isInstanceOf(BusinessException.class);
+    }
+
+    // ---- FE7 (TFE7.4): prestito multi-copia ----------------------------------
+
+    @Test
+    void checkOut_copiaDisponibile_suDueCopie_statoRestaAVAILABLE() {
+        Book book = book(1L, BookStatus.AVAILABLE, "X");
+        book.setCopies(2);
+        when(bookRepository.findById(1L)).thenReturn(Optional.of(book));
+        when(memberRepository.findById(1L)).thenReturn(Optional.of(member(1L, "Mario", "Rossi", true)));
+        when(loanRepository.countByBookIdAndStatus(1L, LoanStatus.PENDING)).thenReturn(0L);
+        when(loanRepository.save(any(Loan.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        loanService.save(new LoanRequest(1L, 1L, null, null));
+
+        assertThat(book.getStatus()).isEqualTo(BookStatus.AVAILABLE);
+    }
+
+    @Test
+    void checkOut_ultimaCopiaInPrestito_statoPasseACHECKED_OUT() {
+        Book book = book(1L, BookStatus.AVAILABLE, "X");
+        book.setCopies(2);
+        when(bookRepository.findById(1L)).thenReturn(Optional.of(book));
+        when(memberRepository.findById(1L)).thenReturn(Optional.of(member(1L, "Mario", "Rossi", true)));
+        when(loanRepository.countByBookIdAndStatus(1L, LoanStatus.PENDING)).thenReturn(1L);
+        when(loanRepository.save(any(Loan.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        loanService.save(new LoanRequest(1L, 1L, null, null));
+
+        assertThat(book.getStatus()).isEqualTo(BookStatus.CHECKED_OUT);
+    }
+
+    @Test
+    void checkOut_unicaCopiaGiàInPrestito_lanciaBusiness() {
+        // dati pre-FE7: copies null → letti come 1 (comportamento invariato)
+        Book book = book(1L, BookStatus.CHECKED_OUT, "X");
+        book.setCopies(null);
+        when(bookRepository.findById(1L)).thenReturn(Optional.of(book));
+        when(memberRepository.findById(1L)).thenReturn(Optional.of(member(1L, "Mario", "Rossi", true)));
+        when(loanRepository.countByBookIdAndStatus(1L, LoanStatus.PENDING)).thenReturn(1L);
+        assertThatThrownBy(() -> loanService.save(new LoanRequest(1L, 1L, null, null)))
+                .isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    void returnLoan_rilasciaUnaCopia_statoTornaADisponibile() {
+        Loan loan = pendingLoan(1L, 1L, 1L, TODAY.plusDays(14));
+        Book book = book(1L, BookStatus.CHECKED_OUT, "Dune");
+        book.setCopies(2);
+        when(loanRepository.findById(1L)).thenReturn(Optional.of(loan));
+        when(loanRepository.save(loan)).thenReturn(loan);
+        when(bookRepository.findById(1L)).thenReturn(Optional.of(book));
+        // dopo il return resta una copia in prestito
+        when(loanRepository.countByBookIdAndStatus(1L, LoanStatus.PENDING)).thenReturn(1L);
+
+        loanService.returnLoan(1L);
+
+        assertThat(book.getStatus()).isEqualTo(BookStatus.AVAILABLE);
     }
 }

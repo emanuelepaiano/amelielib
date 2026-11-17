@@ -1,0 +1,393 @@
+import {
+  forwardRef,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState
+} from 'react'
+import { ApiError } from '../lib/api'
+import { useToast } from '../lib/toast'
+import { fmtDate } from '../lib/format'
+import { useI18n } from '../i18n'
+import { useBooks, useBookMutations, BOOK_PAGE_SIZE, type Book, type BookReq } from '../hooks/use-books'
+import { Badge } from '../components/ui/badge'
+import { Button } from '../components/ui/button'
+import { Dialog, DialogBody, DialogFoot, DialogHead, Field, FieldRow } from '../components/ui/dialog'
+import { EmptyRow, Table, TBody, Td, Th, THead, Tr } from '../components/ui/table'
+import { SortableTh, type SortState } from '../components/ui/sortable-th'
+import { Pagination } from '../components/ui/pagination'
+import { Input } from '../components/ui/input'
+import { Select } from '../components/ui/select'
+import { IconPencil, IconPlus, IconSearch, IconTrash } from '../components/icons'
+
+type StatusFilter = 'ALL' | 'AVAILABLE' | 'CHECKED_OUT'
+
+export interface BookFormHandle {
+  submit: () => void
+}
+
+/**
+ * Pagina Libri: tabella paginata, filtri titolo/stato, form create/edit in
+ * dialog, delete con conferma (400 se prestiti in corso, 404 se inesistente).
+ * FE10: tutte le stringhe per l'utente vengono dai dizionari i18n (it/en).
+ */
+export function BooksPage() {
+  const { t, lang } = useI18n()
+  const { toast } = useToast()
+  const mutations = useBookMutations()
+  const formRef = useRef<BookFormHandle>(null)
+
+  const [titleInput, setTitleInput] = useState('')
+  const [title, setTitle] = useState('')
+  // FE8: filtro lingua (debounced come la ricerca titolo)
+  const [languageInput, setLanguageInput] = useState('')
+  const [language, setLanguage] = useState('')
+  const [status, setStatus] = useState<StatusFilter>('ALL')
+  const [sort, setSort] = useState<SortState | null>(null)
+  const [page, setPage] = useState(0)
+
+  const [editor, setEditor] = useState<{ mode: 'create' } | { mode: 'edit'; book: Book } | null>(null)
+  const [deleting, setDeleting] = useState<Book | null>(null)
+
+  // Debounce della ricerca (300 ms), azzera la pagina
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setTitle(titleInput.trim())
+      setPage(0)
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [titleInput])
+
+  // FE8: debounce del filtro lingua (300 ms), azzera la pagina
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setLanguage(languageInput.trim())
+      setPage(0)
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [languageInput])
+
+  // FE6: ciclo asc → desc → nessuno; al cambio di ordine azzera la pagina
+  const cycleSort = (field: string) => {
+    setPage(0)
+    setSort(prev => {
+      if (!prev || prev.field !== field) return { field, dir: 'asc' }
+      if (prev.dir === 'asc') return { field, dir: 'desc' }
+      return null
+    })
+  }
+
+  const { data, isPending, isError, error } = useBooks({
+    title: title || undefined,
+    language: language || undefined,
+    status: status === 'ALL' ? undefined : status,
+    sort: sort ? `${sort.field},${sort.dir}` : undefined,
+    page,
+    size: BOOK_PAGE_SIZE
+  })
+
+  const totalPages = Math.max(1, data?.totalPages ?? 1)
+  const current = Math.min(page, totalPages - 1)
+  const rows = data?.content ?? []
+  const from = rows.length ? current * BOOK_PAGE_SIZE + 1 : 0
+  const to = current * BOOK_PAGE_SIZE + rows.length
+
+  // Toast una sola volta per errore di caricamento
+  const erroredRef = useRef(false)
+  useEffect(() => {
+    if (isError) {
+      if (!erroredRef.current) {
+        toast(t('common.error'), (error as ApiError | undefined)?.message ?? t('books.loadError'), 'error')
+        erroredRef.current = true
+      }
+    } else {
+      erroredRef.current = false
+    }
+  }, [isError, error, toast, t])
+
+  // Se la pagina corrente è fuori range (es. dopo un delete), torna all'ultima
+  useEffect(() => {
+    if (page > totalPages - 1) setPage(totalPages - 1)
+  }, [page, totalPages])
+
+  const saving = mutations.create.isPending || mutations.update.isPending
+
+  return (
+    <div className="rounded-card border border-line bg-card shadow-card">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-[18px] py-3.5">
+        <div className="flex flex-1 flex-wrap items-center gap-2.5">
+          <div className="relative flex-1 max-w-[320px] min-w-[200px]">
+            <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-faint">
+              <IconSearch size={15} />
+            </span>
+            <Input
+              value={titleInput}
+              onChange={e => setTitleInput(e.target.value)}
+              placeholder={t('books.searchPlaceholder')}
+              className="pl-[34px]"
+              aria-label={t('books.searchAria')}
+            />
+          </div>
+          <Input
+            value={languageInput}
+            onChange={e => setLanguageInput(e.target.value)}
+            placeholder={t('books.languagePlaceholder')}
+            className="w-[130px]"
+            aria-label={t('books.languageAria')}
+          />
+          <Select
+            value={status}
+            onChange={e => {
+              setStatus(e.target.value as StatusFilter)
+              setPage(0)
+            }}
+            className="w-[160px]"
+            aria-label={t('books.statusFilterAria')}
+          >
+            <option value="ALL">{t('books.statusAll')}</option>
+            <option value="AVAILABLE">{t('common.status.available')}</option>
+            <option value="CHECKED_OUT">{t('common.status.checkedOut')}</option>
+          </Select>
+        </div>
+        <Button onClick={() => setEditor({ mode: 'create' })}>
+          <IconPlus size={14} /> {t('books.newBook')}
+        </Button>
+      </div>
+
+      <div className="overflow-x-auto">
+        <Table>
+          <THead>
+            <Tr>
+              <Th className="w-14 hidden mob:table-cell">{t('common.id')}</Th>
+              <SortableTh label={t('books.thTitle')} field="title" sort={sort} onSort={cycleSort} />
+              <SortableTh label={t('books.thAuthor')} field="author" sort={sort} onSort={cycleSort} />
+              <Th className="hidden mob:table-cell">{t('books.thIsbn')}</Th>
+              <Th className="hidden mob:table-cell">{t('books.thGenre')}</Th>
+              <Th className="hidden mob:table-cell">{t('books.thLanguage')}</Th>
+              <SortableTh label={t('books.thPublished')} field="publishedDate" sort={sort} onSort={cycleSort} className="hidden mob:table-cell" />
+              <Th className="hidden mob:table-cell">{t('books.thCopies')}</Th>
+              <SortableTh label={t('books.thStatus')} field="status" sort={sort} onSort={cycleSort} />
+              <Th className="w-[110px]" />
+            </Tr>
+          </THead>
+          <TBody>
+            {isPending ? (
+              <EmptyRow message={t('common.loading')} />
+            ) : rows.length === 0 ? (
+              <EmptyRow message={t('books.empty')} />
+            ) : (
+              rows.map(book => (
+                <Tr key={book.id}>
+                  <Td className="mono w-14 hidden mob:table-cell">#{book.id}</Td>
+                  <Td className="font-semibold">{book.title ?? '—'}</Td>
+                  <Td>{book.author ?? '—'}</Td>
+                  <Td className="mono hidden mob:table-cell">{book.isbn ?? '—'}</Td>
+                  <Td className="hidden mob:table-cell">{book.genre ?? '—'}</Td>
+                  <Td className="hidden mob:table-cell">{book.language ?? '—'}</Td>
+                  <Td className="mono hidden mob:table-cell">{fmtDate(book.publishedDate, lang)}</Td>
+                  <Td className="mono hidden mob:table-cell">{book.availableCopies}/{book.copies}</Td>
+                  <Td>
+                    <BookStatusBadge book={book} />
+                  </Td>
+                  <Td className="text-right">
+                    <div className="flex justify-end gap-1.5">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        title={t('common.edit')}
+                        onClick={() => setEditor({ mode: 'edit', book })}
+                      >
+                        <IconPencil size={13} /> <span className="hidden mob:inline">{t('common.edit')}</span>
+                      </Button>
+                      <Button variant="ghost" size="sm" title={t('common.delete')} onClick={() => setDeleting(book)}>
+                        <IconTrash size={13} />
+                      </Button>
+                    </div>
+                  </Td>
+                </Tr>
+              ))
+            )}
+          </TBody>
+        </Table>
+      </div>
+
+      <Pagination page={current + 1} pages={totalPages} from={from} to={to} total={data?.totalElements ?? 0} onPage={setPage} />
+
+      {/* Dialog create/edit */}
+      <Dialog open={editor !== null} onClose={() => setEditor(null)}>
+        <DialogHead title={editor?.mode === 'edit' ? t('books.editDialog') : t('books.newBook')} onClose={() => setEditor(null)} />
+        {editor ? (
+          <BookForm
+            key={editor.mode === 'edit' ? editor.book.id : 'new'}
+            ref={formRef}
+            initial={editor.mode === 'edit' ? editor.book : undefined}
+            onSubmit={payload => {
+              const isEdit = editor.mode === 'edit'
+              const opts = {
+                onSuccess: () => {
+                  toast(
+                    isEdit ? t('books.updatedToast') : t('books.createdToast'),
+                    isEdit
+                      ? t('books.updatedMsg', { title: payload.title })
+                      : t('books.createdMsg', { title: payload.title })
+                  )
+                  setEditor(null)
+                },
+                onError: (e: unknown) => toast(t('common.error'), errMsg(e, t('common.unexpected')), 'error')
+              }
+              if (isEdit && editor.book.id !== undefined) {
+                mutations.update.mutate({ id: editor.book.id, book: payload }, opts)
+              } else {
+                mutations.create.mutate(payload, opts)
+              }
+            }}
+          />
+        ) : null}
+        <DialogFoot>
+          <Button variant="outline" onClick={() => setEditor(null)}>
+            {t('common.cancel')}
+          </Button>
+          <Button disabled={saving} onClick={() => formRef.current?.submit()}>
+            {editor?.mode === 'edit' ? t('books.save') : t('books.add')}
+          </Button>
+        </DialogFoot>
+      </Dialog>
+
+      {/* Conferma delete (danger) */}
+      <Dialog open={deleting !== null} onClose={() => setDeleting(null)} danger>
+        <DialogHead title={t('books.deleteTitle')} danger onClose={() => setDeleting(null)} />
+        <DialogBody>
+          <p className="text-[13.5px]">
+            {t('books.deleteBodyStart')}
+            <b>«{deleting?.title}»</b>
+            {deleting?.author ? t('books.deleteBodyBy', { author: deleting.author }) : ''}
+            {t('books.deleteBodyEnd')}
+          </p>
+        </DialogBody>
+        <DialogFoot>
+          <Button variant="outline" onClick={() => setDeleting(null)}>
+            {t('common.cancel')}
+          </Button>
+          <Button
+            variant="danger"
+            disabled={mutations.remove.isPending}
+            onClick={() => {
+              const book = deleting
+              if (!book?.id) return
+              mutations.remove.mutate(book.id, {
+                onSuccess: () => {
+                  setDeleting(null)
+                  toast(t('books.deletedToast'), t('books.deletedMsg', { title: book.title ?? '—' }))
+                },
+                onError: e => {
+                  const err = e as ApiError
+                  if (err.status === 400) {
+                    toast(t('common.impossibleDelete'), err.message, 'error')
+                  } else if (err.status === 404) {
+                    setDeleting(null)
+                    toast(t('books.notFoundToast'), t('books.notFoundMsg'), 'error')
+                  } else {
+                    toast(t('common.error'), errMsg(e, t('common.unexpected')), 'error')
+                  }
+                }
+              })
+            }}
+          >
+            {mutations.remove.isPending ? t('common.deleting') : t('common.delete')}
+          </Button>
+        </DialogFoot>
+      </Dialog>
+    </div>
+  )
+}
+
+function BookStatusBadge({ book }: { book: Book }) {
+  const { t } = useI18n()
+  return book.status === 'CHECKED_OUT' ? (
+    <Badge variant="amber">{t('common.status.checkedOut')}</Badge>
+  ) : (
+    <Badge variant="green">{t('common.status.available')}</Badge>
+  )
+}
+
+/** Form libro: create/edit (lo stato non è modificabile: gestito dai prestiti). */
+const BookForm = forwardRef<BookFormHandle, { initial?: Book; onSubmit: (payload: BookReq) => void }>(
+  function BookForm({ initial, onSubmit }, ref) {
+    const { t } = useI18n()
+    const { toast } = useToast()
+    const [title, setTitle] = useState(initial?.title ?? '')
+    const [author, setAuthor] = useState(initial?.author ?? '')
+    const [isbn, setIsbn] = useState(initial?.isbn ?? '')
+    const [genre, setGenre] = useState(initial?.genre ?? '')
+    const [publishedDate, setPublishedDate] = useState(initial?.publishedDate ?? '')
+    // FE7: copie (≥ 1); vuoto → default API (1 al create, invariata all'edit)
+    const [copies, setCopies] = useState(initial?.copies ? String(initial.copies) : '')
+    // FE8: lingua (es. "Italiano", "English"); vuoto → nessuna lingua
+    const [language, setLanguage] = useState(initial?.language ?? '')
+
+    useImperativeHandle(ref, () => ({
+      submit() {
+        const tt = title.trim()
+        const a = author.trim()
+        if (!tt || !a) {
+          toast(t('common.missingData'), t('books.fMissingMsg'), 'error')
+          return
+        }
+        const c = copies.trim() ? Number.parseInt(copies, 10) : undefined
+        if (c !== undefined && (!Number.isInteger(c) || c < 1)) {
+          toast(t('books.fInvalidCopiesTitle'), t('books.fInvalidCopiesMsg'), 'error')
+          return
+        }
+        onSubmit({
+          title: tt,
+          author: a,
+          isbn: isbn.trim() || undefined,
+          genre: genre.trim() || undefined,
+          language: language.trim() || undefined,
+          publishedDate: publishedDate || undefined,
+          copies: c,
+          // l'API imposta lo stato dal request: al create nasce AVAILABLE,
+          // all'edit si preserva lo stato attuale (gestito dai prestiti)
+          status: initial ? (initial.status ?? 'AVAILABLE') : 'AVAILABLE'
+        })
+      }
+    }))
+
+    return (
+      <DialogBody>
+        <Field label={t('books.fTitle')} required>
+          <Input value={title} onChange={e => setTitle(e.target.value)} placeholder={t('books.fTitlePh')} />
+        </Field>
+        <Field label={t('books.fAuthor')} required>
+          <Input value={author} onChange={e => setAuthor(e.target.value)} placeholder={t('books.fAuthorPh')} />
+        </Field>
+        <FieldRow>
+          <Field label={t('books.fIsbn')}>
+            <Input value={isbn} onChange={e => setIsbn(e.target.value)} placeholder="978-…" />
+          </Field>
+          <Field label={t('books.fGenre')}>
+            <Input value={genre} onChange={e => setGenre(e.target.value)} placeholder={t('books.fGenrePh')} />
+          </Field>
+        </FieldRow>
+        <FieldRow>
+          <Field label={t('books.fPublished')}>
+            <Input type="date" value={publishedDate} onChange={e => setPublishedDate(e.target.value)} />
+          </Field>
+          <Field label={t('books.fCopies')} hint={t('books.fCopiesHint')}>
+            <Input type="number" min={1} step={1} value={copies} onChange={e => setCopies(e.target.value)} placeholder={t('books.fCopiesPh')} />
+          </Field>
+        </FieldRow>
+        <Field label={t('books.fLanguage')} hint={t('books.fLanguageHint')}>
+          <Input value={language} onChange={e => setLanguage(e.target.value)} placeholder={t('books.fLanguagePh')} />
+        </Field>
+        {initial ? (
+          <p className="text-[11.5px] text-muted">{t('books.statusNote')}</p>
+        ) : null}
+      </DialogBody>
+    )
+  }
+)
+
+function errMsg(e: unknown, fallback: string): string {
+  return e instanceof Error ? e.message : fallback
+}

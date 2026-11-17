@@ -6,6 +6,8 @@ import com.example.library.exception.BusinessException;
 import com.example.library.exception.ResourceNotFoundException;
 import com.example.library.model.Book;
 import com.example.library.model.BookStatus;
+import com.example.library.model.Loan;
+import com.example.library.model.LoanStatus;
 import com.example.library.repository.BookRepository;
 import com.example.library.repository.LoanRepository;
 import jakarta.persistence.criteria.Predicate;
@@ -17,6 +19,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 public class BookService {
@@ -30,19 +35,42 @@ public class BookService {
         this.loanRepository = loanRepository;
     }
 
-    // T2.6: ricerca con filtri (title contiene, status) e paginazione
-    public Page<BookResponse> findAll(String title, BookStatus status, int page, int size) {
-        Specification<Book> spec = buildSpecification(title, status);
-        Page<Book> books = bookRepository.findAll(spec, PageRequest.of(page, size));
-        return books.map(this::toResponse);
+    // FE6 (TFE6.1): campi ordinabili lato API (whitelist; campo non ordinabile → 400)
+    private static final Set<String> SORTABLE = Set.of("title", "author", "publishedDate", "status");
+
+    // T2.6: ricerca con filtri (title contiene, status) e paginazione; FE6: ordine via `sort`
+    // FE7: availableCopies calcolata in batch (una sola query per la pagina)
+    // FE8: filtro language (sottoset case-insensitive, stesso pattern di title)
+    public Page<BookResponse> findAll(String title, String language, BookStatus status,
+                                      int page, int size, String sort) {
+        Specification<Book> spec = buildSpecification(title, language, status);
+        Page<Book> books = bookRepository.findAll(spec,
+                PageRequest.of(page, size, SortSpec.parse(sort, SORTABLE)));
+        Map<Long, Long> activeByBook = countActiveLoans(
+                books.getContent().stream().map(Book::getId).toList());
+        return books.map(book -> toResponse(book, activeByBook.getOrDefault(book.getId(), 0L)));
     }
 
-    private Specification<Book> buildSpecification(String title, BookStatus status) {
+    /** FE7: prestiti PENDING per i libri della pagina (una query batch). */
+    private Map<Long, Long> countActiveLoans(List<Long> bookIds) {
+        if (bookIds.isEmpty()) {
+            return Map.of();
+        }
+        return loanRepository.findAllByBookIdInAndStatus(bookIds, LoanStatus.PENDING).stream()
+                .collect(Collectors.groupingBy(Loan::getBookId, Collectors.counting()));
+    }
+
+    private Specification<Book> buildSpecification(String title, String language, BookStatus status) {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             if (title != null && !title.isBlank()) {
                 predicates.add(cb.like(cb.lower(root.get("title")),
                         "%" + title.trim().toLowerCase() + "%"));
+            }
+            // FE8: sottoset case-insensitive, stesso pattern del filtro title
+            if (language != null && !language.isBlank()) {
+                predicates.add(cb.like(cb.lower(root.get("language")),
+                        "%" + language.trim().toLowerCase() + "%"));
             }
             if (status != null) {
                 predicates.add(cb.equal(root.get("status"), status));
@@ -52,8 +80,10 @@ public class BookService {
         };
     }
 
+    // FE7: availableCopies derivata dal numero di prestiti PENDING sul libro
     public BookResponse findById(Long id) {
-        return bookRepository.findById(id).map(this::toResponse)
+        return bookRepository.findById(id)
+                .map(book -> toResponse(book, loanRepository.countByBookIdAndStatus(id, LoanStatus.PENDING)))
                 .orElseThrow(() -> new ResourceNotFoundException("Libro non trovato con ID " + id));
     }
 
@@ -62,7 +92,11 @@ public class BookService {
     public BookResponse save(BookRequest request) {
         Book book = new Book(request.title(), request.author(), request.isbn(),
                               request.publishedDate(), request.genre(), request.status());
-        return toResponse(bookRepository.save(book));
+        book.setCopies(request.copies() != null ? request.copies() : 1);
+        // FE8: language opzionale (assente → null)
+        book.setLanguage(request.language());
+        Book saved = bookRepository.save(book);
+        return toResponse(saved, 0);
     }
 
     // T1.6 (B-14): l'aggiornamento accetta un unico DTO, non 7 parametri
@@ -76,7 +110,14 @@ public class BookService {
         book.setPublishedDate(request.publishedDate());
         book.setGenre(request.genre());
         book.setStatus(request.status());
-        return toResponse(bookRepository.save(book));
+        // FE8: language aggiornato dal DTO (assente → null)
+        book.setLanguage(request.language());
+        // FE7: copies assente → invariata
+        if (request.copies() != null) {
+            book.setCopies(request.copies());
+        }
+        Book saved = bookRepository.save(book);
+        return toResponse(saved, loanRepository.countByBookIdAndStatus(id, LoanStatus.PENDING));
     }
 
     // T2.5: un libro con prestiti attivi (PENDING) non può essere eliminato
@@ -92,8 +133,13 @@ public class BookService {
         bookRepository.deleteById(id);
     }
 
-    private BookResponse toResponse(Book book) {
+    // FE7: arricchisce il libro con il totale copie e le copie disponibili
+    // (derivati: copie − prestiti PENDING; i dati pre-FE7 con NULL sono letti come 1).
+    private BookResponse toResponse(Book book, long activeLoans) {
+        int copies = book.copiesOrOne();
+        int available = Math.max(0, copies - (int) activeLoans);
         return new BookResponse(book.getId(), book.getTitle(), book.getAuthor(), book.getIsbn(),
-                                book.getPublishedDate(), book.getGenre(), book.getStatus());
+                                book.getPublishedDate(), book.getGenre(), book.getStatus(),
+                                copies, available, book.getLanguage());
     }
 }

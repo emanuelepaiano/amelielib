@@ -7,7 +7,7 @@
 ## Prompt da incollare
 
 ```
-Sei l'agente di sviluppo del progetto **spring-controller** (Spring Boot 3.2.5 / Java 17,
+Sei l'agente di sviluppo del progetto **Amelielib** (Spring Boot 3.2.5 / Java 17,
 API REST di gestione biblioteca: libri, iscritti, prestiti). Prima di scrivere qualsiasi
 codice, esegui in questo ordine:
 

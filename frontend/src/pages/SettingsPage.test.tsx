@@ -1,0 +1,245 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { SettingsPage } from './SettingsPage'
+import { renderWithProviders, page } from '../test/test-utils'
+
+type FetchCall = { url: string; init?: RequestInit }
+
+function mockFetch(
+  handler: (url: string, init?: RequestInit) => { status: number; body?: unknown }
+): { calls: FetchCall[]; fetchMock: ReturnType<typeof vi.fn> } {
+  const calls: FetchCall[] = []
+  const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    calls.push({ url, init })
+    const r = handler(url, init)
+    return {
+      ok: r.status >= 200 && r.status < 300,
+      status: r.status,
+      json: async () => r.body
+    } as unknown as Response
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  return { calls, fetchMock }
+}
+
+const users = [
+  { id: 1, username: 'admin', role: 'ADMIN', active: true, createdAt: '2026-11-16T10:30:00' },
+  { id: 2, username: 'maria', role: 'OPERATOR', active: false, createdAt: '2026-11-15T09:00:00' }
+]
+
+function usersHandler(
+  overrides?: (url: string, init?: RequestInit) => { status: number; body?: unknown } | undefined
+) {
+  return (url: string, init?: RequestInit) => {
+    if (overrides) {
+      const r = overrides(url, init)
+      if (r) return r
+    }
+    if (url.startsWith('/api/admin/users?')) return { status: 200, body: page(2, users) }
+    return { status: 404, body: { message: 'Risorsa non trovata' } }
+  }
+}
+
+function renderSettings() {
+  renderWithProviders(
+    <MemoryRouter>
+      <SettingsPage />
+    </MemoryRouter>
+  )
+}
+
+beforeEach(() => {
+  vi.unstubAllGlobals()
+})
+
+describe('SettingsPage (AM4, tab Utenti)', () => {
+  it('RENDER la tabella utenti con badge ruolo/stato e data di creazione', async () => {
+    mockFetch(usersHandler())
+    renderSettings()
+
+    expect(await screen.findByText('admin')).toBeInTheDocument()
+    expect(screen.getByText('maria')).toBeInTheDocument()
+    expect(screen.getByText('Administrator')).toBeInTheDocument()
+    expect(screen.getByText('Operator')).toBeInTheDocument()
+    expect(screen.getByText('Attivo')).toBeInTheDocument()
+    expect(screen.getByText('Inattivo')).toBeInTheDocument()
+    expect(screen.getByText('16/11/2026')).toBeInTheDocument()
+  })
+
+  it('FILTRA per username (parametro q, debounce 300 ms)', async () => {
+    const { calls } = mockFetch(usersHandler())
+    renderSettings()
+
+    fireEvent.change(await screen.findByLabelText('Cerca per username'), { target: { value: 'ann' } })
+    await waitFor(
+      () => {
+        expect(calls.some(c => c.url.includes('q=ann'))).toBe(true)
+      },
+      { timeout: 2000 }
+    )
+  })
+
+  it('CREA un nuovo utente (POST /api/admin/users)', async () => {
+    const created = { id: 3, username: 'luca', role: 'ADMIN', active: true, createdAt: '2026-11-17T12:00:00' }
+    const { calls } = mockFetch(
+      usersHandler((url, init) =>
+        url === '/api/admin/users' && init?.method === 'POST' ? { status: 201, body: created } : undefined
+      )
+    )
+    renderSettings()
+
+    fireEvent.click(await screen.findByText('Nuovo utente'))
+    const dialog = await screen.findByRole('dialog')
+    const inputs = dialog.querySelectorAll('input')
+    fireEvent.change(inputs[0]!, { target: { value: 'luca' } })
+    fireEvent.change(inputs[1]!, { target: { value: 'pw-123' } })
+    fireEvent.change(dialog.querySelector('select')!, { target: { value: 'ADMIN' } })
+    fireEvent.click(screen.getByText('Crea'))
+
+    await waitFor(() => {
+      expect(calls.some(c => c.url === '/api/admin/users' && c.init?.method === 'POST')).toBe(true)
+    })
+    const body = JSON.parse(calls.find(c => c.init?.method === 'POST')!.init!.body as string)
+    expect(body).toMatchObject({ username: 'luca', password: 'pw-123', role: 'ADMIN' })
+    expect(await screen.findByText('Utente creato')).toBeInTheDocument()
+  })
+
+  it('AGGIORNA un utente (PUT /api/admin/users/{id}, senza password se non inserito)', async () => {
+    const updated = { id: 2, username: 'maria', role: 'ADMIN', active: true, createdAt: '2026-11-15T09:00:00' }
+    const { calls } = mockFetch(
+      usersHandler((url, init) =>
+        url === '/api/admin/users/2' && init?.method === 'PUT' ? { status: 200, body: updated } : undefined
+      )
+    )
+    renderSettings()
+
+    const editButtons = await screen.findAllByTitle('Modifica')
+    fireEvent.click(editButtons[1]!) // la riga di maria (id 2, OPERATOR, inattivo)
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.change(dialog.querySelector('select')!, { target: { value: 'ADMIN' } })
+    const checkbox = dialog.querySelector('input[type=checkbox]')!
+    fireEvent.click(checkbox)
+    fireEvent.click(screen.getByText('Salva'))
+
+    await waitFor(() => {
+      expect(calls.some(c => c.url === '/api/admin/users/2' && c.init?.method === 'PUT')).toBe(true)
+    })
+    const body = JSON.parse(calls.find(c => c.init?.method === 'PUT')!.init!.body as string)
+    expect(body).toEqual({ role: 'ADMIN', active: true })
+    expect(await screen.findByText('Utente aggiornato')).toBeInTheDocument()
+  })
+
+  it('GESTISCE il 400 sul delete (ultimo Administrator) con toast', async () => {
+    mockFetch(
+      usersHandler((url, init) =>
+        url === '/api/admin/users/1' && init?.method === 'DELETE'
+          ? { status: 400, body: { message: "L'ultimo Administrator non può essere eliminato." } }
+          : undefined
+      )
+    )
+    renderSettings()
+
+    const trashButtons = await screen.findAllByTitle('Elimina')
+    fireEvent.click(trashButtons[0]!)
+    await screen.findByText('Eliminare l\'utente?')
+    fireEvent.click(screen.getByText('Elimina'))
+
+    expect(await screen.findByText('Impossibile eliminare')).toBeInTheDocument()
+    expect(await screen.findByText("L'ultimo Administrator non può essere eliminato.")).toBeInTheDocument()
+  })
+
+  it('MOSTRA il toast 403 se il ruolo non è più Administrator', async () => {
+    mockFetch(
+      () => ({ status: 403, body: { message: 'Ruolo insufficiente: richiede Administrator' } })
+    )
+    renderSettings()
+
+    expect(await screen.findByText('Accesso non autorizzato')).toBeInTheDocument()
+    expect(screen.getByText('Questa sezione è riservata agli Administrator.')).toBeInTheDocument()
+  })
+})
+
+function settingsHandler(
+  overrides?: (url: string, init?: RequestInit) => { status: number; body?: unknown } | undefined
+) {
+  return (url: string, init?: RequestInit) => {
+    if (overrides) {
+      const r = overrides(url, init)
+      if (r) return r
+    }
+    if (url === '/api/admin/settings' && init?.method !== 'PUT') {
+      return { status: 200, body: { dbType: 'h2', jdbcUrl: 'jdbc:h2:file:./data/librarydb' } }
+    }
+    if (url === '/api/admin/settings' && init?.method === 'PUT') {
+      return {
+        status: 200,
+        body: {
+          dbType: 'postgres',
+          host: 'db.lab',
+          port: 5432,
+          name: 'lib',
+          username: 'u1',
+          password: '••••••',
+          jdbcUrl: 'jdbc:postgresql://db.lab:5432/lib'
+        }
+      }
+    }
+    if (url === '/api/admin/advanced') {
+      return { status: 200, body: { loanDays: 14 } }
+    }
+    return { status: 404, body: { message: 'Risorsa non trovata' } }
+  }
+}
+
+describe('SettingsPage (AM4, TAM4.3: tab Database e Avanzate)', () => {
+  it('RENDER la tab Database con l\'engine e l\'URL JDBC correnti (GET /api/admin/settings)', async () => {
+    mockFetch(settingsHandler())
+    renderSettings()
+
+    fireEvent.click(await screen.findByText('Database'))
+
+    // il select mostra l'engine salvato (h2) e l'URL JDBC di default è visibile
+    const select = await screen.findByRole('combobox')
+    await waitFor(() => expect(select).toHaveValue('h2'))
+    expect(screen.getByText('jdbc:h2:file:./data/librarydb')).toBeInTheDocument()
+  })
+
+  it('SALVA una configurazione postgres (PUT /api/admin/settings, password invariata se non inserita)', async () => {
+    const { calls } = mockFetch(settingsHandler())
+    renderSettings()
+
+    fireEvent.click(await screen.findByText('Database'))
+    fireEvent.change(await screen.findByRole('combobox'), { target: { value: 'postgres' } })
+    fireEvent.change(screen.getByLabelText('Host'), { target: { value: 'db.lab' } })
+    fireEvent.change(screen.getByLabelText('Porta'), { target: { value: '5432' } })
+    fireEvent.change(screen.getByLabelText('Nome database'), { target: { value: 'lib' } })
+    fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'u1' } })
+    fireEvent.click(screen.getByText('Salva'))
+
+    await waitFor(() => {
+      expect(calls.some(c => c.url === '/api/admin/settings' && c.init?.method === 'PUT')).toBe(true)
+    })
+    const body = JSON.parse(calls.find(c => c.init?.method === 'PUT')!.init!.body as string)
+    expect(body).toEqual({ dbType: 'postgres', host: 'db.lab', port: 5432, name: 'lib', username: 'u1' })
+    expect(await screen.findByText('Configurazione salvata')).toBeInTheDocument()
+  })
+
+  it('SALVA la durata predefinita del prestito (PUT /api/admin/advanced)', async () => {
+    const { calls } = mockFetch(settingsHandler())
+    renderSettings()
+
+    fireEvent.click(await screen.findByText('Avanzate'))
+    const input = (await screen.findByLabelText('Durata predefinita del prestito (giorni)')) as HTMLInputElement
+    await waitFor(() => expect(input.value).toBe('14'))
+    fireEvent.change(input, { target: { value: '21' } })
+    fireEvent.click(screen.getByText('Salva'))
+
+    await waitFor(() => {
+      expect(calls.some(c => c.url === '/api/admin/advanced' && c.init?.method === 'PUT')).toBe(true)
+    })
+    const body = JSON.parse(calls.find(c => c.init?.method === 'PUT')!.init!.body as string)
+    expect(body).toEqual({ loanDays: 21 })
+    expect(await screen.findByText('Impostazioni avanzate aggiornate')).toBeInTheDocument()
+  })
+})

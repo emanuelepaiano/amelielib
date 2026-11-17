@@ -44,8 +44,16 @@ class LibraryApiIntegrationTest {
     // ---- helper -----------------------------------------------------------------
 
     private long createBook(String title, String status) throws Exception {
+        return createBook(title, status, null);
+    }
+
+    // FE8: variante con language opzionale
+    private long createBook(String title, String status, String language) throws Exception {
+        String body = "{\"title\":\"" + title + "\",\"author\":\"Autori Vari\",\"status\":\"" + status + "\""
+                + (language != null ? ",\"language\":\"" + language + "\"" : "")
+                + "}";
         MvcResult result = mockMvc.perform(post("/api/books").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"title\":\"" + title + "\",\"author\":\"Autori Vari\",\"status\":\"" + status + "\"}"))
+                        .content(body))
                 .andExpect(status().isCreated())
                 .andReturn();
         return objectMapperId(result);
@@ -100,11 +108,13 @@ class LibraryApiIntegrationTest {
                 .andExpect(jsonPath("$.title").value("Il Nome della Rosa"))
                 .andExpect(jsonPath("$.status").value("AVAILABLE"));
 
+        // FE8: update con language
         mockMvc.perform(put("/api/books/" + id).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"title\":\"Il Nome della Rosa (edit)\",\"author\":\"Umberto Eco\",\"status\":\"AVAILABLE\"}"))
+                        .content("{\"title\":\"Il Nome della Rosa (edit)\",\"author\":\"Umberto Eco\",\"status\":\"AVAILABLE\",\"language\":\"Italiano\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.title").value("Il Nome della Rosa (edit)"))
-                .andExpect(jsonPath("$.author").value("Umberto Eco"));
+                .andExpect(jsonPath("$.author").value("Umberto Eco"))
+                .andExpect(jsonPath("$.language").value("Italiano"));
 
         mockMvc.perform(delete("/api/books/" + id)).andExpect(status().isNoContent());
 
@@ -129,7 +139,9 @@ class LibraryApiIntegrationTest {
         assertThat(byStatus.get("content").get(0).get("title").asText()).isEqualTo(u + " Dune2");
 
         // filtro solo per stato: include almeno il libro creato qui
-        JsonNode onlyStatus = getJson("/api/books?status=CHECKED_OUT");
+        // (size ampio: altri test della stessa esecuzione creano prestiti →
+        //  altri libri CHECKED_OUT, il libro di questo test non è garantito in pagina 1)
+        JsonNode onlyStatus = getJson("/api/books?status=CHECKED_OUT&size=100");
         List<String> titles = new java.util.ArrayList<>();
         onlyStatus.get("content").forEach(n -> titles.add(n.get("title").asText()));
         assertThat(titles).contains(u + " Dune2");
@@ -139,6 +151,28 @@ class LibraryApiIntegrationTest {
         assertThat(page0.get("size").asInt()).isEqualTo(2);
         assertThat(page0.get("numberOfElements").asInt()).isEqualTo(2);
         assertThat(page0.get("totalElements").asInt()).isGreaterThanOrEqualTo(3);
+    }
+
+    // FE8 (TFE8.4): filtro language su GET /api/books (sottoset case-insensitive)
+    @Test
+    void booksFilterByLanguage_filtraPerSottosetInsensibileAlCase() throws Exception {
+        String u = unique("L");
+        createBook(u + " LibroA", "AVAILABLE", "Italiano");
+        createBook(u + " LibroB", "AVAILABLE", "English");
+
+        // sottoset case-insensitive: "ita" → solo "Italiano"
+        JsonNode ita = getJson("/api/books?language=ita");
+        assertThat(ita.get("totalElements").asInt()).isEqualTo(1);
+        assertThat(ita.get("content").get(0).get("title").asText()).isEqualTo(u + " LibroA");
+
+        // nessun match → pagina vuota
+        JsonNode none = getJson("/api/books?language=francese");
+        assertThat(none.get("totalElements").asInt()).isZero();
+
+        // combinato con il filtro title
+        JsonNode both = getJson("/api/books?title=" + u + "&language=eng");
+        assertThat(both.get("totalElements").asInt()).isEqualTo(1);
+        assertThat(both.get("content").get(0).get("title").asText()).isEqualTo(u + " LibroB");
     }
 
     @Test
@@ -301,11 +335,11 @@ class LibraryApiIntegrationTest {
         long inactiveId = createMember("Luca", "Verdi", false);
         createLoan(bookId, memberId, null, null);
 
-        // libro già in prestito -> 400
+        // tutte le copie già in prestito -> 400 (FE7: messaggio basato sulle copie)
         mockMvc.perform(post("/api/loans").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"bookId\":" + bookId + ",\"memberId\":" + memberId + "}"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("non è disponibile")));
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("non ha copie disponibili")));
 
         // iscritto inattivo -> 400
         long book2 = createBook("Dune 2", "AVAILABLE");
@@ -359,11 +393,182 @@ class LibraryApiIntegrationTest {
     }
 
     @Test
+    void loansListQuerySearchPerLibroEIscritto() throws Exception {
+        // FE5 (S17): q = sottoset case-insensitive su titolo/autore del libro o nome/cognome dell'iscritto
+        String u = unique("LQ");
+        long bookId = createBook(u + " Mille Notti", "AVAILABLE");
+        long memberId = createMember(u + " Fatima", u + " Ali", null);
+        long otherBookId = createBook(u + " Altro", "AVAILABLE");
+        long otherMemberId = createMember(u + " Bruno", u + " Corti", null);
+        createLoan(bookId, memberId, null, null);
+        createLoan(otherBookId, otherMemberId, null, null);
+
+        // (i query param con spazi passano via .param: MockMvc non decodifica le URL string)
+        JsonNode byBook = readJson(mockMvc.perform(get("/api/loans").param("q", u + " Mille"))
+                .andExpect(status().isOk()).andReturn());
+        assertThat(byBook.get("totalElements").asInt()).isEqualTo(1);
+        assertThat(byBook.get("content").get(0).get("bookTitle").asText()).isEqualTo(u + " Mille Notti");
+
+        // ricerca per nome dell'iscritto
+        JsonNode byFirstName = readJson(mockMvc.perform(get("/api/loans").param("q", u + " Fatima"))
+                .andExpect(status().isOk()).andReturn());
+        assertThat(byFirstName.get("totalElements").asInt()).isEqualTo(1);
+        assertThat(byFirstName.get("content").get(0).get("memberName").asText()).isEqualTo(u + " Fatima " + u + " Ali");
+
+        // ricerca per cognome dell'iscritto (case-insensitive)
+        JsonNode byLastName = readJson(mockMvc.perform(get("/api/loans").param("q", u + " CORTI"))
+                .andExpect(status().isOk()).andReturn());
+        assertThat(byLastName.get("totalElements").asInt()).isEqualTo(1);
+        assertThat(byLastName.get("content").get(0).get("bookTitle").asText()).isEqualTo(u + " Altro");
+
+        // combinato con il filtro status
+        JsonNode withStatus = readJson(mockMvc.perform(get("/api/loans")
+                        .param("q", u + " Mille").param("status", "PENDING"))
+                .andExpect(status().isOk()).andReturn());
+        assertThat(withStatus.get("totalElements").asInt()).isEqualTo(1);
+
+        // nessuna corrispondenza: pagina vuota
+        JsonNode none = readJson(mockMvc.perform(get("/api/loans").param("q", u + " Nessuno"))
+                .andExpect(status().isOk()).andReturn());
+        assertThat(none.get("totalElements").asInt()).isZero();
+        assertThat(none.get("content").size()).isZero();
+    }
+
+    @Test
     void loansInvalidStatusParam400() throws Exception {
         mockMvc.perform(get("/api/loans?status=FOO"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("status")));
+    }
+
+    // ---- FE7 (TFE7.4): copie per libro ----------------------------------------
+
+    @Test
+    void bookCopiesE2E_doppiaConsegnaETerzoBloccato() throws Exception {
+        // libro con 2 copie: due check-out simultanei, il terzo è bloccato
+        long bookId = createBookWithCopies("Copie Doppie", 2);
+        long m1 = createMember("Anna", "Ferre", null);
+        long m2 = createMember("Bruno", "Galli", null);
+
+        long loan1 = createLoan(bookId, m1, null, null);
+        // la prima copia va in prestito: il libro resta AVAILABLE
+        JsonNode book = getJson("/api/books/" + bookId);
+        assertThat(book.get("status").asText()).isEqualTo("AVAILABLE");
+        assertThat(book.get("copies").asInt()).isEqualTo(2);
+        assertThat(book.get("availableCopies").asInt()).isEqualTo(1);
+
+        long loan2 = createLoan(bookId, m2, null, null);
+        book = getJson("/api/books/" + bookId);
+        assertThat(book.get("status").asText()).isEqualTo("CHECKED_OUT");
+        assertThat(book.get("availableCopies").asInt()).isZero();
+
+        // terzo check-out: nessuna copia disponibile -> 400
+        mockMvc.perform(post("/api/loans").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"bookId\":" + bookId + ",\"memberId\":" + m1 + "}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("non ha copie disponibili")));
+
+        // il return di un prestito libera una copia
+        mockMvc.perform(post("/api/loans/" + loan2 + "/return")).andExpect(status().isOk());
+        book = getJson("/api/books/" + bookId);
+        assertThat(book.get("status").asText()).isEqualTo("AVAILABLE");
+        assertThat(book.get("availableCopies").asInt()).isEqualTo(1);
+
+        // la copia liberata può essere prestata a un altro iscritto
+        MvcResult third = mockMvc.perform(post("/api/loans").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"bookId\":" + bookId + ",\"memberId\":" + m2 + "}"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long loan3 = objectMapperId(third);
+
+        // cleanup
+        mockMvc.perform(post("/api/loans/" + loan3 + "/return")).andExpect(status().isOk());
+        mockMvc.perform(post("/api/loans/" + loan1 + "/return")).andExpect(status().isOk());
+    }
+
+    @Test
+    void bookCopiesMinimoUno400() throws Exception {
+        // validazione Bean: copies < 1 → 400
+        mockMvc.perform(post("/api/books").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"No copie\",\"author\":\"X\",\"copies\":0}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("copies")));
+    }
+
+    private long createBookWithCopies(String title, int copies) throws Exception {
+        MvcResult result = mockMvc.perform(post("/api/books").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"" + title + "\",\"author\":\"Autori Vari\",\"status\":\"AVAILABLE\",\"copies\":" + copies + "}"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        return objectMapperId(result);
+    }
+
+    // ---- FE6 (TFE6.3): sort per colonna ----------------------------------------
+
+    @Test
+    void booksSortByTitle_ritornaPagineOrdinate() throws Exception {
+        String u = unique("BS");
+        createBook(u + " Gamma", "AVAILABLE");
+        createBook(u + " Alfa", "AVAILABLE");
+        createBook(u + " Beta", "AVAILABLE");
+
+        JsonNode desc = getJson("/api/books?title=" + u + "&sort=title,desc");
+        assertThat(desc.get("totalElements").asInt()).isEqualTo(3);
+        assertThat(desc.get("content").get(0).get("title").asText()).isEqualTo(u + " Gamma");
+        assertThat(desc.get("content").get(1).get("title").asText()).isEqualTo(u + " Beta");
+        assertThat(desc.get("content").get(2).get("title").asText()).isEqualTo(u + " Alfa");
+
+        // senza direzione esplicita: default asc
+        JsonNode asc = getJson("/api/books?title=" + u + "&sort=title");
+        assertThat(asc.get("content").get(0).get("title").asText()).isEqualTo(u + " Alfa");
+    }
+
+    @Test
+    void membersSortByLastName_ritornaPagineOrdinate() throws Exception {
+        String u = unique("MS");
+        createMember("A", u + " Zeta", null);
+        createMember("B", u + " Alpha", null);
+        createMember("C", u + " Middle", null);
+
+        JsonNode page = getJson("/api/members?lastName=" + u + "&sort=lastName,asc");
+        assertThat(page.get("totalElements").asInt()).isEqualTo(3);
+        assertThat(page.get("content").get(0).get("lastName").asText()).isEqualTo(u + " Alpha");
+        assertThat(page.get("content").get(1).get("lastName").asText()).isEqualTo(u + " Middle");
+        assertThat(page.get("content").get(2).get("lastName").asText()).isEqualTo(u + " Zeta");
+    }
+
+    @Test
+    void loansSortByDueDate_ritornaPagineOrdinate() throws Exception {
+        String u = unique("LS");
+        long m1 = createMember(u + " M1", "Rossi", null);
+        long m2 = createMember(u + " M2", "Rossi", null);
+        long b1 = createBook(u + " Libro1", "AVAILABLE");
+        long b2 = createBook(u + " Libro2", "AVAILABLE");
+        long earlyId = createLoan(b1, m1, TODAY.minusDays(30), TODAY.minusDays(20));
+        long lateId = createLoan(b2, m2, TODAY.minusDays(30), TODAY.plusDays(20));
+
+        JsonNode page = getJson("/api/loans?status=PENDING&size=200&sort=dueDate,asc");
+        List<Long> ids = new java.util.ArrayList<>();
+        page.get("content").forEach(n -> ids.add(n.get("id").asLong()));
+        assertThat(ids).contains(earlyId, lateId);
+        assertThat(ids.indexOf(earlyId)).isLessThan(ids.indexOf(lateId));
+    }
+
+    @Test
+    void booksSortCampoInvalido400() throws Exception {
+        mockMvc.perform(get("/api/books?sort=isbn,asc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("isbn")));
+    }
+
+    @Test
+    void loansSortDirezioneInvalida400() throws Exception {
+        mockMvc.perform(get("/api/loans?sort=dueDate,mega"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("asc")));
     }
 
     @Test
@@ -381,5 +586,109 @@ class LibraryApiIntegrationTest {
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404))
                 .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("Prestito non trovato")));
+    }
+
+    // TAM2.5/TAM2.6: guard ultimo Administrator nella suite ermetica (auth
+    // disabilitata, nessun utente corrente nella request): la retrogradazione
+    // dell'unico ADMIN → 400 e il ruolo resta ADMIN
+    @Test
+    void demoteLastAdminConAuthDisabilitata_400() throws Exception {
+        JsonNode page = getJson("/api/admin/users?q=admin");
+        long adminId = page.get("content").get(0).get("id").asLong();
+
+        mockMvc.perform(put("/api/admin/users/" + adminId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"role\":\"OPERATOR\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("L'ultimo Administrator non può essere retrogradato"));
+
+        JsonNode after = getJson("/api/admin/users?q=admin");
+        assertThat(after.get("content").get(0).get("role").asText()).isEqualTo("ADMIN");
+    }
+
+    // ---- LE1: estensione del prestito (POST /api/loans/{id}/extend) ----
+
+    @Test
+    void extend_prestitoAttivo_200ConNuovaScadenza() throws Exception {
+        long bookId = createBook(unique("E1"), "AVAILABLE");
+        long memberId = createMember("Ester", "Esteso", null);
+        long loanId = createLoan(bookId, memberId, TODAY, TODAY.plusDays(14));
+
+        mockMvc.perform(post("/api/loans/" + loanId + "/extend")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"dueDate\":\"" + TODAY.plusDays(21) + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dueDate").value(TODAY.plusDays(21).toString()))
+                .andExpect(jsonPath("$.status").value("PENDING"));
+
+        JsonNode loan = getJson("/api/loans/" + loanId);
+        assertThat(loan.get("dueDate").asText()).isEqualTo(TODAY.plusDays(21).toString());
+        assertThat(loan.get("overdue").asBoolean()).isFalse();
+    }
+
+    @Test
+    void extend_prestitoGiàRestituito_400() throws Exception {
+        long bookId = createBook(unique("E2"), "AVAILABLE");
+        long memberId = createMember("Ester", "Ritorno", null);
+        long loanId = createLoan(bookId, memberId, TODAY, TODAY.plusDays(14));
+        mockMvc.perform(post("/api/loans/" + loanId + "/return")).andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/loans/" + loanId + "/extend")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"dueDate\":\"" + TODAY.plusDays(30) + "\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(
+                        "Solo i prestiti attivi (in attesa di restituzione) possono essere estesi."));
+    }
+
+    @Test
+    void extend_prestitoScaduto_400() throws Exception {
+        long bookId = createBook(unique("E3"), "AVAILABLE");
+        long memberId = createMember("Ester", "Scaduta", null);
+        long loanId = createLoan(bookId, memberId, TODAY.minusDays(30), TODAY.minusDays(16));
+
+        mockMvc.perform(post("/api/loans/" + loanId + "/extend")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"dueDate\":\"" + TODAY.plusDays(5) + "\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Non è possibile estendere un prestito già scaduto."));
+    }
+
+    @Test
+    void extend_conNuovaDataNonSuccessiva_400() throws Exception {
+        long bookId = createBook(unique("E4"), "AVAILABLE");
+        long memberId = createMember("Ester", "Brevi", null);
+        long loanId = createLoan(bookId, memberId, TODAY, TODAY.plusDays(14));
+
+        // stessa data → 400
+        mockMvc.perform(post("/api/loans/" + loanId + "/extend")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"dueDate\":\"" + TODAY.plusDays(14) + "\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(
+                        "La nuova data di scadenza deve essere successiva a quella attuale."));
+
+        // data precedente → 400
+        mockMvc.perform(post("/api/loans/" + loanId + "/extend")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"dueDate\":\"" + TODAY.plusDays(7) + "\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(
+                        "La nuova data di scadenza deve essere successiva a quella attuale."));
+    }
+
+    @Test
+    void extend_conBodyInvalido_400BeanValidation() throws Exception {
+        long bookId = createBook(unique("E5"), "AVAILABLE");
+        long memberId = createMember("Ester", "Vuota", null);
+        long loanId = createLoan(bookId, memberId, TODAY, TODAY.plusDays(14));
+
+        mockMvc.perform(post("/api/loans/" + loanId + "/extend")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value(
+                        "Dati di richiesta non validi: dueDate (dueDate è obbligatoria)"));
     }
 }
