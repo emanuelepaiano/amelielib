@@ -124,6 +124,20 @@ class DbSettingsServiceTest {
                 .hasMessage("name (nome database) è obbligatorio per postgres/mysql");
     }
 
+    // AM4 (TAM4.3): la risposta GET maschera la password; se il form non ne
+    // fornisce una nuova al save si mantiene quella già salvata nel file
+    @Test
+    void savePostgresConPasswordOmissa_mantieneQuellaGiàSalvata() {
+        service.save(new DbSettingsRequest("postgres", "db1", 5432, "lib", "u1", "pw1", null));
+        DbSettingsResponse response = service.save(new DbSettingsRequest("postgres", "db2", 5432, "lib", "u2", null, null));
+
+        assertThat(response.jdbcUrl()).isEqualTo("jdbc:postgresql://db2:5432/lib");
+        assertThat(response.password()).isEqualTo("••••••");
+        DbSettingsService.DbSettings loaded = service.load();
+        assertThat(loaded.username()).isEqualTo("u2");
+        assertThat(loaded.password()).isEqualTo("pw1");
+    }
+
     // TAM3.3: current() senza file → valori da profilo/env attivo, password mascherata
     @Test
     void currentSenzaFileSalvato_usaAmbiente() {

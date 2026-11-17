@@ -81,7 +81,7 @@ campo o direzione non valida → 400.
 |---|---|---|
 | GET | `/api/loans` | filtri: `status` (PENDING, RETURNED), `overdue=true`, `q` (cerca per titolo/autore del libro o nome/cognome dell'iscritto, sottoset case-insensitive); ordine: `sort` (campi `id, checkoutDate, dueDate, returnDate, status`); paginato |
 | GET | `/api/loans/{id}` | arricchito: `bookTitle`, `memberName`, `overdue` |
-| POST | `/api/loans` | 201; `bookId`/`memberId` obbligatori; default `checkoutDate`=oggi, `dueDate`=oggi+14gg. FE7: prestito consentito finché i prestiti attivi (PENDING) sono < `copies` del libro; il libro è `CHECKED_OUT` solo se nessuna copia è disponibile (altrove resta `AVAILABLE`). 404 libro/iscritto assenti, 400 iscritto inattivo, 400 senza copie disponibili |
+| POST | `/api/loans` | 201; `bookId`/`memberId` obbligatori; default `checkoutDate`=oggi, `dueDate`=oggi + durata predefinita del prestito (configurabile via `PUT /api/admin/advanced`, default 14gg). FE7: prestito consentito finché i prestiti attivi (PENDING) sono < `copies` del libro; il libro è `CHECKED_OUT` solo se nessuna copia è disponibile (altrove resta `AVAILABLE`). 404 libro/iscritto assenti, 400 iscritto inattivo, 400 senza copie disponibili |
 | POST | `/api/loans/{id}/return` | il libro torna `AVAILABLE`, `returnDate` impostato; 400 se già restituito |
 
 ### Operativo
@@ -112,7 +112,14 @@ campo o direzione non valida → 400.
 | Metodo | Path | Note |
 |---|---|---|
 | GET | `/api/admin/settings` | configurazione database corrente: dal file `data/amelilib-settings.json` se presente, altrimenti dal profilo/env attivo; la password è mascherata (`••••••`) |
-| PUT | `/api/admin/settings` | salva la configurazione: `dbType` (`h2`, `sqlite`, `postgres`, `mysql`) + `host`/`port`/`name`/`username`/`password` oppure `jdbcUrl` esplicito; **400** se `dbType` non valido o campi obbligatori mancanti per postgres/mysql. Il nuovo engine è attivo **dopo il restart** dell'app |
+| PUT | `/api/admin/settings` | salva la configurazione: `dbType` (`h2`, `sqlite`, `postgres`, `mysql`) + `host`/`port`/`name`/`username`/`password` oppure `jdbcUrl` esplicito; **400** se `dbType` non valido o campi obbligatori mancanti per postgres/mysql. Per postgres/mysql, se la password non è fornita si mantiene quella già salvata (utile perché la GET la restituisce solo mascherata). Il nuovo engine è attivo **dopo il restart** dell'app |
+
+### Impostazioni avanzate (AM4, solo Administrator)
+
+| Metodo | Path | Note |
+|---|---|---|
+| GET | `/api/admin/advanced` | impostazioni avanzate correnti: `loanDays` (durata predefinita del prestito in giorni, default 14) |
+| PUT | `/api/admin/advanced` | body `loanDays` (≥ 1); il nuovo valore è attivo per i check-out **senza `dueDate` esplicita**; salvato in `data/amelilib-advanced.json` (fuori dal DB di business) |
 
 **Tutti i `/api/**` tranne `POST /api/auth/login` richiedono l'header**
 `Authorization: Bearer <token>` — token assente o non valido → 401 JSON standard.
@@ -239,12 +246,18 @@ curl 'localhost:8080/api/admin/settings' -H "Authorization: Bearer <token>"
 curl -X PUT localhost:8080/api/admin/settings -H "Authorization: Bearer <token>" \
   -H 'Content-Type: application/json' \
   -d '{"dbType":"postgres","host":"db.lab","port":5433,"name":"lib","username":"u1","password":"pw1"}'
+
+# Impostazioni avanzate (AM4, solo ADMIN): durata predefinita del prestito
+curl 'localhost:8080/api/admin/advanced' -H "Authorization: Bearer <token>"
+curl -X PUT localhost:8080/api/admin/advanced -H "Authorization: Bearer <token>" \
+  -H 'Content-Type: application/json' \
+  -d '{"loanDays":21}'
 ```
 
 ## Test
 
 ```bash
-mvn test        # 162 test: unit (Mockito), slice (@DataJpaTest), integrazione (@SpringBootTest + MockMvc)
+mvn test        # 175 test: unit (Mockito), slice (@DataJpaTest), integrazione (@SpringBootTest + MockMvc)
 mvn verify      # aggiunge il report JaCoCo e il check ≥ 80% line coverage sui service
 ```
 

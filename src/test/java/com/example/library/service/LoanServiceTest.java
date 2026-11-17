@@ -51,6 +51,9 @@ class LoanServiceTest {
     private BookRepository bookRepository;
     @Mock
     private MemberRepository memberRepository;
+    // AM4 (TAM4.3): durata predefinita del prestito dalle impostazioni avanzate
+    @Mock
+    private LoanPeriodProvider loanPeriodProvider;
 
     @InjectMocks
     private LoanService loanService;
@@ -62,6 +65,8 @@ class LoanServiceTest {
         // enrich() chiama findAllById per libri e iscritti: default di risposta vuota
         lenient().when(bookRepository.findAllById(anyList())).thenReturn(List.of());
         lenient().when(memberRepository.findAllById(anyList())).thenReturn(List.of());
+        // AM4 (TAM4.3): durata predefinita = 14 giorni (default delle avanzate)
+        lenient().when(loanPeriodProvider.loanDays()).thenReturn(AdvancedSettingsService.DEFAULT_LOAN_PERIOD_DAYS);
     }
 
     private Book book(Long id, BookStatus status, String title) {
@@ -120,6 +125,22 @@ class LoanServiceTest {
 
         assertThat(response.checkoutDate()).isEqualTo(TODAY.minusDays(1));
         assertThat(response.dueDate()).isEqualTo(TODAY.plusDays(7));
+    }
+
+    // AM4 (TAM4.3): senza dueDate, la scadenza segue la durata configurata
+    // nelle impostazioni avanzate (qui 21 giorni, non il default 14).
+    @Test
+    void checkOut_senzaDueDate_usaLaDurataConfigurataDelleAvanzate() {
+        Book book = book(1L, BookStatus.AVAILABLE, "Dune");
+        Member member = member(1L, "Mario", "Rossi", true);
+        when(bookRepository.findById(1L)).thenReturn(Optional.of(book));
+        when(memberRepository.findById(1L)).thenReturn(Optional.of(member));
+        when(loanRepository.save(any(Loan.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(loanPeriodProvider.loanDays()).thenReturn(21);
+
+        LoanResponse response = loanService.save(new LoanRequest(1L, 1L, null, null));
+
+        assertThat(response.dueDate()).isEqualTo(TODAY.plusDays(21));
     }
 
     @Test

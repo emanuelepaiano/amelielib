@@ -33,18 +33,20 @@ import java.util.stream.Collectors;
 @Service
 public class LoanService {
 
-    static final long LOAN_PERIOD_DAYS = 14;
-
     private final LoanRepository loanRepository;
     private final BookRepository bookRepository;
     private final MemberRepository memberRepository;
+    // AM4 (TAM4.3): durata predefinita del prestito configurabile (impostazioni avanzate)
+    private final LoanPeriodProvider loanPeriodProvider;
 
     // T1.3: constructor injection, nessun @Autowired sui campi
     public LoanService(LoanRepository loanRepository, BookRepository bookRepository,
-                       MemberRepository memberRepository) {
+                       MemberRepository memberRepository,
+                       LoanPeriodProvider loanPeriodProvider) {
         this.loanRepository = loanRepository;
         this.bookRepository = bookRepository;
         this.memberRepository = memberRepository;
+        this.loanPeriodProvider = loanPeriodProvider;
     }
 
     // T2.2 (B-7) + T2.3 (B-8): check-out atomico e validazioni di dominio.
@@ -72,8 +74,10 @@ public class LoanService {
 
         LocalDate checkoutDate = request.checkoutDate() != null
                 ? request.checkoutDate() : LocalDate.now();
+        // AM4 (TAM4.3): senza dueDate esplicita si usa la durata predefinita
+        // configurabile nelle impostazioni avanzate (default 14 giorni).
         LocalDate dueDate = request.dueDate() != null
-                ? request.dueDate() : checkoutDate.plusDays(LOAN_PERIOD_DAYS);
+                ? request.dueDate() : checkoutDate.plusDays(loanPeriodProvider.loanDays());
 
         Loan loan = new Loan(request.bookId(), request.memberId(), checkoutDate, dueDate);
         loanRepository.save(loan);

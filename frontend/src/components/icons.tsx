@@ -60,6 +60,14 @@ export const IconUsers = ({ className }: P) => (
   </Svg>
 )
 
+// AM4 (TAM4.4): voce di navigazione "Profilo"
+export const IconUser = ({ className }: P) => (
+  <Svg className={className}>
+    <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+    <circle cx="12" cy="7" r="4" />
+  </Svg>
+)
+
 export const IconRepeat = ({ className }: P) => (
   <Svg className={className}>
     <path d="m17 2 4 4-4 4" />
@@ -122,6 +130,13 @@ export const IconInfo = ({ className, size = 15 }: P & { size?: number }) => (
     <circle cx="12" cy="12" r="10" />
     <path d="M12 16v-4" />
     <path d="M12 8h.01" />
+  </Svg>
+)
+
+export const IconSettings = ({ className }: P) => (
+  <Svg className={className}>
+    <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.18.1a2 2 0 0 1-2 0l-.15-.09a2 2 0 0 0-2.73.73l-.26.46a2 2 0 0 0 .73 2.73l.15.09a2 2 0 0 1 1 1.74v.18a2 2 0 0 0 2 2h.18a2 2 0 0 1 1.73 1l.1.18a2 2 0 0 0 2.73.73l.46-.26a2 2 0 0 0 .73-2.73l-.09-.15a2 2 0 0 1 0-2 2 2 0 0 1 .73-1l.18-.1a2 2 0 0 0 1-1.73V6a2 2 0 0 0-2-2h-.18a2 2 0 0 1-1.73-1l-.1-.18a2 2 0 0 0-2.73-.73l-.46.26a2 2 0 0 0-.73 2.73l.09.15a2 2 0 0 1 0 1.74" />
+    <circle cx="12" cy="12" r="3" />
   </Svg>
 )
 

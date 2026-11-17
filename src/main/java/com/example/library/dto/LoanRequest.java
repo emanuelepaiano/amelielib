@@ -11,7 +11,8 @@ import java.time.LocalDate;
  * (es. id, status, returnDate, bookTitle, memberName) sono ignorati per
  * compatibilità con i vecchi clienti.
  * Date opzionali: senza `checkoutDate` si usa oggi; senza `dueDate` si usa
- * checkout + 14 giorni. Le date sono ISO-8601 (yyyy-MM-dd).
+ * checkout + durata predefinita configurabile (default 14 giorni, AM4).
+ * Le date sono ISO-8601 (yyyy-MM-dd).
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record LoanRequest(

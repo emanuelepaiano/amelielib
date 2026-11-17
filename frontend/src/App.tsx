@@ -1,11 +1,16 @@
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { useEffect, useRef } from 'react'
+import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { Layout } from './components/layout'
 import { BooksPage } from './pages/BooksPage'
 import { MembersPage } from './pages/MembersPage'
 import { LoansPage } from './pages/LoansPage'
 import { DashboardPage } from './pages/DashboardPage'
+import { SettingsPage } from './pages/SettingsPage'
+import { ProfilePage } from './pages/ProfilePage'
 import { LoginPage } from './pages/LoginPage'
 import { getSession } from './lib/auth'
+import { useToast } from './lib/toast'
+import { useI18n } from './i18n'
 
 /**
  * FE9: guard delle rotte protette — senza sessione attiva si va a `/login`
@@ -21,8 +26,32 @@ function RequireAuth() {
 }
 
 /**
+ * AM4 (TAM4.1): guard di ruolo per le sezioni amministrate — `Impostazioni`
+ * è riservata agli Administrator. Ruoli diversi → toast 403 + redirect a `/`.
+ */
+function RequireAdmin() {
+  const session = getSession()
+  const { toast } = useToast()
+  const { t } = useI18n()
+  const navigate = useNavigate()
+  const done = useRef(false)
+  const forbidden = !session || session.role !== 'ADMIN'
+
+  useEffect(() => {
+    if (!forbidden || done.current) return
+    done.current = true
+    toast(t('settings.forbiddenTitle'), t('settings.forbiddenMsg'), 'error')
+    navigate('/', { replace: true })
+  }, [forbidden, navigate, toast, t])
+
+  if (forbidden) return null
+  return <SettingsPage />
+}
+
+/**
  * Rotte (HashRouter: nessuna configurazione di routing richiesta al backend).
  * FE9: `/login` pubblica, tutto il resto protetto da `RequireAuth`.
+ * AM4: `/impostazioni` protetto da `RequireAdmin` (solo Administrator).
  */
 export default function App() {
   return (
@@ -33,6 +62,8 @@ export default function App() {
         <Route path="libri" element={<BooksPage />} />
         <Route path="iscritti" element={<MembersPage />} />
         <Route path="prestiti" element={<LoansPage />} />
+        <Route path="profilo" element={<ProfilePage />} />
+        <Route path="impostazioni" element={<RequireAdmin />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

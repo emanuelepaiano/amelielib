@@ -1,0 +1,52 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { api } from '../lib/api'
+import type { components } from '../client/types'
+
+/** AM4 (TAM4.3): tipi generati da /v3/api-docs (niente tipi mantenuti a mano). */
+export type DbSettings = components['schemas']['DbSettingsResponse']
+export type DbSettingsReq = components['schemas']['DbSettingsRequest']
+export type Advanced = components['schemas']['AdvancedSettingsResponse']
+export type AdvancedReq = components['schemas']['AdvancedSettingsRequest']
+
+/** Engine supportati (stessi nomi dei profili Spring, AM3). */
+export const DB_TYPES = ['h2', 'sqlite', 'postgres', 'mysql'] as const
+export type DbType = (typeof DB_TYPES)[number]
+
+/** La API maschera la password nella risposta: se non ne inserisci una nuova, resta invariata. */
+export const PASSWORD_MASK = '••••••'
+
+/** GET /api/admin/settings — configurazione database corrente. */
+export function useDbSettings() {
+  return useQuery({
+    queryKey: ['db-settings'],
+    queryFn: () => api<DbSettings>('/api/admin/settings')
+  })
+}
+
+/** GET /api/admin/advanced — impostazioni avanzate (durata predefinita del prestito). */
+export function useAdvanced() {
+  return useQuery({
+    queryKey: ['advanced-settings'],
+    queryFn: () => api<Advanced>('/api/admin/advanced')
+  })
+}
+
+/** PUT /api/admin/settings — salva la configurazione (nuovo engine attivo dopo il restart). */
+export function useSaveDbSettings() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (req: DbSettingsReq) =>
+      api<DbSettings>('/api/admin/settings', { method: 'PUT', body: JSON.stringify(req) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['db-settings'] })
+  })
+}
+
+/** PUT /api/admin/advanced — salva le impostazioni avanzate. */
+export function useSaveAdvanced() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (req: AdvancedReq) =>
+      api<Advanced>('/api/admin/advanced', { method: 'PUT', body: JSON.stringify(req) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['advanced-settings'] })
+  })
+}
