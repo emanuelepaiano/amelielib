@@ -378,8 +378,8 @@ AM1 rename ──► AM2 ruoli/authz ──► AM3 multi-DB ──► AM4 impost
 
 - [x] **TAM2.1**: enum `Role` (`ADMIN`, `OPERATOR`) su `User` con `@Enumerated(STRING)`; migrazione dei valori esistenti (oggi stringa `"ADMIN"`); `DataSeeder` aggiornato ✅ S27
 - [x] **TAM2.2**: `ForbiddenException` (403) + handler in `GlobalExceptionHandler`; `AuthFilter` espone l'utente autenticato alla request; regole: `/api/admin/**` solo ADMIN, CRUD libri/iscritti/prestiti a entrambi i ruoli ✅ S27
-- [ ] **TAM2.3**: `POST /api/auth/password` (self): vecchia password + nuova; invalida gli altri token dell'utente (il corrente resta valido); 401 se la vecchia password è errata
-- [ ] **TAM2.4**: gestione utenti — `GET /api/admin/users` (paginato), `POST /api/admin/users` (username/password/role), `PUT /api/admin/users/{id}` (role, reset password, attivo/inattivo), `DELETE /api/admin/users/{id}`
+- [x] **TAM2.3**: `POST /api/auth/password` (self): vecchia password + nuova; invalida gli altri token dell'utente (il corrente resta valido); 401 se la vecchia password è errata ✅ S28
+- [x] **TAM2.4**: gestione utenti — `GET /api/admin/users` (paginato), `POST /api/admin/users` (username/password/role), `PUT /api/admin/users/{id}` (role, reset password, attivo/inattivo), `DELETE /api/admin/users/{id}` ✅ S28 — `User.active` (righe pre-AM2 con NULL → attive; login degli inattivi rifiutato con 401)
 - [ ] **TAM2.5**: guard — ultimo ADMIN non eliminabile/retrogradabile (400), auto-retrogradazione → 400; invalidazione dei token dell'utente al cambio ruolo/delezione
 - [ ] **TAM2.6**: test (Operator su `/api/admin/**` → 403, Admin → 200; cambio password 200/400/401; guard ultimo admin) + spec springdoc e README
 

@@ -94,11 +94,24 @@ campo o direzione non valida → 400.
 
 | Metodo | Path | Note |
 |---|---|---|
-| POST | `/api/auth/login` | 200: `token` (valido 12 ore), `username`, `role`, `expiresAt`; **401** credenziali errate; 400 body invalido |
+| POST | `/api/auth/login` | 200: `token` (valido 12 ore), `username`, `role`, `expiresAt`; **401** credenziali errate o utente disattivato; 400 body invalido |
 | POST | `/api/auth/logout` | 204; invalida il token dell'header `Authorization` (401 se il token non è valido) |
+| POST | `/api/auth/password` | AM2: cambia la password **del chiamante** (body `oldPassword`/`newPassword`); 200 al successo, **401** se la vecchia password è errata; invalida gli altri token dell'utente (il corrente resta valido) |
+
+### Gestione utenti (AM2, solo Administrator)
+
+| Metodo | Path | Note |
+|---|---|---|
+| GET | `/api/admin/users` | elenco paginato; filtro `q` (username, sottoset case-insensitive); risposta `id, username, role, active, createdAt` |
+| POST | `/api/admin/users` | 201; `username`/`password`/`role` (`ADMIN`/`OPERATOR`) obbligatori; **400** se l'username è già in uso |
+| PUT | `/api/admin/users/{id}` | aggiorna uno o più campi: `role`, `password` (reset), `active`; 200; **400** se nessun campo è presente, 404 se l'utente è assente |
+| DELETE | `/api/admin/users/{id}` | 204; 404 se l'utente è assente |
 
 **Tutti i `/api/**` tranne `POST /api/auth/login` richiedono l'header**
 `Authorization: Bearer <token>` — token assente o non valido → 401 JSON standard.
+Gli endpoint `/api/admin/**` richiedono il ruolo **`ADMIN`** — gli altri ruoli
+ricevono 403 JSON standard. Cambi di ruolo, reset password, disattivazione o
+delezione di un utente invalidano i suoi token in memoria.
 Utente di default: **`admin`/`admin`** (creato automaticamente al primo avvio; la
 password è conservata come hash SHA-256 con salt, tabella `app_user`). I token vivono
 in memoria sul server: a ogni restart dell'app la sessione va rifatta.
@@ -119,8 +132,9 @@ Tutti gli errori hanno lo stesso corpo JSON:
 | Status | Causa |
 |---|---|
 | 400 | Validazione Bean (`Dati di richiesta non validi: campo (motivo)`); query param enum non valido (`Parametro status non valido: FOO`); regole di dominio (senza copie disponibili, iscritto inattivo, delete con prestiti in corso, doppio return); `sort` non valido (campo/direzione) |
-| 401 | Non autenticato: token assente/invalido su un endpoint protetto, oppure credenziali errate al login (FE9) |
-| 404 | `Libro non trovato`, `Iscritto non trovato`, `Prestito non trovato` |
+| 401 | Non autenticato: token assente/invalido su un endpoint protetto, oppure credenziali errate al login (FE9), vecchia password errata nel cambio password (AM2) |
+| 403 | Ruolo insufficiente: endpoint `/api/admin/**` con un ruolo diverso da `ADMIN` (AM2) |
+| 404 | `Libro non trovato`, `Iscritto non trovato`, `Prestito non trovato`, `Utente non trovato` |
 | 500 | Errore interno imprevisto |
 
 ## Esempi curl
@@ -171,12 +185,23 @@ curl localhost:8080/actuator/health
 
 # Logout (FE9): invalida il token
 curl -X POST localhost:8080/api/auth/logout -H "Authorization: Bearer <token>"
+
+# Cambia la password del chiamante (AM2)
+curl -X POST localhost:8080/api/auth/password -H "Authorization: Bearer <token>" \
+  -H 'Content-Type: application/json' -d '{"oldPassword":"admin","newPassword":"nuova"}'
+
+# Crea un utente (AM2, solo ADMIN)
+curl -X POST localhost:8080/api/admin/users -H "Authorization: Bearer <token>" \
+  -H 'Content-Type: application/json' -d '{"username":"mario","password":"pw123","role":"OPERATOR"}'
+
+# Elenco utenti (AM2, solo ADMIN)
+curl 'localhost:8080/api/admin/users?q=mar' -H "Authorization: Bearer <token>"
 ```
 
 ## Test
 
 ```bash
-mvn test        # 118 test: unit (Mockito), slice (@DataJpaTest), integrazione (@SpringBootTest + MockMvc)
+mvn test        # 126 test: unit (Mockito), slice (@DataJpaTest), integrazione (@SpringBootTest + MockMvc)
 mvn verify      # aggiunge il report JaCoCo e il check ≥ 80% line coverage sui service
 ```
 
