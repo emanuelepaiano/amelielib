@@ -1,18 +1,16 @@
 import { useLocation } from 'react-router-dom'
 import { useTheme } from '../lib/theme'
 import { useI18n } from '../i18n'
-import { getSession } from '../lib/auth'
 import { TITLES } from './sidebar'
 import { LanguageSelect } from './language-select'
 import { IconMoon, IconSun } from './icons'
 
-/** Topbar allineata al mockup: titolo pagina, selettore lingua (FE10), toggle tema, utente. */
+/** Topbar allineata al mockup: titolo pagina, selettore lingua (FE10), toggle tema.
+ *  L'utente (avatar/username/ruolo) resta visibile solo nel footer della sidebar. */
 export function Topbar() {
   const { theme, toggle } = useTheme()
   const { t } = useI18n()
   const { pathname } = useLocation()
-  const session = getSession()
-  const name = session?.username ?? ''
 
   return (
     <header className="flex h-14 shrink-0 items-center gap-3.5 border-b border-line bg-card px-3.5 mob:h-[62px] mob:px-6">
@@ -27,12 +25,6 @@ export function Topbar() {
       >
         {theme === 'dark' ? <IconSun size={16} /> : <IconMoon size={16} />}
       </button>
-      <div className="flex items-center gap-2.5">
-        <span className="hidden text-[13px] font-semibold mob:inline">{name}</span>
-        <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-[13px] font-bold text-white">
-          {name.charAt(0).toUpperCase() || '?'}
-        </div>
-      </div>
     </header>
   )
 }
