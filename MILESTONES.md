@@ -415,8 +415,8 @@ AM1 rename ──► AM2 ruoli/authz ──► AM3 multi-DB ──► AM4 impost
 
 **Obiettivo**: la SPA gestisce utenti, config DB e avanzate in base al ruolo.
 
-- [ ] **TAM4.1**: guard per ruolo — nav "Impostazioni" nascosta a Operator, route guard, 403 → toast + redirect
-- [ ] **TAM4.2**: pagina **Impostazioni** (solo Admin) — tab **Utenti**: CRUD utenti (lista, crea, edit ruolo/password, elimina)
+- [x] **TAM4.1**: guard per ruolo — nav "Impostazioni" nascosta a Operator, route guard, 403 → toast + redirect ✅ S32
+- [x] **TAM4.2**: pagina **Impostazioni** (solo Admin) — tab **Utenti**: CRUD utenti (lista, crea, edit ruolo/password, elimina) ✅ S32
 - [ ] **TAM4.3**: tab **Database** (scelta H2/SQLite/Postgres/MySQL + campi di connessione, save con avviso "richiede restart") e tab **Avanzate** (durata predefinita del prestito)
 - [ ] **TAM4.4**: pagina **Profilo** (tutti i ruoli): form di cambio password
 - [ ] **TAM4.5**: i18n (chiavi it/en nuove), tipi rigenerati da `/v3/api-docs`, test UI (visibilità per ruolo, 403)

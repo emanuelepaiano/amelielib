@@ -5,7 +5,7 @@
 
 ## 1. Contesto
 
-**Amelielib** è un'API REST Spring Boot che gestisce una biblioteca: libri, iscritti (members) e prestiti (loans). Stato attuale: **🟢 API + Frontend v1.1.0 (tag `v1.1.0` su `develop`), fase v2.0 in corso** (M0–M5 chiuse in S3–S11 con tag `v1.0.0`; fase Frontend FE1–FE5 completata in S13–S17; fase v1.1: **FE6** ordini per colonna, **FE7** copie per libro, **FE8** lingua del libro, **FE9** login e **FE10** i18n IT/EN chiuse in S19–S23; fase v2.0 "Amelielib": **AM1** rename chiusa in S26, **AM2** ruoli/autorizzazione chiusa in S27–S29): API compilabile, testata e deployata in Docker; SPA React in `frontend/` servita dallo stesso jar in produzione (same origin, zero CORS).
+**Amelielib** è un'API REST Spring Boot che gestisce una biblioteca: libri, iscritti (members) e prestiti (loans). Stato attuale: **🟢 API + Frontend v1.1.0 (tag `v1.1.0` su `develop`), fase v2.0 in corso** (M0–M5 chiuse in S3–S11 con tag `v1.0.0`; fase Frontend FE1–FE5 completata in S13–S17; fase v1.1: **FE6** ordini per colonna, **FE7** copie per libro, **FE8** lingua del libro, **FE9** login e **FE10** i18n IT/EN chiuse in S19–S23; fase v2.0 "Amelielib": **AM1** rename chiusa in S26, **AM2** ruoli/autorizzazione chiusa in S27–S29, **AM3** multi-DB chiusa in S30–S31, **AM4** pannello impostazioni in corso (S32: guard ruoli + tab Utenti)): API compilabile, testata e deployata in Docker; SPA React in `frontend/` servita dallo stesso jar in produzione (same origin, zero CORS).
 
 ## 2. Stack
 
@@ -15,7 +15,7 @@
 | Spring Boot | 3.2.5 | web + data-jpa + validation + actuator |
 | Database | H2 (default), SQLite, PostgreSQL, MySQL | AM3: engine da `data/amelilib-settings.json` (scritto via `PUT /api/admin/settings`, letto all'avvio), profilo Spring (`h2`/`sqlite`/`postgres`/`mysql`) o env; priorità env > file > profilo. H2 file-based `jdbc:h2:file:./data/librarydb` (Docker volume `library-data`); in-memory nei test. Dialetto Hibernate auto-rilevato, tranne SQLite (`hibernate-community-dialects`) |
 | Documentazione API | springdoc-openapi 2.5.0 | Swagger UI su `/swagger-ui.html`, spec su `/v3/api-docs` (unica sorgente di verità) |
-| Test | spring-boot-starter-test + JaCoCo | 162 test backend (56 frontend); gate ≥ 80% line coverage sui service |
+| Test | spring-boot-starter-test + JaCoCo | 162 test backend (65 frontend); gate ≥ 80% line coverage sui service |
 | Build/Deploy | Maven, Docker | jar via spring-boot-maven-plugin; `Dockerfile` multi-stage + `docker-compose.yml` (servizio singolo, healthcheck) |
 | Frontend | Vite 6 + React 18 + TS | SPA in `frontend/`; Tailwind CSS + shadcn/ui; TanStack Query; client tipizzato da `/v3/api-docs`; i18n IT/EN in-house (`src/i18n/`, nessuna dipendenza aggiuntiva, FE10); Vitest + Testing Library; in produzione impacchettata nel jar (`classpath:/static`) |
 
@@ -87,7 +87,7 @@ docker compose up --build  # API completa in container, health su /actuator/heal
 
 ## 6. Stato del codice — nota critica
 
-Stato **🟢 API + Frontend v1.1.0 (tag `v1.1.0` su `develop`), fase v2.0 in corso — AM2 chiusa (S27–S29), AM3 chiusa (S30–S31)**: backend **162 test** verdi (`mvn verify`, gate JaCoCo OK; la suite usa `app.auth.enabled=false` nella config di test, i test FE9/AM2/AM3 abilitano il filtro esplicitamente), frontend **56 test** verdi (Vitest + Testing Library), build `tsc && vite build` verde; `docker compose up --build` funzionante con health `UP`, SPA servita dallo stesso jar su `:8080` (same origin, zero CORS) e persistenza nel volume `library-data` (engine da `data/amelilib-settings.json`). Multi-DB verificato E2E su H2/SQLite/PostgreSQL/MySQL (S31). Defetti storici B-1…B-28 (tutti risolti) in `PROGRESS.md` §2.
+Stato **🟢 API + Frontend v1.1.0 (tag `v1.1.0` su `develop`), fase v2.0 in corso — AM2 chiusa (S27–S29), AM3 chiusa (S30–S31), AM4 in corso (S32: TAM4.1 guard ruoli + TAM4.2 tab Utenti)**: backend **162 test** verdi (`mvn verify`, gate JaCoCo OK; la suite usa `app.auth.enabled=false` nella config di test, i test FE9/AM2/AM3 abilitano il filtro esplicitamente), frontend **65 test** verdi (Vitest + Testing Library), build `tsc && vite build` verde; `docker compose up --build` funzionante con health `UP`, SPA servita dallo stesso jar su `:8080` (same origin, zero CORS) e persistenza nel volume `library-data` (engine da `data/amelilib-settings.json`). Multi-DB verificato E2E su H2/SQLite/PostgreSQL/MySQL (S31). Defetti storici B-1…B-28 (tutti risolti) in `PROGRESS.md` §2.
 
 ## 7. Convenzioni per chi sviluppa
 
