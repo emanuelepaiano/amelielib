@@ -104,14 +104,17 @@ campo o direzione non valida → 400.
 |---|---|---|
 | GET | `/api/admin/users` | elenco paginato; filtro `q` (username, sottoset case-insensitive); risposta `id, username, role, active, createdAt` |
 | POST | `/api/admin/users` | 201; `username`/`password`/`role` (`ADMIN`/`OPERATOR`) obbligatori; **400** se l'username è già in uso |
-| PUT | `/api/admin/users/{id}` | aggiorna uno o più campi: `role`, `password` (reset), `active`; 200; **400** se nessun campo è presente, 404 se l'utente è assente |
-| DELETE | `/api/admin/users/{id}` | 204; 404 se l'utente è assente |
+| PUT | `/api/admin/users/{id}` | aggiorna uno o più campi: `role`, `password` (reset), `active`; 200; **400** se nessun campo è presente, se c'è un'auto-retrogradazione o la retrogradazione dell'ultimo Administrator, 404 se l'utente è assente |
+| DELETE | `/api/admin/users/{id}` | 204; **400** se è l'ultimo Administrator, 404 se l'utente è assente |
 
 **Tutti i `/api/**` tranne `POST /api/auth/login` richiedono l'header**
 `Authorization: Bearer <token>` — token assente o non valido → 401 JSON standard.
 Gli endpoint `/api/admin/**` richiedono il ruolo **`ADMIN`** — gli altri ruoli
 ricevono 403 JSON standard. Cambi di ruolo, reset password, disattivazione o
-delezione di un utente invalidano i suoi token in memoria.
+delezione di un utente invalidano i suoi token in memoria. **Guard ultimo
+Administrator** (AM2): la retrogradazione o la delezione dell'unico ADMIN
+restante è rifiutata con 400, così come l'auto-retrogradazione di un
+amministratore — l'app deve avere sempre almeno un Administrator.
 Utente di default: **`admin`/`admin`** (creato automaticamente al primo avvio; la
 password è conservata come hash SHA-256 con salt, tabella `app_user`). I token vivono
 in memoria sul server: a ogni restart dell'app la sessione va rifatta.
@@ -131,7 +134,7 @@ Tutti gli errori hanno lo stesso corpo JSON:
 
 | Status | Causa |
 |---|---|
-| 400 | Validazione Bean (`Dati di richiesta non validi: campo (motivo)`); query param enum non valido (`Parametro status non valido: FOO`); regole di dominio (senza copie disponibili, iscritto inattivo, delete con prestiti in corso, doppio return); `sort` non valido (campo/direzione) |
+| 400 | Validazione Bean (`Dati di richiesta non validi: campo (motivo)`); query param enum non valido (`Parametro status non valido: FOO`); regole di dominio (senza copie disponibili, iscritto inattivo, delete con prestiti in corso, doppio return); `sort` non valido (campo/direzione); guard ultimo Administrator: auto-retrogradazione o retrogradazione/delezione dell'unico ADMIN (AM2) |
 | 401 | Non autenticato: token assente/invalido su un endpoint protetto, oppure credenziali errate al login (FE9), vecchia password errata nel cambio password (AM2) |
 | 403 | Ruolo insufficiente: endpoint `/api/admin/**` con un ruolo diverso da `ADMIN` (AM2) |
 | 404 | `Libro non trovato`, `Iscritto non trovato`, `Prestito non trovato`, `Utente non trovato` |

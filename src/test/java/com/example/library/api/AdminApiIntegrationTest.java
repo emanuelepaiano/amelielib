@@ -263,4 +263,90 @@ class AdminApiIntegrationTest {
                         .header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isNotFound());
     }
+
+    // TAM2.5: auto-retrogradazione — un amminstratore non può retrogradare sé
+    // stesso → 400; il ruolo resta ADMIN
+    @Test
+    void demoteLastAdminSuStesso_400() throws Exception {
+        String adminToken = login("admin", "admin");
+        long adminId = userIdByUsername(adminToken, "admin");
+
+        mockMvc.perform(put("/api/admin/users/" + adminId)
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"role\":\"OPERATOR\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Non puoi retrogradare il tuo ruolo"));
+
+        // il ruolo non cambia: l'utente resta Administrator
+        mockMvc.perform(get("/api/admin/users").param("q", "admin")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].role").value("ADMIN"));
+    }
+
+    // TAM2.5: la retrogradazione del secondo admin è consentita (resta almeno
+    // un ADMIN); l'utente non può più accedere a /api/admin/**
+    @Test
+    void demoteSecondAdminDaUnAltroAdmin_200() throws Exception {
+        String adminToken = login("admin", "admin");
+        long id = createUser(adminToken, "op2admin", "pw1", "ADMIN");
+        try {
+            updateUser(adminToken, id, "{\"role\":\"OPERATOR\"}");
+
+            String opToken = login("op2admin", "pw1");
+            mockMvc.perform(get("/api/admin/users")
+                            .header("Authorization", "Bearer " + opToken))
+                    .andExpect(status().isForbidden());
+        } finally {
+            deleteUser(adminToken, id);
+        }
+    }
+
+    // TAM2.5: l'ultimo Administrator non può essere eliminato → 400; il token
+    // dell'admin resta valido
+    @Test
+    void deleteLastAdmin_400ETokenRestaValido() throws Exception {
+        String adminToken = login("admin", "admin");
+        long adminId = userIdByUsername(adminToken, "admin");
+
+        mockMvc.perform(delete("/api/admin/users/" + adminId)
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("L'ultimo Administrator non può essere eliminato"));
+
+        // l'admin è ancora operativo: il token resta valido
+        mockMvc.perform(get("/api/books").header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk());
+    }
+
+    // TAM2.6: cambio password con un campo obbligatorio vuoto → 400
+    // (Bean Validation)
+    @Test
+    void changePasswordConCampoMancante_400() throws Exception {
+        String adminToken = login("admin", "admin");
+        long id = createUser(adminToken, "chgpass3", "pw1", "OPERATOR");
+        try {
+            String token = login("chgpass3", "pw1");
+
+            mockMvc.perform(post("/api/auth/password")
+                            .header("Authorization", "Bearer " + token)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"oldPassword\":\"\",\"newPassword\":\"pw2\"}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.message")
+                            .value("Dati di richiesta non validi: oldPassword (oldPassword è obbligatoria)"));
+        } finally {
+            deleteUser(adminToken, id);
+        }
+    }
+
+    private long userIdByUsername(String adminToken, String username) throws Exception {
+        MvcResult result = mockMvc.perform(get("/api/admin/users").param("q", username)
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode node = MAPPER.readTree(result.getResponse().getContentAsString(StandardCharsets.UTF_8));
+        return node.get("content").get(0).get("id").asLong();
+    }
 }

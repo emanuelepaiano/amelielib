@@ -380,13 +380,15 @@ AM1 rename ──► AM2 ruoli/authz ──► AM3 multi-DB ──► AM4 impost
 - [x] **TAM2.2**: `ForbiddenException` (403) + handler in `GlobalExceptionHandler`; `AuthFilter` espone l'utente autenticato alla request; regole: `/api/admin/**` solo ADMIN, CRUD libri/iscritti/prestiti a entrambi i ruoli ✅ S27
 - [x] **TAM2.3**: `POST /api/auth/password` (self): vecchia password + nuova; invalida gli altri token dell'utente (il corrente resta valido); 401 se la vecchia password è errata ✅ S28
 - [x] **TAM2.4**: gestione utenti — `GET /api/admin/users` (paginato), `POST /api/admin/users` (username/password/role), `PUT /api/admin/users/{id}` (role, reset password, attivo/inattivo), `DELETE /api/admin/users/{id}` ✅ S28 — `User.active` (righe pre-AM2 con NULL → attive; login degli inattivi rifiutato con 401)
-- [ ] **TAM2.5**: guard — ultimo ADMIN non eliminabile/retrogradabile (400), auto-retrogradazione → 400; invalidazione dei token dell'utente al cambio ruolo/delezione
-- [ ] **TAM2.6**: test (Operator su `/api/admin/**` → 403, Admin → 200; cambio password 200/400/401; guard ultimo admin) + spec springdoc e README
+- [x] **TAM2.5**: guard — ultimo ADMIN non eliminabile/retrogradabile (400), auto-retrogradazione → 400; invalidazione dei token dell'utente al cambio ruolo/delezione ✅ S29 (l'invalidazione era già in TAM2.4; aggiunto `UserRepository.countByRole` + guard in `UserService.update/delete` + utente corrente dalla request nel controller)
+- [x] **TAM2.6**: test (Operator su `/api/admin/**` → 403, Admin → 200; cambio password 200/400/401; guard ultimo admin) + spec springdoc e README ✅ S29 (+5 test: auto-retrogradazione 400, demotion 2° admin 200, delete ultimo admin 400, cambio password 400 Bean Validation, guard ultimo admin con auth disabilitata; `@Operation`/README/AGENTS allineati)
 
 **Criteri di accettazione**
-- [ ] Operator: CRUD OK, `/api/admin/**` → 403; Admin: CRUD utenti OK
-- [ ] Cambio password funzionante; ultimo admin non rimuovibile/retrogradabile
-- [ ] `mvn verify` verde, spec e README aggiornati
+- [x] Operator: CRUD OK, `/api/admin/**` → 403; Admin: CRUD utenti OK
+- [x] Cambio password funzionante; ultimo admin non rimuovibile/retrogradabile
+- [x] `mvn verify` verde, spec e README aggiornati
+
+> **Milestone AM2: CHIUSA** (S29, 2026-11-17: `mvn verify` verde — **131 test**, gate JaCoCo OK; guard ultimo Administrator (auto-retrogradazione e retrogradazione/delezione dell'unico ADMIN → 400, l'app mantiene sempre almeno un ADMIN); Operator 403 su `/api/admin/**` e CRUD utenti Admin verificati; cambio password 200/400/401; spec springdoc, README e AGENTS.md allineati).
 
 **Dipendenze**: AM1. **Stima**: 2 sessioni.
 
@@ -463,7 +465,7 @@ AM1 rename ──► AM2 ruoli/authz ──► AM3 multi-DB ──► AM4 impost
 | FE9 Login admin ✅ | B-26 | 2 sessioni | auth minima, admin/admin |
 | FE10 i18n IT/EN ✅ | — | 2 sessioni | stringhe esternalizzate + selettore |
 | AM1 Rename Amelielib ⏳ | — | 1 sessione | brand rinominato, API/codice invariati |
-| AM2 Ruoli e autorizzazione ⏳ | — | 2 sessioni | 403 per ruolo + CRUD utenti + cambio password |
+| AM2 Ruoli e autorizzazione ✅ | — | 2 sessioni | 403 per ruolo + CRUD utenti + cambio password + guard ultimo admin |
 | AM3 Multi-DB SQLite/PG/MySQL ⏳ | — | 2-3 sessioni | profili + settings, E2E sui 4 engine |
 | AM4 Pannello impostazioni+profilo ⏳ | — | 2-3 sessioni | UI per ruolo, tab Utenti/Database/Avanzate |
 | AM5 Backup + release v2.0.0 ⏳ | — | 1-2 sessioni | export/import + tag `v2.0.0` |
