@@ -183,7 +183,7 @@
   "loans.fMemberEmpty": "Nessun iscritto trovato.",
   "loans.fMemberAria": "Cerca iscritto",
   "loans.fDue": "Data di scadenza",
-  "loans.fDueHint": "Default: 14 giorni dalla consegna.",
+  "loans.fDueHint": "Se lasci vuoto, si usa la durata predefinita (Impostazioni → Avanzate).",
   "loans.fMissingMsg": "Seleziona libro e iscritto.",
   "loans.noAvailableBook": "Nessun libro disponibile al momento.",
   "loans.noActiveMember": "Nessun iscritto attivo al momento.",

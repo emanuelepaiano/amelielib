@@ -1,7 +1,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { ApiError } from '../lib/api'
 import { useToast } from '../lib/toast'
-import { addDaysISO, fmtDate } from '../lib/format'
+import { fmtDate } from '../lib/format'
 import { useI18n, type MessageKey } from '../i18n'
 import { useLoans, useLoanMutations, LOAN_PAGE_SIZE, type Loan, type LoanReq } from '../hooks/use-loans'
 import { useBooks, type Book } from '../hooks/use-books'
@@ -271,7 +271,9 @@ const LoanForm = forwardRef<
   const { toast } = useToast()
   const [book, setBook] = useState<Book | null>(null)
   const [member, setMember] = useState<Member | null>(null)
-  const [dueDate, setDueDate] = useState(addDaysISO(14))
+  // AV1/B-29: senza data esplicita il campo resta vuoto e l'API applica la
+  // durata predefinita configurata (impostazioni avanzate), non una costante
+  const [dueDate, setDueDate] = useState('')
 
   useImperativeHandle(ref, () => ({
     submit() {
@@ -279,7 +281,7 @@ const LoanForm = forwardRef<
         toast(t('common.missingData'), t('loans.fMissingMsg'), 'error')
         return
       }
-      onSubmit({ bookId: book.id ?? 0, memberId: member.id ?? 0, dueDate: dueDate || addDaysISO(14) })
+      onSubmit({ bookId: book.id ?? 0, memberId: member.id ?? 0, dueDate: dueDate || undefined })
     }
   }))
 

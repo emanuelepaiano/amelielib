@@ -174,7 +174,45 @@ describe('LoansPage', () => {
     const body = JSON.parse(calls.find(c => c.init?.method === 'POST')!.init!.body as string)
     expect(body.bookId).toBe(5)
     expect(body.memberId).toBe(1)
-    expect(body.dueDate).toBe(addDaysISO(14))
+    // B-29: scadenza vuota → non invia dueDate (l'API usa la durata predefinita configurata)
+    expect(body.dueDate).toBeUndefined()
+    expect(await screen.findByText('Prestito creato')).toBeInTheDocument()
+  })
+
+  it('CREA un prestito con data di scadenza esplicita (POST /api/loans, dueDate nel body)', async () => {
+    const created = {
+      id: 10,
+      bookId: 5,
+      bookTitle: 'Il piccolo principe',
+      memberName: 'Maria Rossi',
+      checkoutDate: addDaysISO(0),
+      dueDate: '2026-12-01',
+      returnDate: null,
+      status: 'PENDING',
+      overdue: false
+    }
+    const { calls } = mockFetch(
+      loansHandler((url, init) =>
+        url === '/api/loans' && init?.method === 'POST' ? { status: 201, body: created } : undefined
+      )
+    )
+    renderWithProviders(<LoansPage />)
+
+    await screen.findByText("Cent'anni di solitudine")
+    await openNewLoanDialog(calls)
+
+    const dialog = await screen.findByRole('dialog')
+    await pickComboboxOption('Cerca libro', 'principe', 'Il piccolo principe — A. de Saint-Exupéry')
+    await pickComboboxOption('Cerca iscritto', 'Maria', 'Maria Rossi')
+    const dueInput = dialog.querySelector('input[type="date"]') as HTMLInputElement
+    fireEvent.change(dueInput, { target: { value: '2026-12-01' } })
+    fireEvent.click(screen.getByText('Consegna'))
+
+    await waitFor(() => {
+      expect(calls.some(c => c.url === '/api/loans' && c.init?.method === 'POST')).toBe(true)
+    })
+    const body = JSON.parse(calls.find(c => c.init?.method === 'POST')!.init!.body as string)
+    expect(body.dueDate).toBe('2026-12-01')
     expect(await screen.findByText('Prestito creato')).toBeInTheDocument()
   })
 
