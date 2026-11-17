@@ -183,7 +183,7 @@
   "loans.fMemberEmpty": "No members found.",
   "loans.fMemberAria": "Search member",
   "loans.fDue": "Due date",
-  "loans.fDueHint": "Default: 14 days from check-out.",
+  "loans.fDueHint": "If left empty, the default period from Advanced settings is used.",
   "loans.fMissingMsg": "Select a book and a member.",
   "loans.noAvailableBook": "No books available right now.",
   "loans.noActiveMember": "No active members right now.",
