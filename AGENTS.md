@@ -15,7 +15,7 @@
 | Spring Boot | 3.2.5 | web + data-jpa + validation + actuator |
 | Database | H2 (default), SQLite, PostgreSQL, MySQL | AM3: engine da `data/amelilib-settings.json` (scritto via `PUT /api/admin/settings`, letto all'avvio), profilo Spring (`h2`/`sqlite`/`postgres`/`mysql`) o env; priorità env > file > profilo. H2 file-based `jdbc:h2:file:./data/librarydb` (Docker volume `library-data`); in-memory nei test. Dialetto Hibernate auto-rilevato, tranne SQLite (`hibernate-community-dialects`) |
 | Documentazione API | springdoc-openapi 2.5.0 | Swagger UI su `/swagger-ui.html`, spec su `/v3/api-docs` (unica sorgente di verità) |
-| Test | spring-boot-starter-test + JaCoCo | 161 test backend (56 frontend); gate ≥ 80% line coverage sui service |
+| Test | spring-boot-starter-test + JaCoCo | 162 test backend (56 frontend); gate ≥ 80% line coverage sui service |
 | Build/Deploy | Maven, Docker | jar via spring-boot-maven-plugin; `Dockerfile` multi-stage + `docker-compose.yml` (servizio singolo, healthcheck) |
 | Frontend | Vite 6 + React 18 + TS | SPA in `frontend/`; Tailwind CSS + shadcn/ui; TanStack Query; client tipizzato da `/v3/api-docs`; i18n IT/EN in-house (`src/i18n/`, nessuna dipendenza aggiuntiva, FE10); Vitest + Testing Library; in produzione impacchettata nel jar (`classpath:/static`) |
 
@@ -36,7 +36,7 @@ src/main/java/com/example/library/
 frontend/                      # SPA (Vite + React + TS, Tailwind, TanStack Query) — FE1–FE10 (login, guard rotte, i18n IT/EN: `src/i18n/` + selettore in topbar)
 src/main/resources/
 └── application.properties
-src/test/java/com/example/library/   # unit service, slice repository, integrazione API (161 test)
+src/test/java/com/example/library/   # unit service, slice repository, integrazione API (162 test)
 Dockerfile, docker-compose.yml       # deploy single container (healthcheck + volume)
 ```
 
@@ -80,14 +80,14 @@ Flusso: Controller → Service → Repository → H2. Entità: `Book`, `Member`,
 
 ```bash
 mvn spring-boot:run        # avvio locale, http://localhost:8080
-mvn test                   # 161 test; `mvn verify` aggiunge il gate JaCoCo (≥ 80% sui service)
+mvn test                   # 162 test; `mvn verify` aggiunge il gate JaCoCo (≥ 80% sui service)
 mvn -DskipTests package    # jar eseguibile target/amelilib-1.1.0.jar
 docker compose up --build  # API completa in container, health su /actuator/health
 ```
 
 ## 6. Stato del codice — nota critica
 
-Stato **🟢 API + Frontend v1.1.0 (tag `v1.1.0` su `develop`), fase v2.0 in corso — AM2 chiusa (S27–S29), AM3 in corso (TAM3.1–TAM3.3 completi in S30)**: backend **161 test** verdi (`mvn verify`, gate JaCoCo OK; la suite usa `app.auth.enabled=false` nella config di test, i test FE9/AM2/AM3 abilitano il filtro esplicitamente), frontend **56 test** verdi (Vitest + Testing Library), build `tsc && vite build` verde; `docker compose up --build` funzionante con health `UP`, SPA servita dallo stesso jar su `:8080` (same origin, zero CORS) e persistenza H2 file nel volume `library-data`. Defetti storici B-1…B-26 (tutti risolti, incluso B-26 della tabella `app_user`) in `PROGRESS.md` §2.
+Stato **🟢 API + Frontend v1.1.0 (tag `v1.1.0` su `develop`), fase v2.0 in corso — AM2 chiusa (S27–S29), AM3 chiusa (S30–S31)**: backend **162 test** verdi (`mvn verify`, gate JaCoCo OK; la suite usa `app.auth.enabled=false` nella config di test, i test FE9/AM2/AM3 abilitano il filtro esplicitamente), frontend **56 test** verdi (Vitest + Testing Library), build `tsc && vite build` verde; `docker compose up --build` funzionante con health `UP`, SPA servita dallo stesso jar su `:8080` (same origin, zero CORS) e persistenza nel volume `library-data` (engine da `data/amelilib-settings.json`). Multi-DB verificato E2E su H2/SQLite/PostgreSQL/MySQL (S31). Defetti storici B-1…B-28 (tutti risolti) in `PROGRESS.md` §2.
 
 ## 7. Convenzioni per chi sviluppa
 

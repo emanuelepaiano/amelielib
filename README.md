@@ -138,7 +138,8 @@ La scelta avviene a startup, in questo ordine di priorità:
 2. **File `data/amelilib-settings.json`** — scritto da `PUT /api/admin/settings`,
    letto all'avvio (fuori dal database di business; nel container vive nel volume
    `library-data`): `{"dbType": "postgres", "host": "db", "port": 5432, "name": "amelilib",
-   "username": "amelilib", "password": "…", "jdbcUrl": null}`.
+   "username": "amelilib", "password": "…", "jdbcUrl": "jdbc:postgresql://db:5432/amelilib"}`
+   (l'`jdbcUrl` è sempre derivato e salvato da `PUT /api/admin/settings`).
 3. **Profilo Spring attivo** — `application-h2.properties` (default),
    `application-sqlite.properties`, `application-postgres.properties`,
    `application-mysql.properties`.
@@ -243,7 +244,7 @@ curl -X PUT localhost:8080/api/admin/settings -H "Authorization: Bearer <token>"
 ## Test
 
 ```bash
-mvn test        # 161 test: unit (Mockito), slice (@DataJpaTest), integrazione (@SpringBootTest + MockMvc)
+mvn test        # 162 test: unit (Mockito), slice (@DataJpaTest), integrazione (@SpringBootTest + MockMvc)
 mvn verify      # aggiunge il report JaCoCo e il check ≥ 80% line coverage sui service
 ```
 

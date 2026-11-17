@@ -399,13 +399,15 @@ AM1 rename ──► AM2 ruoli/authz ──► AM3 multi-DB ──► AM4 impost
 - [x] **TAM3.1**: driver `org.xerial:sqlite-jdbc`, `org.postgresql:postgresql`, `com.mysql:mysql-connector-j` (runtime) nel `pom.xml`; profili `h2` (default) / `sqlite` / `postgres` / `mysql`; rimossa `spring.jpa.database-platform` hardcodata (dialetto auto-rilevato da Hibernate) ✅ S30 (commit `3092868`)
 - [x] **TAM3.2**: `data/amelilib-settings.json` — dbType + connessione (host/port/name/user/password o jdbcUrl), letto all'avvio e scritto al save; sovrascrivibile via env per Docker; la config resta sempre fuori dal DB di business ✅ S30 (`DbSettingsEnvironmentPostProcessor` + `DbSettingsService`; priorità env > file > profilo; dialetto SQLite via `hibernate-community-dialects`)
 - [x] **TAM3.3**: API `GET /api/admin/settings` / `PUT /api/admin/settings` (solo ADMIN; password mascherata nella risposta) ✅ S30
-- [ ] **TAM3.4**: verifica E2E su ogni engine: H2 default, SQLite file, PostgreSQL e MySQL (docker); persistenza dati tra restart; suite test invariata (H2 in-memory come test DB)
-- [ ] **TAM3.5**: doc — README (profili, env, procedura cambio DB) e AGENTS.md §2 (stack)
+- [x] **TAM3.4**: verifica E2E su ogni engine: H2 default, SQLite file, PostgreSQL e MySQL (docker); persistenza dati tra restart; suite test invariata (H2 in-memory come test DB) ✅ S31
+- [x] **TAM3.5**: doc — README (profili, env, procedura cambio DB) e AGENTS.md §2 (stack) ✅ S30–S31 (sezioni README/AGENTS scritte in S30; allineamento finale e conteggi in S31)
 
 **Criteri di accettazione**
-- [ ] L'app si avvia su ciascuno dei 4 engine con `/actuator/health` → UP e persistenza dati
-- [ ] Cambio config DB via API funzionante; switch engine = config + restart (documentato)
-- [ ] `mvn verify` verde
+- [x] L'app si avvia su ciascuno dei 4 engine con `/actuator/health` → UP e persistenza dati (S31: E2E H2/SQLite/PostgreSQL/MySQL, dati sopravvissuti al restart su tutti e 4)
+- [x] Cambio config DB via API funzionante; switch engine = config + restart (documentato) (S31: H2 → `PUT /api/admin/settings` postgres → restart → boot PostgreSQL; idem per MySQL)
+- [x] `mvn verify` verde (S31: 162 test, gate JaCoCo OK)
+
+> **Milestone AM3: CHIUSA** (S31, 2026-11-17: E2E verificato su tutti e 4 gli engine — H2 (default, file), SQLite (file settings), PostgreSQL e MySQL (Docker): in ogni caso health `UP`, scenario libro/iscritto/prestito/return, dati persistenti tra restart; switch engine via `PUT /api/admin/settings` + restart verificato per PG e MySQL; fix **B-28** (URL derivato nella risposta settings per file senza `jdbcUrl`); `mvn verify` 162 test verdi, gate JaCoCo OK; doc README/AGENTS allineate).
 
 **Dipendenze**: AM2. **Stima**: 2-3 sessioni.
 
@@ -466,7 +468,7 @@ AM1 rename ──► AM2 ruoli/authz ──► AM3 multi-DB ──► AM4 impost
 | FE10 i18n IT/EN ✅ | — | 2 sessioni | stringhe esternalizzate + selettore |
 | AM1 Rename Amelielib ⏳ | — | 1 sessione | brand rinominato, API/codice invariati |
 | AM2 Ruoli e autorizzazione ✅ | — | 2 sessioni | 403 per ruolo + CRUD utenti + cambio password + guard ultimo admin |
-| AM3 Multi-DB SQLite/PG/MySQL ⏳ | — | 2-3 sessioni | profili + settings ✅ (TAM3.4 E2E 4 engine + TAM3.5 doc rimasti) |
+| AM3 Multi-DB SQLite/PG/MySQL ✅ | B-28 | 2-3 sessioni | 4 engine E2E (H2/SQLite/PG/MySQL) + settings API + doc |
 | AM4 Pannello impostazioni+profilo ⏳ | — | 2-3 sessioni | UI per ruolo, tab Utenti/Database/Avanzate |
 | AM5 Backup + release v2.0.0 ⏳ | — | 1-2 sessioni | export/import + tag `v2.0.0` |
 
