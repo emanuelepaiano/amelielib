@@ -159,3 +159,87 @@ describe('SettingsPage (AM4, tab Utenti)', () => {
     expect(screen.getByText('Questa sezione è riservata agli Administrator.')).toBeInTheDocument()
   })
 })
+
+function settingsHandler(
+  overrides?: (url: string, init?: RequestInit) => { status: number; body?: unknown } | undefined
+) {
+  return (url: string, init?: RequestInit) => {
+    if (overrides) {
+      const r = overrides(url, init)
+      if (r) return r
+    }
+    if (url === '/api/admin/settings' && init?.method !== 'PUT') {
+      return { status: 200, body: { dbType: 'h2', jdbcUrl: 'jdbc:h2:file:./data/librarydb' } }
+    }
+    if (url === '/api/admin/settings' && init?.method === 'PUT') {
+      return {
+        status: 200,
+        body: {
+          dbType: 'postgres',
+          host: 'db.lab',
+          port: 5432,
+          name: 'lib',
+          username: 'u1',
+          password: '••••••',
+          jdbcUrl: 'jdbc:postgresql://db.lab:5432/lib'
+        }
+      }
+    }
+    if (url === '/api/admin/advanced') {
+      return { status: 200, body: { loanDays: 14 } }
+    }
+    return { status: 404, body: { message: 'Risorsa non trovata' } }
+  }
+}
+
+describe('SettingsPage (AM4, TAM4.3: tab Database e Avanzate)', () => {
+  it('RENDER la tab Database con l\'engine e l\'URL JDBC correnti (GET /api/admin/settings)', async () => {
+    mockFetch(settingsHandler())
+    renderSettings()
+
+    fireEvent.click(await screen.findByText('Database'))
+
+    // il select mostra l'engine salvato (h2) e l'URL JDBC di default è visibile
+    const select = await screen.findByRole('combobox')
+    await waitFor(() => expect(select).toHaveValue('h2'))
+    expect(screen.getByText('jdbc:h2:file:./data/librarydb')).toBeInTheDocument()
+  })
+
+  it('SALVA una configurazione postgres (PUT /api/admin/settings, password invariata se non inserita)', async () => {
+    const { calls } = mockFetch(settingsHandler())
+    renderSettings()
+
+    fireEvent.click(await screen.findByText('Database'))
+    fireEvent.change(await screen.findByRole('combobox'), { target: { value: 'postgres' } })
+    fireEvent.change(screen.getByLabelText('Host'), { target: { value: 'db.lab' } })
+    fireEvent.change(screen.getByLabelText('Porta'), { target: { value: '5432' } })
+    fireEvent.change(screen.getByLabelText('Nome database'), { target: { value: 'lib' } })
+    fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'u1' } })
+    fireEvent.click(screen.getByText('Salva'))
+
+    await waitFor(() => {
+      expect(calls.some(c => c.url === '/api/admin/settings' && c.init?.method === 'PUT')).toBe(true)
+    })
+    const body = JSON.parse(calls.find(c => c.init?.method === 'PUT')!.init!.body as string)
+    expect(body).toEqual({ dbType: 'postgres', host: 'db.lab', port: 5432, name: 'lib', username: 'u1' })
+    expect(await screen.findByText('Configurazione salvata')).toBeInTheDocument()
+  })
+
+  it('SALVA la durata predefinita del prestito (PUT /api/admin/advanced)', async () => {
+    const { calls } = mockFetch(settingsHandler())
+    renderSettings()
+
+    fireEvent.click(await screen.findByText('Avanzate'))
+    const input = (await screen.findByLabelText('Durata predefinita del prestito (giorni)')) as HTMLInputElement
+    await waitFor(() => expect(input.value).toBe('14'))
+    fireEvent.change(input, { target: { value: '21' } })
+    fireEvent.click(screen.getByText('Salva'))
+
+    await waitFor(() => {
+      expect(calls.some(c => c.url === '/api/admin/advanced' && c.init?.method === 'PUT')).toBe(true)
+    })
+    const body = JSON.parse(calls.find(c => c.init?.method === 'PUT')!.init!.body as string)
+    expect(body).toEqual({ loanDays: 21 })
+    expect(await screen.findByText('Impostazioni avanzate aggiornate')).toBeInTheDocument()
+  })
+})

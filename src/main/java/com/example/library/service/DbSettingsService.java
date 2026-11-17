@@ -90,8 +90,15 @@ public class DbSettingsService {
             if (username == null) {
                 throw new BusinessException("username è obbligatorio per postgres/mysql");
             }
+            // AM4 (TAM4.3): la risposta GET maschera la password; se il form non
+            // ne fornisce una nuova si mantiene quella già salvata nel file.
             if (password == null) {
-                throw new BusinessException("password è obbligatoria per postgres/mysql");
+                DbSettings saved = load();
+                if (saved != null && saved.password() != null && !saved.password().isBlank()) {
+                    password = saved.password();
+                } else {
+                    throw new BusinessException("password è obbligatoria per postgres/mysql");
+                }
             }
         } else {
             // h2/sqlite: database file-based, nessuna connessione server

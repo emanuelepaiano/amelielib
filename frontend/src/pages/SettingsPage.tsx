@@ -12,17 +12,26 @@ import { useToast } from '../lib/toast'
 import { fmtDate } from '../lib/format'
 import { useI18n } from '../i18n'
 import { useUsers, useUserMutations, USER_PAGE_SIZE, type User, type UserCreateReq, type UserUpdateReq } from '../hooks/use-users'
+import {
+  useDbSettings,
+  useSaveDbSettings,
+  useAdvanced,
+  useSaveAdvanced,
+  DB_TYPES,
+  type DbType,
+  type DbSettingsReq
+} from '../hooks/use-settings'
 import { Badge } from '../components/ui/badge'
 import { Button } from '../components/ui/button'
-import { CheckboxRow, Dialog, DialogBody, DialogFoot, DialogHead, Field } from '../components/ui/dialog'
+import { CheckboxRow, Dialog, DialogBody, DialogFoot, DialogHead, Field, FieldRow } from '../components/ui/dialog'
 import { EmptyRow, Table, TBody, Td, THead, Th, Tr } from '../components/ui/table'
 import { Pagination } from '../components/ui/pagination'
 import { Input } from '../components/ui/input'
 import { Select } from '../components/ui/select'
 import { IconPencil, IconPlus, IconSearch, IconTrash } from '../components/icons'
 
-/** AM4: tab della pagina Impostazioni. TAM4.3 aggiunge `database` e `avanzate`. */
-type SettingsTab = 'users'
+/** AM4 (TAM4.3): tab della pagina Impostazioni. */
+type SettingsTab = 'users' | 'database' | 'advanced'
 
 type UserRole = 'ADMIN' | 'OPERATOR'
 
@@ -98,18 +107,11 @@ export function SettingsPage() {
 
   return (
     <div className="rounded-card border border-line bg-card shadow-card">
-      {/* Tab (TAM4.3: + Database e Avanzate) */}
+      {/* TAM4.3: tab Utenti / Database / Avanzate */}
       <div className="flex gap-1 border-b border-line px-[18px] pt-2">
-        <button
-          type="button"
-          onClick={() => setTab('users')}
-          className={cn(
-            '-mb-px border-b-2 px-3 py-2 text-[13px] font-medium',
-            tab === 'users' ? 'border-primary font-semibold text-primary' : 'border-transparent text-muted hover:text-fg'
-          )}
-        >
-          {t('settings.tabUsers')}
-        </button>
+        <TabButton active={tab === 'users'} onClick={() => setTab('users')} label={t('settings.tabUsers')} />
+        <TabButton active={tab === 'database'} onClick={() => setTab('database')} label={t('settings.tabDatabase')} />
+        <TabButton active={tab === 'advanced'} onClick={() => setTab('advanced')} label={t('settings.tabAdvanced')} />
       </div>
 
       {tab === 'users' ? (
@@ -130,7 +132,11 @@ export function SettingsPage() {
           onEdit={user => setEditor({ mode: 'edit', user })}
           onDelete={user => setDeleting(user)}
         />
-      ) : null}
+      ) : tab === 'database' ? (
+        <DatabaseTab />
+      ) : (
+        <AdvancedTab />
+      )}
 
       {/* Dialog create/edit */}
       <Dialog open={editor !== null} onClose={() => setEditor(null)}>
@@ -406,6 +412,225 @@ function UsersTable({
         onPage={onPage}
       />
     </>
+  )
+}
+
+/** Pulsante tab (stesso stile delle tab della pagina Impostazioni). */
+function TabButton({ active, onClick, label }: { active: boolean; onClick: () => void; label: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        '-mb-px border-b-2 px-3 py-2 text-[13px] font-medium',
+        active ? 'border-primary font-semibold text-primary' : 'border-transparent text-muted hover:text-fg'
+      )}
+    >
+      {label}
+    </button>
+  )
+}
+
+/** 403 (ruolo cambiato lato API) → toast + redirect alla dashboard (pattern TAM4.1). */
+function useForbiddenRedirect(isError: boolean, error: unknown) {
+  const { toast } = useToast()
+  const { t } = useI18n()
+  const navigate = useNavigate()
+  const erroredRef = useRef(false)
+  useEffect(() => {
+    if (isError) {
+      if (!erroredRef.current) {
+        const err = error as ApiError | undefined
+        if (err?.status === 403) {
+          toast(t('settings.forbiddenTitle'), t('settings.forbiddenMsg'), 'error')
+          navigate('/', { replace: true })
+        } else {
+          toast(t('common.error'), err?.message ?? t('common.unexpected'), 'error')
+        }
+        erroredRef.current = true
+      }
+    } else {
+      erroredRef.current = false
+    }
+  }, [isError, error, toast, t, navigate])
+}
+
+/**
+ * TAM4.3: tab **Database** — scelta dell'engine (H2/SQLite/Postgres/MySQL) e
+ * campi di connessione, salvati in `PUT /api/admin/settings`. Il nuovo engine
+ * è attivo dopo il riavvio (avviso visibile). La password torna da GET già
+ * mascherata: se non ne inserisci una nuova resta invariata (l'API la mantiene).
+ */
+function DatabaseTab() {
+  const { t } = useI18n()
+  const { toast } = useToast()
+  const { data, isPending, isError, error } = useDbSettings()
+  const save = useSaveDbSettings()
+  useForbiddenRedirect(isError, error)
+
+  const [dbType, setDbType] = useState<DbType>('h2')
+  const [host, setHost] = useState('')
+  const [port, setPort] = useState('')
+  const [name, setName] = useState('')
+  const [username, setUsername] = useState('')
+  const [password, setPassword] = useState('')
+  const loaded = useRef(false)
+
+  // Popola il form una sola volta quando arrivano i dati (mai la password: la API la maschera)
+  useEffect(() => {
+    if (!data || loaded.current) return
+    loaded.current = true
+    setDbType((data.dbType as DbType) ?? 'h2')
+    setHost(data.host ?? '')
+    setPort(data.port != null ? String(data.port) : '')
+    setName(data.name ?? '')
+    setUsername(data.username ?? '')
+  }, [data])
+
+  const isServer = dbType === 'postgres' || dbType === 'mysql'
+
+  function submit() {
+    if (isServer && (!name.trim() || !username.trim())) {
+      toast(t('settings.db.missingTitle'), t('settings.db.missingMsg'), 'error')
+      return
+    }
+    const req: DbSettingsReq = { dbType }
+    if (isServer) {
+      req.host = host.trim() || undefined
+      req.port = port.trim() ? Number(port) : undefined
+      req.name = name.trim()
+      req.username = username.trim()
+      req.password = password.trim() || undefined
+    }
+    save.mutate(req, {
+      onSuccess: () => toast(t('settings.db.savedToast'), t('settings.db.savedMsg')),
+      onError: e => toast(t('common.error'), e instanceof ApiError ? e.message : errMsg(e, t('common.unexpected')), 'error')
+    })
+  }
+
+  if (isPending) {
+    return <p className="px-[18px] py-5 text-[13px] text-muted">{t('common.loading')}</p>
+  }
+
+  return (
+    <div className="px-[18px] py-5">
+      <div className="max-w-[560px]">
+        <Field label={t('settings.db.engine')} hint={t('settings.db.engineHint')}>
+          <Select value={dbType} onChange={e => setDbType(e.target.value as DbType)}>
+            {DB_TYPES.map(db => (
+              <option key={db} value={db}>
+                {db}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        {isServer ? (
+          <>
+            <FieldRow>
+              <Field label={t('settings.db.host')}>
+                <Input value={host} onChange={e => setHost(e.target.value)} aria-label={t('settings.db.host')} />
+              </Field>
+              <Field label={t('settings.db.port')}>
+                <Input
+                  type="number"
+                  value={port}
+                  onChange={e => setPort(e.target.value)}
+                  aria-label={t('settings.db.port')}
+                />
+              </Field>
+            </FieldRow>
+            <Field label={t('settings.db.name')} required>
+              <Input value={name} onChange={e => setName(e.target.value)} aria-label={t('settings.db.name')} />
+            </Field>
+            <FieldRow>
+              <Field label={t('settings.db.username')} required>
+                <Input
+                  value={username}
+                  onChange={e => setUsername(e.target.value)}
+                  aria-label={t('settings.db.username')}
+                />
+              </Field>
+              <Field label={t('settings.db.password')} hint={t('settings.db.passwordHint')}>
+                <Input
+                  type="password"
+                  value={password}
+                  onChange={e => setPassword(e.target.value)}
+                  aria-label={t('settings.db.password')}
+                />
+              </Field>
+            </FieldRow>
+          </>
+        ) : (
+          <Field label={t('settings.db.jdbcUrl')} hint={t('settings.db.jdbcUrlHint')}>
+            <div className="mono rounded-lg border border-line bg-bg px-3 py-2 text-[12.5px] text-muted">
+              {data?.jdbcUrl ?? '—'}
+            </div>
+          </Field>
+        )}
+        <div className="mt-1 flex flex-wrap items-center gap-3">
+          <Button disabled={save.isPending} onClick={submit}>
+            {t('settings.db.save')}
+          </Button>
+          <span className="text-[11.5px] text-muted">{t('settings.db.restartWarning')}</span>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * TAM4.3: tab **Avanzate** — durata predefinita del prestito in giorni
+ * (`PUT /api/admin/advanced`). Si applica ai check-out senza scadenza esplicita.
+ */
+function AdvancedTab() {
+  const { t } = useI18n()
+  const { toast } = useToast()
+  const { data, isPending, isError, error } = useAdvanced()
+  const save = useSaveAdvanced()
+  useForbiddenRedirect(isError, error)
+
+  const [days, setDays] = useState('')
+  const loaded = useRef(false)
+
+  useEffect(() => {
+    if (!data || loaded.current) return
+    loaded.current = true
+    setDays(String(data.loanDays ?? 14))
+  }, [data])
+
+  function submit() {
+    const n = Number(days)
+    if (!days.trim() || !Number.isInteger(n) || n < 1) {
+      toast(t('settings.adv.missingTitle'), t('settings.adv.missingMsg'), 'error')
+      return
+    }
+    save.mutate({ loanDays: n }, {
+      onSuccess: () => toast(t('settings.adv.savedToast'), t('settings.adv.savedMsg')),
+      onError: e => toast(t('common.error'), e instanceof ApiError ? e.message : errMsg(e, t('common.unexpected')), 'error')
+    })
+  }
+
+  if (isPending) {
+    return <p className="px-[18px] py-5 text-[13px] text-muted">{t('common.loading')}</p>
+  }
+
+  return (
+    <div className="px-[18px] py-5">
+      <div className="max-w-[320px]">
+        <Field label={t('settings.adv.loanDays')} hint={t('settings.adv.hint')}>
+          <Input
+            type="number"
+            min={1}
+            value={days}
+            onChange={e => setDays(e.target.value)}
+            aria-label={t('settings.adv.loanDays')}
+          />
+        </Field>
+        <Button disabled={save.isPending} onClick={submit}>
+          {t('settings.adv.save')}
+        </Button>
+      </div>
+    </div>
   )
 }
 

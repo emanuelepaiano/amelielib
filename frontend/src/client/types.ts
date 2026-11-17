@@ -96,6 +96,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/advanced": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Impostazioni avanzate correnti
+         * @description Durata predefinita del prestito in giorni (default 14). Solo Administrator.
+         */
+        get: operations["get"];
+        /**
+         * Aggiorna le impostazioni avanzate
+         * @description body: loanDays (≥ 1). Solo Administrator; il nuovo valore è attivo per i check-out senza scadenza esplicita.
+         */
+        put: operations["put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/members": {
         parameters: {
             query?: never;
@@ -135,7 +159,7 @@ export interface paths {
         put?: never;
         /**
          * Check-out (crea un prestito)
-         * @description body: bookId e memberId obbligatori; checkoutDate di default oggi, dueDate di default oggi+14 giorni. FE7: prestito consentito finché i prestiti attivi sono < copie del libro; il libro resta CHECKED_OUT solo se nessuna copia è disponibile. 404 se libro/iscritto assenti, 400 se iscritto inattivo o senza copie disponibili.
+         * @description body: bookId e memberId obbligatori; checkoutDate di default oggi, dueDate di default oggi + durata predefinita del prestito (configurabile via /api/admin/advanced, default 14 giorni). FE7: prestito consentito finché i prestiti attivi sono < copie del libro; il libro resta CHECKED_OUT solo se nessuna copia è disponibile. 404 se libro/iscritto assenti, 400 se iscritto inattivo o senza copie disponibili.
          */
         post: operations["createLoan"];
         delete?: never;
@@ -402,6 +426,14 @@ export interface components {
             password?: string;
             jdbcUrl?: string;
         };
+        AdvancedSettingsRequest: {
+            /** Format: int32 */
+            loanDays: number;
+        };
+        AdvancedSettingsResponse: {
+            /** Format: int32 */
+            loanDays?: number;
+        };
         LoanRequest: {
             /** Format: int64 */
             bookId: number;
@@ -457,14 +489,14 @@ export interface components {
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
+            number?: number;
+            first?: boolean;
+            last?: boolean;
+            /** Format: int32 */
             size?: number;
             content?: components["schemas"]["MemberResponse"][];
             /** Format: int32 */
-            number?: number;
-            /** Format: int32 */
             numberOfElements?: number;
-            first?: boolean;
-            last?: boolean;
             sort?: components["schemas"]["SortObject"][];
             pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
@@ -472,13 +504,13 @@ export interface components {
         PageableObject: {
             /** Format: int64 */
             offset?: number;
+            paged?: boolean;
+            unpaged?: boolean;
             sort?: components["schemas"]["SortObject"][];
             /** Format: int32 */
             pageNumber?: number;
             /** Format: int32 */
             pageSize?: number;
-            paged?: boolean;
-            unpaged?: boolean;
         };
         SortObject: {
             direction?: string;
@@ -493,14 +525,14 @@ export interface components {
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
+            number?: number;
+            first?: boolean;
+            last?: boolean;
+            /** Format: int32 */
             size?: number;
             content?: components["schemas"]["LoanResponse"][];
             /** Format: int32 */
-            number?: number;
-            /** Format: int32 */
             numberOfElements?: number;
-            first?: boolean;
-            last?: boolean;
             sort?: components["schemas"]["SortObject"][];
             pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
@@ -511,14 +543,14 @@ export interface components {
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
+            number?: number;
+            first?: boolean;
+            last?: boolean;
+            /** Format: int32 */
             size?: number;
             content?: components["schemas"]["BookResponse"][];
             /** Format: int32 */
-            number?: number;
-            /** Format: int32 */
             numberOfElements?: number;
-            first?: boolean;
-            last?: boolean;
             sort?: components["schemas"]["SortObject"][];
             pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
@@ -529,14 +561,14 @@ export interface components {
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
+            number?: number;
+            first?: boolean;
+            last?: boolean;
+            /** Format: int32 */
             size?: number;
             content?: components["schemas"]["UserResponse"][];
             /** Format: int32 */
-            number?: number;
-            /** Format: int32 */
             numberOfElements?: number;
-            first?: boolean;
-            last?: boolean;
             sort?: components["schemas"]["SortObject"][];
             pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
@@ -772,6 +804,50 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["DbSettingsResponse"];
+                };
+            };
+        };
+    };
+    get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AdvancedSettingsResponse"];
+                };
+            };
+        };
+    };
+    put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdvancedSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AdvancedSettingsResponse"];
                 };
             };
         };
