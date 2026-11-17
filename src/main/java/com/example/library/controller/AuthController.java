@@ -2,6 +2,7 @@ package com.example.library.controller;
 
 import com.example.library.config.AuthFilter;
 import com.example.library.dto.AuthRequest;
+import com.example.library.dto.ChangePasswordRequest;
 import com.example.library.dto.LoginResponse;
 import com.example.library.service.AuthService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -44,5 +45,17 @@ public class AuthController {
             @RequestHeader(value = "Authorization", required = false) String authorization) {
         authService.logout(AuthFilter.tokenFrom(authorization));
         return ResponseEntity.noContent().build();
+    }
+
+    // AM2 (TAM2.3): cambio password propria (richiede il token del chiamante)
+    @Operation(summary = "Cambia la password",
+            description = "Richiede il token dell'header `Authorization: Bearer <token>`. oldPassword errata → 401. Al successo invalida gli altri token dell'utente: il token corrente resta valido.")
+    @PostMapping("/password")
+    public ResponseEntity<Void> changePassword(
+            @Valid @RequestBody ChangePasswordRequest request,
+            @RequestHeader(value = "Authorization", required = false) String authorization) {
+        authService.changePassword(AuthFilter.tokenFrom(authorization),
+                request.oldPassword(), request.newPassword());
+        return ResponseEntity.ok().build();
     }
 }

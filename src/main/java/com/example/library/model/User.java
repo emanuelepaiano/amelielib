@@ -36,6 +36,9 @@ public class User {
     @Column(nullable = false)
     private Role role;
 
+    // AM2 (TAM2.4): stato attivo dell'utente. NULL per le righe pre-AM2 → letta come true
+    private Boolean active = true;
+
     private LocalDateTime createdAt;
 
     public User() {}
@@ -62,6 +65,10 @@ public class User {
 
     public Role getRole() { return role; }
     public void setRole(Role role) { this.role = role; }
+
+    // AM2 (TAM2.4): le righe pre-AM2 con NULL restano attive
+    public boolean isActive() { return active == null || active; }
+    public void setActive(Boolean active) { this.active = active; }
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }

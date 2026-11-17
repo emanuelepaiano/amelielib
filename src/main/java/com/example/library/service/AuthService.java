@@ -48,6 +48,10 @@ public class AuthService {
         if (!PasswordHasher.matches(password, user.getSalt(), user.getPasswordHash())) {
             throw new UnauthorizedException("Credenziali non valide");
         }
+        // AM2 (TAM2.4): un utente disattivato non può più autenticarsi
+        if (!user.isActive()) {
+            throw new UnauthorizedException("Utente disattivato");
+        }
         evictExpired();
         Instant now = Instant.now();
         Instant expiry = now.plus(TOKEN_TTL);
@@ -62,6 +66,36 @@ public class AuthService {
         if (token != null) {
             tokens.remove(token);
         }
+    }
+
+    /**
+     * AM2 (TAM2.3): cambia la password dell'utente del token.
+     * Token non valido → 401; vecchia password errata → 401.
+     * Invalida tutti gli altri token dell'utente (il corrente resta valido).
+     */
+    public void changePassword(String token, String oldPassword, String newPassword) {
+        AuthenticatedUser session = validate(token)
+                .orElseThrow(() -> new UnauthorizedException("Non autenticato: token assente o non valido"));
+        User user = userRepository.findByUsername(session.username())
+                .orElseThrow(() -> new UnauthorizedException("Non autenticato"));
+        if (!PasswordHasher.matches(oldPassword, user.getSalt(), user.getPasswordHash())) {
+            throw new UnauthorizedException("Password attuale non corretta");
+        }
+        String salt = PasswordHasher.randomSalt();
+        user.setSalt(salt);
+        user.setPasswordHash(PasswordHasher.hash(newPassword, salt));
+        userRepository.save(user);
+        invalidateTokensForUser(session.username(), token);
+    }
+
+    /**
+     * AM2: invalida tutti i token in memoria dell'utente (cambio ruolo,
+     * disattivazione, reset password o delezione). Con {@code keepToken} il
+     * token indicato resta valido (cambio password propria, TAM2.3).
+     */
+    public void invalidateTokensForUser(String username, String keepToken) {
+        tokens.entrySet().removeIf(e ->
+                !e.getKey().equals(keepToken) && e.getValue().username().equals(username));
     }
 
     /** Restituisce l'utente del token se valido e non scaduto, altrimenti vuoto. */
