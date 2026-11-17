@@ -1,5 +1,6 @@
 package com.example.library.controller;
 
+import com.example.library.dto.LoanExtendRequest;
 import com.example.library.dto.LoanRequest;
 import com.example.library.dto.LoanResponse;
 import com.example.library.model.LoanStatus;
@@ -63,4 +64,13 @@ public class LoanController {
         return ResponseEntity.ok(loanService.returnLoan(id));
     }
 
+    // POST /api/loans/{id}/extend - LE1: estende un prestito attivo a una nuova scadenza
+    @Operation(summary = "Estensione del prestito",
+            description = "body: dueDate (nuova data di scadenza, YYYY-MM-DD). Solo per prestiti PENDING non scaduti; "
+                    + "la nuova data deve essere successiva a quella attuale → 400 altrimenti. 404 se il prestito è assente.")
+    @PostMapping("/{id}/extend")
+    public ResponseEntity<LoanResponse> extendLoan(
+            @PathVariable Long id, @Valid @RequestBody LoanExtendRequest request) {
+        return ResponseEntity.ok(loanService.extend(id, request.dueDate()));
+    }
 }

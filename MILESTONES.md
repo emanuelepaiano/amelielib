@@ -443,6 +443,21 @@ AM1 rename ──► AM2 ruoli/authz ──► AM3 multi-DB ──► AM4 impost
 
 **Dipendenze**: FE9 (auth). **Stima**: 1-2 sessioni.
 
+### LE1 — Estensione del prestito (fuori roadmap originale, richiesta in S39)
+
+**Obiettivo**: l'operatore può estendere la data di scadenza di un prestito ancora attivo, senza bisogno di renderlo e ricrearlo.
+
+**Decisione di design (S39)**: nuovo endpoint `POST /api/loans/{id}/extend` con body `dueDate` obbligatoria; vincoli: solo prestiti `PENDING` (400 se già restituito), prestito non scaduto (400 se `dueDate < oggi`), nuova data successiva all'attuale (400); lo stato del libro non cambia (la copia resta in prestito fino al return). Nessun nuovo campo su `Loan`.
+
+- [x] **TLE1.1** (backend): `POST /api/loans/{id}/extend` — `dto/LoanExtendRequest` (`dueDate` `@NotNull`), `LoanService.extend` (404 assente, 400 già restituito / scaduto / data non successiva), `@Operation` springdoc + README ✅ S39
+- [x] **TLE1.2** (frontend): pulsante **Estendi** sulle righe `PENDING` di Prestiti + dialog con la nuova data (preimpostata con la scadenza attuale), toast di conferma/errore, hook `use-loans` (mutazione `extend`), i18n it/en, tipi client rigenerati da `/v3/api-docs` ✅ S39
+- [x] **TLE1.3**: test — backend 5 test di integrazione (200 con nuova scadenza, 400 già restituito, 400 scaduto, 400 data non successiva, 400 Bean Validation), frontend 2 test (estensione con toast, 400 con toast + dialog aperto) ✅ S39
+
+**Criteri di accettazione**
+- [x] Estensione funzionante via API e UI; i 4 casi 400 e il 404 sono verificati dai test (S39: `mvn verify` 195 test, `npm test` 83 + build verdi)
+
+**Dipendenze**: nessuna (FE2). **Stima**: 1 sessione.
+
 ### AM5 — Backup import/export e release v2.0
 
 **Obiettivo**: i dati si esportano/importano (anche per la migrazione tra engine di DB); release `v2.0.0`.
@@ -487,6 +502,7 @@ AM1 rename ──► AM2 ruoli/authz ──► AM3 multi-DB ──► AM4 impost
 | AM3 Multi-DB SQLite/PG/MySQL ✅ | B-28 | 2-3 sessioni | 4 engine E2E (H2/SQLite/PG/MySQL) + settings API + doc |
 | AM4 Pannello impostazioni+profilo ✅ | — | 2-3 sessioni | UI per ruolo, tab Utenti/Database/Avanzate |
 | AV1 Avatar utente ✅ | — | 1-2 sessioni | avatar opzionale per utente (self-service) |
+| LE1 Estensione prestito ✅ | — | 1 sessione | `POST /api/loans/{id}/extend` + dialog Estendi in Prestiti |
 | AM5 Backup + release v2.0.0 ⏳ | — | 1-2 sessioni | export/import + tag `v2.0.0` |
 
 **Totale: 6-9 sessioni (M0–M5, chiuse) + 5 sessioni per la fase Frontend (S13–S17, completata) + ~8-9 sessioni per la fase v1.1 (FE6–FE10, pianificata in S18) → chiusura con tag `v1.1.0`.**

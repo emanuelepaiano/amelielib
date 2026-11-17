@@ -212,6 +212,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/loans/{id}/extend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Estensione del prestito
+         * @description body: dueDate (nuova data di scadenza, YYYY-MM-DD). Solo per prestiti PENDING non scaduti; la nuova data deve essere successiva a quella attuale → 400 altrimenti. 404 se il prestito è assente.
+         */
+        post: operations["extendLoan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/books": {
         parameters: {
             query?: never;
@@ -508,6 +528,10 @@ export interface components {
             status?: "PENDING" | "RETURNED";
             overdue?: boolean;
         };
+        LoanExtendRequest: {
+            /** Format: date */
+            dueDate: string;
+        };
         ChangePasswordRequest: {
             oldPassword: string;
             newPassword: string;
@@ -531,19 +555,19 @@ export interface components {
             role: "ADMIN" | "OPERATOR";
         };
         PageMemberResponse: {
-            /** Format: int64 */
-            totalElements?: number;
             /** Format: int32 */
             totalPages?: number;
-            /** Format: int32 */
-            number?: number;
+            /** Format: int64 */
+            totalElements?: number;
             first?: boolean;
             last?: boolean;
             /** Format: int32 */
+            numberOfElements?: number;
+            /** Format: int32 */
+            number?: number;
+            /** Format: int32 */
             size?: number;
             content?: components["schemas"]["MemberResponse"][];
-            /** Format: int32 */
-            numberOfElements?: number;
             sort?: components["schemas"]["SortObject"][];
             pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
@@ -567,37 +591,37 @@ export interface components {
             ignoreCase?: boolean;
         };
         PageLoanResponse: {
-            /** Format: int64 */
-            totalElements?: number;
             /** Format: int32 */
             totalPages?: number;
-            /** Format: int32 */
-            number?: number;
+            /** Format: int64 */
+            totalElements?: number;
             first?: boolean;
             last?: boolean;
             /** Format: int32 */
+            numberOfElements?: number;
+            /** Format: int32 */
+            number?: number;
+            /** Format: int32 */
             size?: number;
             content?: components["schemas"]["LoanResponse"][];
-            /** Format: int32 */
-            numberOfElements?: number;
             sort?: components["schemas"]["SortObject"][];
             pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
         PageBookResponse: {
-            /** Format: int64 */
-            totalElements?: number;
             /** Format: int32 */
             totalPages?: number;
-            /** Format: int32 */
-            number?: number;
+            /** Format: int64 */
+            totalElements?: number;
             first?: boolean;
             last?: boolean;
             /** Format: int32 */
+            numberOfElements?: number;
+            /** Format: int32 */
+            number?: number;
+            /** Format: int32 */
             size?: number;
             content?: components["schemas"]["BookResponse"][];
-            /** Format: int32 */
-            numberOfElements?: number;
             sort?: components["schemas"]["SortObject"][];
             pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
@@ -609,19 +633,19 @@ export interface components {
             avatar?: string;
         };
         PageUserResponse: {
-            /** Format: int64 */
-            totalElements?: number;
             /** Format: int32 */
             totalPages?: number;
-            /** Format: int32 */
-            number?: number;
+            /** Format: int64 */
+            totalElements?: number;
             first?: boolean;
             last?: boolean;
             /** Format: int32 */
+            numberOfElements?: number;
+            /** Format: int32 */
+            number?: number;
+            /** Format: int32 */
             size?: number;
             content?: components["schemas"]["UserResponse"][];
-            /** Format: int32 */
-            numberOfElements?: number;
             sort?: components["schemas"]["SortObject"][];
             pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
@@ -1061,6 +1085,32 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LoanResponse"];
+                };
+            };
+        };
+    };
+    extendLoan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoanExtendRequest"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {

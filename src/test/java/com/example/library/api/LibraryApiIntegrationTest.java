@@ -139,7 +139,9 @@ class LibraryApiIntegrationTest {
         assertThat(byStatus.get("content").get(0).get("title").asText()).isEqualTo(u + " Dune2");
 
         // filtro solo per stato: include almeno il libro creato qui
-        JsonNode onlyStatus = getJson("/api/books?status=CHECKED_OUT");
+        // (size ampio: altri test della stessa esecuzione creano prestiti →
+        //  altri libri CHECKED_OUT, il libro di questo test non è garantito in pagina 1)
+        JsonNode onlyStatus = getJson("/api/books?status=CHECKED_OUT&size=100");
         List<String> titles = new java.util.ArrayList<>();
         onlyStatus.get("content").forEach(n -> titles.add(n.get("title").asText()));
         assertThat(titles).contains(u + " Dune2");
@@ -602,5 +604,91 @@ class LibraryApiIntegrationTest {
 
         JsonNode after = getJson("/api/admin/users?q=admin");
         assertThat(after.get("content").get(0).get("role").asText()).isEqualTo("ADMIN");
+    }
+
+    // ---- LE1: estensione del prestito (POST /api/loans/{id}/extend) ----
+
+    @Test
+    void extend_prestitoAttivo_200ConNuovaScadenza() throws Exception {
+        long bookId = createBook(unique("E1"), "AVAILABLE");
+        long memberId = createMember("Ester", "Esteso", null);
+        long loanId = createLoan(bookId, memberId, TODAY, TODAY.plusDays(14));
+
+        mockMvc.perform(post("/api/loans/" + loanId + "/extend")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"dueDate\":\"" + TODAY.plusDays(21) + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dueDate").value(TODAY.plusDays(21).toString()))
+                .andExpect(jsonPath("$.status").value("PENDING"));
+
+        JsonNode loan = getJson("/api/loans/" + loanId);
+        assertThat(loan.get("dueDate").asText()).isEqualTo(TODAY.plusDays(21).toString());
+        assertThat(loan.get("overdue").asBoolean()).isFalse();
+    }
+
+    @Test
+    void extend_prestitoGiàRestituito_400() throws Exception {
+        long bookId = createBook(unique("E2"), "AVAILABLE");
+        long memberId = createMember("Ester", "Ritorno", null);
+        long loanId = createLoan(bookId, memberId, TODAY, TODAY.plusDays(14));
+        mockMvc.perform(post("/api/loans/" + loanId + "/return")).andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/loans/" + loanId + "/extend")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"dueDate\":\"" + TODAY.plusDays(30) + "\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(
+                        "Solo i prestiti attivi (in attesa di restituzione) possono essere estesi."));
+    }
+
+    @Test
+    void extend_prestitoScaduto_400() throws Exception {
+        long bookId = createBook(unique("E3"), "AVAILABLE");
+        long memberId = createMember("Ester", "Scaduta", null);
+        long loanId = createLoan(bookId, memberId, TODAY.minusDays(30), TODAY.minusDays(16));
+
+        mockMvc.perform(post("/api/loans/" + loanId + "/extend")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"dueDate\":\"" + TODAY.plusDays(5) + "\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Non è possibile estendere un prestito già scaduto."));
+    }
+
+    @Test
+    void extend_conNuovaDataNonSuccessiva_400() throws Exception {
+        long bookId = createBook(unique("E4"), "AVAILABLE");
+        long memberId = createMember("Ester", "Brevi", null);
+        long loanId = createLoan(bookId, memberId, TODAY, TODAY.plusDays(14));
+
+        // stessa data → 400
+        mockMvc.perform(post("/api/loans/" + loanId + "/extend")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"dueDate\":\"" + TODAY.plusDays(14) + "\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(
+                        "La nuova data di scadenza deve essere successiva a quella attuale."));
+
+        // data precedente → 400
+        mockMvc.perform(post("/api/loans/" + loanId + "/extend")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"dueDate\":\"" + TODAY.plusDays(7) + "\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(
+                        "La nuova data di scadenza deve essere successiva a quella attuale."));
+    }
+
+    @Test
+    void extend_conBodyInvalido_400BeanValidation() throws Exception {
+        long bookId = createBook(unique("E5"), "AVAILABLE");
+        long memberId = createMember("Ester", "Vuota", null);
+        long loanId = createLoan(bookId, memberId, TODAY, TODAY.plusDays(14));
+
+        mockMvc.perform(post("/api/loans/" + loanId + "/extend")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value(
+                        "Dati di richiesta non validi: dueDate (dueDate è obbligatoria)"));
     }
 }
