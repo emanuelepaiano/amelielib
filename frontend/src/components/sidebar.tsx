@@ -14,6 +14,8 @@ import { IconBook, IconDashboard, IconLibrary, IconRepeat, IconSettings, IconUse
  * Voci di navigazione: `label` è una chiave i18n (FE10), tradotta al render.
  * AM4 (TAM4.1): `adminOnly` restringe la voce al ruolo Administrator
  * (nessun `adminOnly` = visibile a tutti i ruoli).
+ * `section` separa il menu principale dalla zona utente in basso
+ * (Profilo/Impostazioni sopra il footer, con separatore in alto).
  */
 export interface NavItem {
   to: string
@@ -21,16 +23,17 @@ export interface NavItem {
   icon: ComponentType<{ className?: string }>
   end: boolean
   adminOnly?: boolean
+  section?: 'main' | 'user'
 }
 
 export const NAV_ITEMS: NavItem[] = [
-  { to: '/', label: 'nav.dashboard', icon: IconDashboard, end: true },
-  { to: '/libri', label: 'nav.books', icon: IconBook, end: false },
-  { to: '/iscritti', label: 'nav.members', icon: IconUsers, end: false },
-  { to: '/prestiti', label: 'nav.loans', icon: IconRepeat, end: false },
-  // AM4 (TAM4.4): Profilo visibile a tutti i ruoli (cambio password)
-  { to: '/profilo', label: 'nav.profile', icon: IconUser, end: false },
-  { to: '/impostazioni', label: 'nav.settings', icon: IconSettings, end: false, adminOnly: true }
+  { to: '/', label: 'nav.dashboard', icon: IconDashboard, end: true, section: 'main' },
+  { to: '/libri', label: 'nav.books', icon: IconBook, end: false, section: 'main' },
+  { to: '/iscritti', label: 'nav.members', icon: IconUsers, end: false, section: 'main' },
+  { to: '/prestiti', label: 'nav.loans', icon: IconRepeat, end: false, section: 'main' },
+  // Zona utente in basso (S36): Profilo visibile a tutti i ruoli (cambio password)
+  { to: '/profilo', label: 'nav.profile', icon: IconUser, end: false, section: 'user' },
+  { to: '/impostazioni', label: 'nav.settings', icon: IconSettings, end: false, adminOnly: true, section: 'user' }
 ]
 
 /** Voci visibili per il ruolo della sessione corrente (AM4, TAM4.1). */
@@ -63,6 +66,8 @@ export function Sidebar() {
     '/prestiti': loans.data?.totalElements
   }
   const items = visibleNavItems(session?.role)
+  const mainItems = items.filter(item => item.section !== 'user')
+  const userItems = items.filter(item => item.section === 'user')
 
   function onLogout() {
     logout.mutate(undefined, {
@@ -86,10 +91,17 @@ export function Sidebar() {
         <div className="hidden side:block px-2.5 pb-2 pt-1.5 text-[11px] uppercase tracking-[0.06em] text-faint">
           {t('common.menu')}
         </div>
-        {items.map(item => (
+        {mainItems.map(item => (
           <NavRow key={item.to} {...item} count={counts[item.to]} />
         ))}
       </nav>
+
+      {/* Zona utente (S36): Profilo/Impostazioni sopra il footer, separatore in alto. */}
+      <div className="border-t border-line px-2.5 py-2 mob:px-2 mob:py-2">
+        {userItems.map(item => (
+          <NavRow key={item.to} {...item} secondary />
+        ))}
+      </div>
 
       <div className="hidden side:block border-t border-line px-3 py-3">
         <div className="flex items-center gap-2.5">
@@ -122,8 +134,9 @@ function NavRow({
   label,
   icon: Icon,
   end,
-  count
-}: NavItem & { count?: number }) {
+  count,
+  secondary
+}: NavItem & { count?: number; secondary?: boolean }) {
   const { t } = useI18n()
   return (
     <NavLink
@@ -132,6 +145,7 @@ function NavRow({
       className={({ isActive }) =>
         cn(
           'mb-0.5 flex w-full items-center justify-center gap-2.5 rounded-lg px-2.5 py-2 text-[13.5px] font-medium text-fg hover:bg-hover',
+          secondary && 'py-1.5 text-[12.5px] text-faint hover:text-fg',
           'side:justify-start',
           isActive && 'bg-primary-soft font-semibold text-primary-hover'
         )
@@ -139,7 +153,7 @@ function NavRow({
     >
       {({ isActive }) => (
         <>
-          <Icon className={cn('shrink-0', isActive ? 'text-primary' : 'text-muted')} />
+          <Icon className={cn('shrink-0', secondary && !isActive ? 'text-faint' : isActive ? 'text-primary' : 'text-muted')} />
           <span className="hidden side:inline">{t(label)}</span>
           {count !== undefined && (
             <span
