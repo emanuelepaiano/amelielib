@@ -7,6 +7,7 @@
    Il tema scuro è attivato con data-theme="dark" sull'elemento <html>.
    ===================================================================== */
 :root {
+  color-scheme: light;
   --bg: #f8fafc;
   --card: #ffffff;
   --border: #e2e8f0;
@@ -32,6 +33,7 @@
   --shadow-lg: 0 10px 30px rgb(15 23 42 / .18);
 }
 [data-theme='dark'] {
+  color-scheme: dark; /* controlli nativi (icona date picker, scrollbar) in tema scuro */
   --bg: #0b1220;
   --card: #121c30;
   --border: #24324c;
