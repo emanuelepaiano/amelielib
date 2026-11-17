@@ -1,0 +1,4 @@
+# AM3 (TAM3.2): let all'avvio di data/amelilib-settings.json — i valori di
+# datasource del file sovrascrivono i profili Spring (sotto le variabili env).
+org.springframework.boot.env.EnvironmentPostProcessor=\
+com.example.library.config.DbSettingsEnvironmentPostProcessor
