@@ -48,6 +48,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/users/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Aggiorna un utente
+         * @description Aggiorna uno o più campi tra role, password (reset) e active. Nessun campo presente → 400; auto-retrogradazione o retrogradazione dell'ultimo Administrator → 400 (AM2 TAM2.5); utente assente → 404. Solo Administrator.
+         */
+        put: operations["update"];
+        post?: never;
+        /**
+         * Elimina un utente
+         * @description Elimina l'utente e invalida i suoi token in memoria. L'ultimo Administrator non può essere eliminato → 400 (AM2 TAM2.5); utente assente → 404. Solo Administrator.
+         */
+        delete: operations["delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Impostazioni database correnti
+         * @description Ritorna il tipo di database attivo e i campi di connessione (dal file data/amelilib-settings.json se presente, altrimenti dal profilo/env attivo). La password è mascherata.
+         */
+        get: operations["current"];
+        /**
+         * Salva le impostazioni database
+         * @description dbType: h2, sqlite, postgres, mysql. postgres/mysql richiedono name/username/password (o jdbcUrl esplicito); h2/sqlite ignorano i campi server. Il nuovo engine è attivo dopo il restart dell'app. 400 se la configurazione è invalida.
+         */
+        put: operations["save"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/members": {
         parameters: {
             query?: never;
@@ -140,6 +188,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cambia la password
+         * @description Richiede il token dell'header `Authorization: Bearer <token>`. oldPassword errata → 401. Al successo invalida gli altri token dell'utente: il token corrente resta valido.
+         */
+        post: operations["changePassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/logout": {
         parameters: {
             query?: never;
@@ -171,9 +239,33 @@ export interface paths {
         put?: never;
         /**
          * Login
-         * @description Verifica le credenziali e restituisce un token (valido 12 ore) da inviare negli endpoint protetti nell'header `Authorization: Bearer <token>`. Credenziali errate → 400.
+         * @description Verifica le credenziali e restituisce un token (valido 12 ore) da inviare negli endpoint protetti nell'header `Authorization: Bearer <token>`. Credenziali errate → 401.
          */
         post: operations["login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Elenco utenti (paginato)
+         * @description Filtri: q (sottoset case-insensitive sull'username). Parametri di pagina: page (default 0), size (default 10). Solo Administrator.
+         */
+        get: operations["findAll"];
+        put?: never;
+        /**
+         * Crea un utente
+         * @description username, password e role sono obbligatori. Username già in uso → 400. Solo Administrator.
+         */
+        post: operations["create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -274,6 +366,42 @@ export interface components {
             availableCopies?: number;
             language?: string;
         };
+        UserUpdateRequest: {
+            /** @enum {string} */
+            role?: "ADMIN" | "OPERATOR";
+            password?: string;
+            active?: boolean;
+        };
+        UserResponse: {
+            /** Format: int64 */
+            id?: number;
+            username?: string;
+            /** @enum {string} */
+            role?: "ADMIN" | "OPERATOR";
+            active?: boolean;
+            /** Format: date-time */
+            createdAt?: string;
+        };
+        DbSettingsRequest: {
+            dbType: string;
+            host?: string;
+            /** Format: int32 */
+            port?: number;
+            name?: string;
+            username?: string;
+            password?: string;
+            jdbcUrl?: string;
+        };
+        DbSettingsResponse: {
+            dbType?: string;
+            host?: string;
+            /** Format: int32 */
+            port?: number;
+            name?: string;
+            username?: string;
+            password?: string;
+            jdbcUrl?: string;
+        };
         LoanRequest: {
             /** Format: int64 */
             bookId: number;
@@ -301,6 +429,10 @@ export interface components {
             status?: "PENDING" | "RETURNED";
             overdue?: boolean;
         };
+        ChangePasswordRequest: {
+            oldPassword: string;
+            newPassword: string;
+        };
         AuthRequest: {
             username: string;
             password: string;
@@ -308,9 +440,16 @@ export interface components {
         LoginResponse: {
             token?: string;
             username?: string;
-            role?: string;
+            /** @enum {string} */
+            role?: "ADMIN" | "OPERATOR";
             /** Format: date-time */
             expiresAt?: string;
+        };
+        UserCreateRequest: {
+            username: string;
+            password: string;
+            /** @enum {string} */
+            role: "ADMIN" | "OPERATOR";
         };
         PageMemberResponse: {
             /** Format: int32 */
@@ -318,21 +457,19 @@ export interface components {
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
-            numberOfElements?: number;
-            /** Format: int32 */
-            number?: number;
-            first?: boolean;
-            last?: boolean;
-            /** Format: int32 */
             size?: number;
             content?: components["schemas"]["MemberResponse"][];
+            /** Format: int32 */
+            number?: number;
+            /** Format: int32 */
+            numberOfElements?: number;
+            first?: boolean;
+            last?: boolean;
             sort?: components["schemas"]["SortObject"][];
             pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
         PageableObject: {
-            paged?: boolean;
-            unpaged?: boolean;
             /** Format: int64 */
             offset?: number;
             sort?: components["schemas"]["SortObject"][];
@@ -340,6 +477,8 @@ export interface components {
             pageNumber?: number;
             /** Format: int32 */
             pageSize?: number;
+            paged?: boolean;
+            unpaged?: boolean;
         };
         SortObject: {
             direction?: string;
@@ -354,14 +493,14 @@ export interface components {
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
-            numberOfElements?: number;
-            /** Format: int32 */
-            number?: number;
-            first?: boolean;
-            last?: boolean;
-            /** Format: int32 */
             size?: number;
             content?: components["schemas"]["LoanResponse"][];
+            /** Format: int32 */
+            number?: number;
+            /** Format: int32 */
+            numberOfElements?: number;
+            first?: boolean;
+            last?: boolean;
             sort?: components["schemas"]["SortObject"][];
             pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
@@ -372,14 +511,32 @@ export interface components {
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
-            numberOfElements?: number;
-            /** Format: int32 */
-            number?: number;
-            first?: boolean;
-            last?: boolean;
-            /** Format: int32 */
             size?: number;
             content?: components["schemas"]["BookResponse"][];
+            /** Format: int32 */
+            number?: number;
+            /** Format: int32 */
+            numberOfElements?: number;
+            first?: boolean;
+            last?: boolean;
+            sort?: components["schemas"]["SortObject"][];
+            pageable?: components["schemas"]["PageableObject"];
+            empty?: boolean;
+        };
+        PageUserResponse: {
+            /** Format: int32 */
+            totalPages?: number;
+            /** Format: int64 */
+            totalElements?: number;
+            /** Format: int32 */
+            size?: number;
+            content?: components["schemas"]["UserResponse"][];
+            /** Format: int32 */
+            number?: number;
+            /** Format: int32 */
+            numberOfElements?: number;
+            first?: boolean;
+            last?: boolean;
             sort?: components["schemas"]["SortObject"][];
             pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
@@ -526,6 +683,96 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["UserResponse"];
+                };
+            };
+        };
+    };
+    delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    current: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DbSettingsResponse"];
+                };
+            };
+        };
+    };
+    save: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DbSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DbSettingsResponse"];
+                };
             };
         };
     };
@@ -704,6 +951,30 @@ export interface operations {
             };
         };
     };
+    changePassword: {
+        parameters: {
+            query?: never;
+            header?: {
+                Authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangePasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     logout: {
         parameters: {
             query?: never;
@@ -744,6 +1015,54 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["LoginResponse"];
+                };
+            };
+        };
+    };
+    findAll: {
+        parameters: {
+            query?: {
+                q?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageUserResponse"];
+                };
+            };
+        };
+    };
+    create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["UserResponse"];
                 };
             };
         };
