@@ -4,18 +4,18 @@ API REST Spring Boot per la gestione di una biblioteca: **libri**, **iscritti** 
 
 - **Backend**: **Java 17** · **Spring Boot 3.2.5** · **Spring Data JPA** · **H2** (file-based per il deploy, in-memory per i test) · **springdoc-openapi 2.5.0** · **Maven**
 - **Frontend**: **Vite** · **React 18** · **TypeScript** · **Tailwind CSS** · **TanStack Query** · client tipizzato generato da `/v3/api-docs` (openapi-typescript) · **Vitest** + Testing Library
-- **Versione**: **v1.1.0** (API + frontend, fase v1.1 FE6–FE10 completa; tag `v1.1.0` su `develop`)
+- **Versione**: **v2.0.0** (API + frontend, fase v2.0 "Amelielib" completa: AM1 rename, AM2 ruoli/autorizzazione, AM3 multi-DB, AM4 pannello impostazioni, AM5 backup export/import, AV1 avatar, LE1 estensione prestito; tag `v2.0.0` su `develop`)
 
 ## Struttura del progetto
 
 ```
 src/main/java/com/example/library/
 ├── LibraryApplication.java       # entry point
-├── model/                        # entità JPA: Book, Member, Loan + enum BookStatus, LoanStatus
+├── model/                        # entità JPA: Book, Member, Loan, User + enum BookStatus, LoanStatus, Role
 ├── dto/                          # record di richiesta/risposta (le entità non escono dai controller)
-├── repository/                   # 3 interfacce JpaRepository (+ JpaSpecificationExecutor)
+├── repository/                   # 4 interfacce JpaRepository (+ JpaSpecificationExecutor)
 ├── service/                      # logica di dominio, @Transactional sui writer
-├── controller/                   # 3@RestController, constructor injection
+├── controller/                   # 8 @RestController, constructor injection
 └── exception/                    # GlobalExceptionHandler (@RestControllerAdvice)
 src/main/resources/application.properties
 src/test/java/…                   # unit test (Mockito), slice (@DataJpaTest), integrazione (MockMvc)

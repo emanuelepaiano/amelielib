@@ -350,7 +350,7 @@ AM6 descrizione+genere ──► AM7 posizioni ──► AM8 notifica posizione 
 
 ## Fase v2.0 — "Amelielib" (AM1–AM5)
 
-> Stato: **In corso** (pianificata S25, 2026-11-16): **AM1** chiusa (S26), **AM2** chiusa (S27–S29), **AM3** chiusa (S30–S31), **AM4** chiusa (S32–S34); **AM5** in corso — TAM5.1/TAM5.2 chiusi (S43), restano TAM5.3 (migrazione E2E) + TAM5.4 (release `v2.0.0`). Regime identico alle fasi precedenti: branch `features/implementazione_amX` staccato da `develop`, commit solo lì, merge in `develop` solo a criteri di accettazione verificati, `PROGRESS.md` aggiornato a fine sessione. A chiusura si tagga **`v2.0.0`** su `develop`.
+> Stato: **COMPLETATA** (pianificata S25, 2026-11-16): **AM1** chiusa (S26), **AM2** chiusa (S27–S29), **AM3** chiusa (S30–S31), **AM4** chiusa (S32–S34), **AV1** chiusa (S37), **LE1** chiusa (S39), **AM5** chiusa (S43); **tag `v2.0.0` su `develop`**. Regime identico alle fasi precedenti: branch `features/implementazione_amX` staccato da `develop`, commit solo lì, merge in `develop` solo a criteri di accettazione verificati, `PROGRESS.md` aggiornato a fine sessione. A chiusura si tagga **`v2.0.0`** su `develop`.
 
 **Decisioni di design (chiusure S25; dettagli in `PROGRESS.md`)**:
 - **Rename**: solo nome applicativo/jar/doc/UI. Il package Java `com.example.library` resta invariato (decisione esplicita).
@@ -468,12 +468,14 @@ AM6 descrizione+genere ──► AM7 posizioni ──► AM8 notifica posizione 
 
 - [x] **TAM5.1**: `GET /api/admin/backup/export` (JSON: books, members, loans, users con ID stabili) e `POST /api/admin/backup/import` (solo ADMIN; validazione JSON → 400) ✅ S43
 - [x] **TAM5.2**: frontend — tab **Backup** in Impostazioni (download file JSON, upload file, conferma) ✅ S43
-- [ ] **TAM5.3**: flusso di migrazione DB: export → cambio engine (restart) → import — verificato E2E (es. H2 → SQLite o PostgreSQL)
-- [ ] **TAM5.4**: release `v2.0.0` — tag su `develop`, versione pom, README/AGENTS/PROGRESS allineati, rebuild Docker + verifica health
+- [x] **TAM5.3**: flusso di migrazione DB: export → cambio engine (restart) → import — verificato E2E (es. H2 → SQLite o PostgreSQL) ✅ S43
+- [x] **TAM5.4**: release `v2.0.0` — tag su `develop`, versione pom, README/AGENTS/PROGRESS allineati, rebuild Docker + verifica health ✅ S43
 
 **Criteri di accettazione**
-- [ ] Export → cambio engine → import conserva i dati (verificato E2E)
-- [ ] Clone → `docker compose up --build` → UP; `mvn verify` + `npm test` + build verdi
+- [x] Export → cambio engine → import conserva i dati (verificato E2E)
+- [x] Clone → `docker compose up --build` → UP; `mvn verify` + `npm test` + build verdi
+
+> **Milestone AM5: CHIUSA** (S43, 2026-11-17: TAM5.1/TAM5.2 export/import atomico + tab Backup; TAM5.3 migrazione E2E H2→SQLite verificata live — 2 libri/2 iscritti/1 prestito/2 utenti conservati, salt/hash migrati (login operatore OK), riferimenti prestiti rimappati, fix upsert username (decisione di design: il DB di destinazione ha già l'`admin` di seed); TAM5.4 release **`v2.0.0`** — pom `2.0.0`, Dockerfile/compose allineati, doc allineate, tag `v2.0.0` su `develop`, rebuild Docker + health verificati. **Fase v2.0 "Amelielib": COMPLETATA**).
 
 **Dipendenze**: AM3, AM4. **Stima**: 1-2 sessioni.
 
