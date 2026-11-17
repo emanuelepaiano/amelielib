@@ -1,11 +1,14 @@
 package com.example.library.controller;
 
+import com.example.library.config.AuthFilter;
 import com.example.library.dto.UserCreateRequest;
 import com.example.library.dto.UserResponse;
 import com.example.library.dto.UserUpdateRequest;
+import com.example.library.service.AuthService.AuthenticatedUser;
 import com.example.library.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
@@ -13,8 +16,10 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 /**
- * AM2 (TAM2.4): gestione utenti — solo ruolo Administrator (il guard
- * `/api/admin/**` è applicato dall'`AuthFilter`).
+ * AM2 (TAM2.4/TAM2.5): gestione utenti — solo ruolo Administrator (il
+ * guard `/api/admin/**` è applicato dall'`AuthFilter`). Guard ultimo
+ * Administrator: auto-retrogradazione e retrogradazione/delezione del
+ * solo ADMIN → 400 (TAM2.5).
  */
 @Tag(name = "Amministrazione", description = "Gestione utenti (solo Administrator)")
 @RestController
@@ -49,16 +54,22 @@ public class UserController {
 
     // PUT /api/admin/users/{id} - aggiorna ruolo, password (reset) e/o stato attivo
     @Operation(summary = "Aggiorna un utente",
-            description = "Aggiorna uno o più campi tra role, password (reset) e active. Nessun campo presente → 400; utente assente → 404. Solo Administrator.")
+            description = "Aggiorna uno o più campi tra role, password (reset) e active. Nessun campo presente → 400; "
+                    + "auto-retrogradazione o retrogradazione dell'ultimo Administrator → 400 (AM2 TAM2.5); "
+                    + "utente assente → 404. Solo Administrator.")
     @PutMapping("/{id}")
     public ResponseEntity<UserResponse> update(@PathVariable Long id,
-                                               @Valid @RequestBody UserUpdateRequest request) {
-        return ResponseEntity.ok(userService.update(id, request));
+                                               @Valid @RequestBody UserUpdateRequest request,
+                                               HttpServletRequest httpRequest) {
+        AuthenticatedUser currentUser = (AuthenticatedUser)
+                httpRequest.getAttribute(AuthFilter.CURRENT_USER_ATTR);
+        return ResponseEntity.ok(userService.update(id, request, currentUser));
     }
 
     // DELETE /api/admin/users/{id} - elimina un utente e invalida i suoi token
     @Operation(summary = "Elimina un utente",
-            description = "Elimina l'utente e invalida i suoi token in memoria. Utente assente → 404. Solo Administrator.")
+            description = "Elimina l'utente e invalida i suoi token in memoria. L'ultimo Administrator non può essere "
+                    + "eliminato → 400 (AM2 TAM2.5); utente assente → 404. Solo Administrator.")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         userService.delete(id);

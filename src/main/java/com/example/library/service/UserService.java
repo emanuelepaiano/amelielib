@@ -5,6 +5,7 @@ import com.example.library.dto.UserResponse;
 import com.example.library.dto.UserUpdateRequest;
 import com.example.library.exception.BusinessException;
 import com.example.library.exception.ResourceNotFoundException;
+import com.example.library.model.Role;
 import com.example.library.model.User;
 import com.example.library.repository.UserRepository;
 import org.springframework.data.domain.Page;
@@ -15,10 +16,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * AM2 (TAM2.4): gestione utenti (solo Administrator: il guard `/api/admin/**`
- * è applicato dall'`AuthFilter`). La password è sempre hashata con un salt
- * nuovo; il cambio ruolo, il reset password e la disattivazione invalidano
- * i token in memoria dell'utente.
+ * AM2 (TAM2.4/TAM2.5): gestione utenti (solo Administrator: il guard
+ * `/api/admin/**` è applicato dall'`AuthFilter`). La password è sempre
+ * hashata con un salt nuovo; il cambio ruolo, il reset password e la
+ * disattivazione invalidano i token in memoria dell'utente. Guard (TAM2.5):
+ * auto-retrogradazione e retrogradazione/delezione dell'ultimo
+ * Administrator → 400.
  */
 @Service
 public class UserService {
@@ -53,10 +56,22 @@ public class UserService {
     /**
      * Aggiorna uno o più campi tra ruolo, password (reset) e stato attivo.
      * Utente assente → 404; nessun campo da aggiornare → 400.
+     * TAM2.5: auto-retrogradazione → 400; retrogradazione dell'ultimo
+     * Administrator → 400 (almeno un ADMIN deve restare sempre).
      */
     @Transactional
-    public UserResponse update(Long id, UserUpdateRequest request) {
+    public UserResponse update(Long id, UserUpdateRequest request, AuthService.AuthenticatedUser currentUser) {
         User user = requireUser(id);
+        if (request.role() != null && request.role() == Role.OPERATOR && user.getRole() == Role.ADMIN) {
+            // TAM2.5: un amministratore non può retrogradare sé stesso
+            if (currentUser != null && currentUser.username().equals(user.getUsername())) {
+                throw new BusinessException("Non puoi retrogradare il tuo ruolo");
+            }
+            // TAM2.5: l'ultimo Administrator non può essere retrogradato
+            if (userRepository.countByRole(Role.ADMIN) == 1) {
+                throw new BusinessException("L'ultimo Administrator non può essere retrogradato");
+            }
+        }
         boolean changed = false;
         if (request.role() != null && request.role() != user.getRole()) {
             user.setRole(request.role());
@@ -79,10 +94,16 @@ public class UserService {
         return toResponse(userRepository.save(user));
     }
 
-    /** Elimina l'utente e invalida i suoi token in memoria. Utente assente → 404. */
+    /**
+     * Elimina l'utente e invalida i suoi token in memoria. Utente assente → 404.
+     * TAM2.5: l'ultimo Administrator non può essere eliminato (400).
+     */
     @Transactional
     public void delete(Long id) {
         User user = requireUser(id);
+        if (user.getRole() == Role.ADMIN && userRepository.countByRole(Role.ADMIN) == 1) {
+            throw new BusinessException("L'ultimo Administrator non può essere eliminato");
+        }
         authService.invalidateTokensForUser(user.getUsername(), null);
         userRepository.delete(user);
     }
