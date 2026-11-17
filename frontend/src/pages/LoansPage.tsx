@@ -39,6 +39,9 @@ export function LoansPage() {
   const [sort, setSort] = useState<SortState | null>(null)
   const [page, setPage] = useState(0)
   const [showNew, setShowNew] = useState(false)
+  // LE1: estensione di un prestito attivo (nuova data di scadenza)
+  const [extendTarget, setExtendTarget] = useState<Loan | null>(null)
+  const [extendDate, setExtendDate] = useState('')
 
   // Debounce della ricerca (300 ms), azzera la pagina
   useEffect(() => {
@@ -147,7 +150,7 @@ export function LoansPage() {
               <SortableTh label={t('loans.thDue')} field="dueDate" sort={sort} onSort={cycleSort} />
               <SortableTh label={t('loans.thReturn')} field="returnDate" sort={sort} onSort={cycleSort} className="hidden mob:table-cell" />
               <SortableTh label={t('loans.thStatus')} field="status" sort={sort} onSort={cycleSort} />
-              <Th className="w-[110px]" />
+              <Th className="w-[176px]" />
             </Tr>
           </THead>
           <TBody>
@@ -170,23 +173,37 @@ export function LoansPage() {
                   <Td className="text-right">
                     <div className="flex justify-end gap-1.5">
                       {loan.status === 'PENDING' ? (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          disabled={mutations.retake.isPending}
-                          onClick={() =>
-                            mutations.retake.mutate(loan.id ?? 0, {
-                              onSuccess: res =>
-                                toast(t('loans.returnedToast'), t('loans.returnedMsg', { title: res.bookTitle ?? loan.bookTitle ?? '—' })),
-                              onError: e => {
-                                const err = e as ApiError
-                                toast(err.status === 400 ? t('loans.returnImpossible') : t('common.error'), err.message, 'error')
-                              }
-                            })
-                          }
-                        >
-                          <IconCheck size={13} /> <span className="hidden mob:inline">{t('loans.returnAction')}</span>
-                        </Button>
+                        <>
+                          {/* LE1: estensione (solo prestiti attivi, non scaduti) */}
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              setExtendTarget(loan)
+                              setExtendDate(loan.dueDate ?? '')
+                            }}
+                            title={t('loans.extendDialog')}
+                          >
+                            <IconPlus size={13} /> <span className="hidden mob:inline">{t('loans.extendAction')}</span>
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={mutations.retake.isPending}
+                            onClick={() =>
+                              mutations.retake.mutate(loan.id ?? 0, {
+                                onSuccess: res =>
+                                  toast(t('loans.returnedToast'), t('loans.returnedMsg', { title: res.bookTitle ?? loan.bookTitle ?? '—' })),
+                                onError: e => {
+                                  const err = e as ApiError
+                                  toast(err.status === 400 ? t('loans.returnImpossible') : t('common.error'), err.message, 'error')
+                                }
+                              })
+                            }
+                          >
+                            <IconCheck size={13} /> <span className="hidden mob:inline">{t('loans.returnAction')}</span>
+                          </Button>
+                        </>
                       ) : (
                         <span className="text-xs text-muted">—</span>
                       )}
@@ -240,6 +257,54 @@ export function LoansPage() {
           </Button>
           <Button disabled={mutations.create.isPending || books.isPending || members.isPending} onClick={() => formRef.current?.submit()}>
             {t('loans.confirm')}
+          </Button>
+        </DialogFoot>
+      </Dialog>
+
+      {/* Dialog estensione prestito (LE1) */}
+      <Dialog open={extendTarget !== null} onClose={() => setExtendTarget(null)}>
+        <DialogHead title={t('loans.extendDialog')} onClose={() => setExtendTarget(null)} />
+        <DialogBody>
+          <Field label={t('loans.fDue')} hint={t('loans.extendHint')}>
+            <Input
+              type="date"
+              value={extendDate}
+              onChange={e => setExtendDate(e.target.value)}
+              aria-label={t('loans.fDue')}
+            />
+          </Field>
+        </DialogBody>
+        <DialogFoot>
+          <Button variant="outline" onClick={() => setExtendTarget(null)}>
+            {t('common.cancel')}
+          </Button>
+          <Button
+            disabled={mutations.extend.isPending}
+            onClick={() => {
+              if (!extendTarget) return
+              if (!extendDate) {
+                toast(t('common.missingData'), t('loans.extendMissingMsg'), 'error')
+                return
+              }
+              mutations.extend.mutate(
+                { id: extendTarget.id ?? 0, dueDate: extendDate },
+                {
+                  onSuccess: res => {
+                    toast(
+                      t('loans.extendSavedToast'),
+                      t('loans.extendSavedMsg', { title: res.bookTitle ?? extendTarget.bookTitle ?? '—', date: fmtDate(res.dueDate, lang) })
+                    )
+                    setExtendTarget(null)
+                  },
+                  onError: e => {
+                    const err = e as ApiError
+                    toast(t('common.error'), err.message, 'error')
+                  }
+                }
+              )
+            }}
+          >
+            {t('loans.extendSave')}
           </Button>
         </DialogFoot>
       </Dialog>

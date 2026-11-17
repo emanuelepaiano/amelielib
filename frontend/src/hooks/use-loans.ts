@@ -70,6 +70,12 @@ export function useLoanMutations() {
     retake: useMutation({
       mutationFn: (id: number) => api<Loan>(`/api/loans/${id}/return`, { method: 'POST' }),
       onSuccess: invalidate
+    }),
+    // LE1: estende un prestito attivo a una nuova data di scadenza
+    extend: useMutation({
+      mutationFn: ({ id, dueDate }: { id: number; dueDate: string }) =>
+        api<Loan>(`/api/loans/${id}/extend`, { method: 'POST', body: JSON.stringify({ dueDate }) }),
+      onSuccess: invalidate
     })
   }
 }

@@ -105,6 +105,29 @@ public class LoanService {
         return toResponse(loan);
     }
 
+    /**
+     * LE1: estende un prestito ancora attivo (PENDING, non scaduto) a una
+     * nuova data di scadenza successiva all'attuale.
+     * 404 se assente; 400 se già restituito, già scaduto o nuova data non successiva.
+     */
+    @Transactional
+    public LoanResponse extend(Long id, LocalDate newDueDate) {
+        Loan loan = loanRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Prestito non trovato con ID " + id));
+        if (loan.getStatus() != LoanStatus.PENDING) {
+            throw new BusinessException("Solo i prestiti attivi (in attesa di restituzione) possono essere estesi.");
+        }
+        if (loan.getDueDate().isBefore(LocalDate.now())) {
+            throw new BusinessException("Non è possibile estendere un prestito già scaduto.");
+        }
+        if (!newDueDate.isAfter(loan.getDueDate())) {
+            throw new BusinessException("La nuova data di scadenza deve essere successiva a quella attuale.");
+        }
+        loan.setDueDate(newDueDate);
+        loanRepository.save(loan);
+        return toResponse(loan);
+    }
+
     // FE7: stato aggregato del libro — AVAILABLE se resta almeno una copia,
     // CHECKED_OUT se tutte le copie sono in prestito.
     private void syncBookStatus(Book book, long activeLoans, int copies) {

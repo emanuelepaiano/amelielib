@@ -264,4 +264,57 @@ describe('LoansPage', () => {
     expect(await screen.findByText('400 — Prestito non valido')).toBeInTheDocument()
     expect(screen.getByText('Il libro con ID 5 non è disponibile.')).toBeInTheDocument()
   })
+
+  // ---- LE1: estensione del prestito (POST /api/loans/{id}/extend) ----
+
+  it('ESTENDE un prestito attivo (POST /api/loans/{id}/extend) con toast', async () => {
+    const extended = { ...loans[0], dueDate: '2026-12-01', overdue: false }
+    const { calls } = mockFetch(
+      loansHandler((url, init) =>
+        url === '/api/loans/2/extend' && init?.method === 'POST' ? { status: 200, body: extended } : undefined
+      )
+    )
+    renderWithProviders(<LoansPage />)
+
+    // solo le righe PENDING hanno il pulsante Estendi
+    fireEvent.click(await screen.findByText('Estendi'))
+    const dialog = await screen.findByRole('dialog')
+    // preimpostato con la scadenza attuale; si cambia con la nuova data
+    const dueInput = dialog.querySelector('input[type="date"]') as HTMLInputElement
+    expect(dueInput.value).toBe('2026-11-09')
+    fireEvent.change(dueInput, { target: { value: '2026-12-01' } })
+    fireEvent.click(screen.getByText('Conferma'))
+
+    await waitFor(() => {
+      expect(calls.some(c => c.url === '/api/loans/2/extend' && c.init?.method === 'POST')).toBe(true)
+    })
+    const body = JSON.parse(calls.find(c => c.url === '/api/loans/2/extend')!.init!.body as string)
+    expect(body.dueDate).toBe('2026-12-01')
+    expect(await screen.findByText('Scadenza aggiornata')).toBeInTheDocument()
+    // it-IT: day/month 2 cifre separate da "/" (Intl.DateTimeFormat)
+    expect(screen.getByText("La scadenza del prestito «Cent'anni di solitudine» è stata aggiornata a 01/12/2026.")).toBeInTheDocument()
+  })
+
+  it('GESTISCE il 400 sull’estensione (prestito già scaduto) con toast e dialog aperto', async () => {
+    const { calls } = mockFetch(
+      loansHandler((url, init) =>
+        url === '/api/loans/2/extend' && init?.method === 'POST'
+          ? { status: 400, body: { message: 'Non è possibile estendere un prestito già scaduto.' } }
+          : undefined
+      )
+    )
+    renderWithProviders(<LoansPage />)
+
+    fireEvent.click(await screen.findByText('Estendi'))
+    await screen.findByRole('dialog')
+    fireEvent.click(screen.getByText('Conferma'))
+
+    await waitFor(() => {
+      expect(calls.some(c => c.url === '/api/loans/2/extend' && c.init?.method === 'POST')).toBe(true)
+    })
+    expect(await screen.findByText('Errore')).toBeInTheDocument()
+    expect(screen.getByText('Non è possibile estendere un prestito già scaduto.')).toBeInTheDocument()
+    // il dialog resta aperto per consentire la correzione
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
 })
