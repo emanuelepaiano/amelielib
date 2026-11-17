@@ -39,6 +39,11 @@ public class User {
     // AM2 (TAM2.4): stato attivo dell'utente. NULL per le righe pre-AM2 → letta come true
     private Boolean active = true;
 
+    // AV1: avatar utente opzionale (data URL base64, tipi png/jpeg/webp/gif, max 256 KB);
+    // NULL → la UI mostra l'iniziale del nome utente
+    @Column(name = "avatar", columnDefinition = "TEXT")
+    private String avatar;
+
     private LocalDateTime createdAt;
 
     public User() {}
@@ -69,6 +74,9 @@ public class User {
     // AM2 (TAM2.4): le righe pre-AM2 con NULL restano attive
     public boolean isActive() { return active == null || active; }
     public void setActive(Boolean active) { this.active = active; }
+
+    public String getAvatar() { return avatar; }
+    public void setAvatar(String avatar) { this.avatar = avatar; }
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }

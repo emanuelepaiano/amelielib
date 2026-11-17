@@ -48,6 +48,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Imposta l'avatar
+         * @description Body `avatar`: data URL base64 (PNG, JPEG, WebP o GIF, massimo 256 KB). Formato non valido o dimensione eccessiva → 400.
+         */
+        put: operations["saveAvatar"];
+        post?: never;
+        /**
+         * Rimuove l'avatar
+         * @description Restituisce 204 anche se l'avatar era già assente.
+         */
+        delete: operations["removeAvatar"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/users/{id}": {
         parameters: {
             query?: never;
@@ -336,6 +360,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dati dell'utente autenticato
+         * @description Richiede il token dell'header `Authorization: Bearer <token>`: restituisce username, ruolo e avatar (null se assente).
+         */
+        get: operations["me"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -389,6 +433,9 @@ export interface components {
             /** Format: int32 */
             availableCopies?: number;
             language?: string;
+        };
+        AvatarRequest: {
+            avatar: string;
         };
         UserUpdateRequest: {
             /** @enum {string} */
@@ -495,9 +542,9 @@ export interface components {
             /** Format: int32 */
             size?: number;
             content?: components["schemas"]["MemberResponse"][];
-            sort?: components["schemas"]["SortObject"][];
             /** Format: int32 */
             numberOfElements?: number;
+            sort?: components["schemas"]["SortObject"][];
             pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
@@ -509,8 +556,8 @@ export interface components {
             pageNumber?: number;
             /** Format: int32 */
             pageSize?: number;
-            unpaged?: boolean;
             paged?: boolean;
+            unpaged?: boolean;
         };
         SortObject: {
             direction?: string;
@@ -531,9 +578,9 @@ export interface components {
             /** Format: int32 */
             size?: number;
             content?: components["schemas"]["LoanResponse"][];
-            sort?: components["schemas"]["SortObject"][];
             /** Format: int32 */
             numberOfElements?: number;
+            sort?: components["schemas"]["SortObject"][];
             pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
@@ -549,11 +596,17 @@ export interface components {
             /** Format: int32 */
             size?: number;
             content?: components["schemas"]["BookResponse"][];
-            sort?: components["schemas"]["SortObject"][];
             /** Format: int32 */
             numberOfElements?: number;
+            sort?: components["schemas"]["SortObject"][];
             pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
+        };
+        MeResponse: {
+            username?: string;
+            /** @enum {string} */
+            role?: "ADMIN" | "OPERATOR";
+            avatar?: string;
         };
         PageUserResponse: {
             /** Format: int64 */
@@ -567,9 +620,9 @@ export interface components {
             /** Format: int32 */
             size?: number;
             content?: components["schemas"]["UserResponse"][];
-            sort?: components["schemas"]["SortObject"][];
             /** Format: int32 */
             numberOfElements?: number;
+            sort?: components["schemas"]["SortObject"][];
             pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
@@ -705,6 +758,50 @@ export interface operations {
             path: {
                 id: number;
             };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    saveAvatar: {
+        parameters: {
+            query?: never;
+            header?: {
+                Authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AvatarRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    removeAvatar: {
+        parameters: {
+            query?: never;
+            header?: {
+                Authorization?: string;
+            };
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;
@@ -1183,6 +1280,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["LoanResponse"];
+                };
+            };
+        };
+    };
+    me: {
+        parameters: {
+            query?: never;
+            header?: {
+                Authorization?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MeResponse"];
                 };
             };
         };

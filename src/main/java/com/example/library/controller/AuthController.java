@@ -1,15 +1,20 @@
 package com.example.library.controller;
 
 import com.example.library.config.AuthFilter;
+import com.example.library.dto.AvatarRequest;
 import com.example.library.dto.AuthRequest;
 import com.example.library.dto.ChangePasswordRequest;
 import com.example.library.dto.LoginResponse;
+import com.example.library.dto.MeResponse;
 import com.example.library.service.AuthService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -57,5 +62,36 @@ public class AuthController {
         authService.changePassword(AuthFilter.tokenFrom(authorization),
                 request.oldPassword(), request.newPassword());
         return ResponseEntity.ok().build();
+    }
+
+    // AV1: dati dell'utente autenticato (username, ruolo, avatar opzionale)
+    @Operation(summary = "Dati dell'utente autenticato",
+            description = "Richiede il token dell'header `Authorization: Bearer <token>`: restituisce username, ruolo e avatar (null se assente).")
+    @GetMapping("/me")
+    public ResponseEntity<MeResponse> me(
+            @RequestHeader(value = "Authorization", required = false) String authorization) {
+        return ResponseEntity.ok(authService.me(AuthFilter.tokenFrom(authorization)));
+    }
+
+    // AV1: imposta l'avatar (data URL base64 PNG/JPEG/WebP/GIF, max 256 KB)
+    @Operation(summary = "Imposta l'avatar",
+            description = "Body `avatar`: data URL base64 (PNG, JPEG, WebP o GIF, massimo 256 KB). "
+                    + "Formato non valido o dimensione eccessiva → 400.")
+    @PutMapping("/avatar")
+    public ResponseEntity<Void> saveAvatar(
+            @Valid @RequestBody AvatarRequest request,
+            @RequestHeader(value = "Authorization", required = false) String authorization) {
+        authService.saveAvatar(AuthFilter.tokenFrom(authorization), request.avatar());
+        return ResponseEntity.noContent().build();
+    }
+
+    // AV1: rimuove l'avatar (204 anche se già assente)
+    @Operation(summary = "Rimuove l'avatar",
+            description = "Restituisce 204 anche se l'avatar era già assente.")
+    @DeleteMapping("/avatar")
+    public ResponseEntity<Void> removeAvatar(
+            @RequestHeader(value = "Authorization", required = false) String authorization) {
+        authService.removeAvatar(AuthFilter.tokenFrom(authorization));
+        return ResponseEntity.noContent().build();
     }
 }

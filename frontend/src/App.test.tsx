@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { screen } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import App from './App'
 import { renderWithProviders, page } from './test/test-utils'
@@ -81,6 +81,38 @@ describe('App (FE9: guard rotte)', () => {
     )
     expect(await screen.findByText('Accesso non autorizzato')).toBeInTheDocument()
     expect(await screen.findByText('Libri in catalogo')).toBeInTheDocument()
+  })
+
+  it('AV1: MOSTRA l\'avatar dell\'utente nel footer sidebar', async () => {
+    setSession({ token: 'tok-4', username: 'admin', role: 'ADMIN' })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url === '/api/auth/me') {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ username: 'admin', role: 'ADMIN', avatar: 'data:image/png;base64,AAAA' })
+          } as unknown as Response
+        }
+        return {
+          ok: true,
+          status: 200,
+          json: async () =>
+            page(1, [{ id: 1, title: 'Dune', author: 'Frank Herbert', status: 'AVAILABLE', copies: 1, availableCopies: 1 }])
+        } as unknown as Response
+      })
+    )
+    const view = renderWithProviders(
+      <MemoryRouter initialEntries={['/']}>
+        <App />
+      </MemoryRouter>
+    )
+
+    expect(await screen.findByText('Libri in catalogo')).toBeInTheDocument()
+    await waitFor(() => {
+      expect(view.container.querySelector('img')?.getAttribute('src')).toBe('data:image/png;base64,AAAA')
+    })
   })
 
   it('AM4 (TAM4.4): MOSTRA la pagina Profilo a tutti i ruoli', async () => {
