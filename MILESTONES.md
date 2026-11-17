@@ -15,6 +15,9 @@ FE6 ordini ──► FE7 copie ──► FE8 lingua ──► FE9 login ──�
 
 Fase v2.0 (pianificata S25):
 AM1 rename ──► AM2 ruoli/authz ──► AM3 multi-DB ──► AM4 impostazioni UI ──► AM5 backup+release v2.0.0
+
+Fase v2.1 (pianificata S42):
+AM6 descrizione+genere ──► AM7 posizioni ──► AM8 notifica posizione ──► AM9 dashboard ──► AM10 CSV ──► AM11 reset
 ```
 
 ---
@@ -477,6 +480,135 @@ AM1 rename ──► AM2 ruoli/authz ──► AM3 multi-DB ──► AM4 impost
 
 ---
 
+## Fase v2.1 — Nuove funzionalità (richieste a S42, 2026-11-17)
+
+> Stato: **pianificata** (S42) — da implementare nelle sessioni successive, **dopo la chiusura di AM5** (tag `v2.0.0`). Regime identico alle fasi precedenti: branch `features/implementazione_amX` staccato da `develop`, commit solo lì, merge in `develop` solo a criteri di accettazione verificati, `PROGRESS.md` aggiornato a fine sessione. Ordine proposto: **AM5 → AM6 → AM7 → AM8 → AM9 → AM10 → AM11** (AM8 dipende da AM7; AM10 dopo AM6/AM7 perché il CSV deve includere i nuovi campi; AM11 per ultima, essendo l'operazione più distruttiva). A chiusura della fase si propone il tag **`v2.1.0`**.
+>
+> **Decisioni di design per i punti 6 e 7 — CHIUSE in S42 con l'utente**: posizione **nullable senza record di default** (AM7); notifica al checkout via **pulsante "Localizza"** sulla riga del prestito (AM8). Ruoli CSV (AM10): export/import disponibili a tutti i ruoli autenticati.
+
+### AM6 — Descrizione del libro e ricerca per genere
+
+**Obiettivo**: (1) nuovo campo opzionale `description` (riassunto/recensione) sul libro, modificabile e mostrato; (2) ricerca/filtro dei libri per genere.
+
+Nota di contesto: `Book.genre` esiste già (entità, DTO, colonna e campo form in UI) — manca solo il filtro API. `description` è completamente nuovo.
+
+- [ ] **TAM6.1** (backend): `Book.description` `String` opzionale (`@Size(max = 4000)`), presente nei DTO request/response; nuovo filtro `GET /api/books?genre=` (sottoset case-insensitive, stesso pattern di `language`); `genre` aggiunto alla whitelist `SortSpec`; spec springdoc e README aggiornati
+- [ ] **TAM6.2** (frontend): textarea "Descrizione" nel form libro (create/edit); colonna "Descrizione" in tabella (testo troncato con ellipsis, `hidden mob:table-cell`); filtro **Genere** nell'header della pagina Libri (sottoset, debounce 300 ms come lingua); i18n it/en; tipi client rigenerati da `/v3/api-docs`
+- [ ] **TAM6.3**: test (CRUD con description, `@Size` oltre 4000 → 400; filtro `genre` case-insensitive, combinabile con `title`/`status`/`language`; frontend: campo nel form, colonna, filtro) + doc
+
+**Criteri di accettazione**
+- [ ] CRUD libri con `description`; i libri senza descrizione restano NULL e la UI mostra "—"
+- [ ] `GET /api/books?genre=fant` restituisce i libri Fantasy; combinabile con gli altri filtri
+- [ ] `mvn verify` + `npm test` + build verdi
+
+**Dipendenze**: AM5. **Stima**: 1 sessione.
+
+### AM7 — Posizioni dei libri (scaffali/corridoi)
+
+**Obiettivo**: nuova tabella `Location` (posizione: scaffale/corridio) in associazione **molti-a-uno** con i libri, utile per biblioteche grandi; per le piccole biblioteche l'uso è opzionale.
+
+**Decisioni di design (proposte S42, da validare in apertura di milestone)**:
+- Entità `Location` (tabella `location`): `id`, `name` (obbligatoria, es. "Scaffale 3"), `corridor` (opzionale, es. "Corridoio A"); display composto **"Corridoio A · Scaffale 3"**.
+- `Book.locationId` **nullable — decisione chiusa (S42)**: **nessun record generico di default**; i libri esistenti restano senza posizione (display "—"). Alternative scartate: auto-creare "Area generale" all'avvio (dati inventati da migrare) o posizione obbligatoria (frizione per le piccole biblioteche).
+- `BookRequest.locationId` opzionale; `BookResponse.locationName` = stringa composta (`null` se il libro non ha posizione).
+- CRUD posizioni: `GET /api/locations?q=&page=&size=` (sottoset su name/corridor), `POST /api/locations`, `PUT /api/locations/{id}`, `DELETE /api/locations/{id}` (**400 se libri si riferiscono** — stesso guard pattern di libri/iscritti). Ruoli: **entrambi** (l'OPERATOR piazza i libri in scaffale).
+- Filtro libri per posizione: `GET /api/books?locationId=` (id esatto; UI: combobox posizioni, riuso del componente `combobox.tsx`).
+- UI: voce nav **Posizioni** (tabella paginata + dialog CRUD); pagina Libri: colonna "Posizione" + combobox nel form (opzione "—").
+
+- [ ] **TAM7.1** (backend): entità `Location` + repository, `Book.locationId`, CRUD `/api/locations` (400 delete con libri posizionati), `locationName` derivata in `BookResponse`, filtro `locationId` su `GET /api/books` + spec springdoc e README
+- [ ] **TAM7.2** (frontend): pagina **Posizioni** (CRUD) + voce nav; Libri: colonna "Posizione" + combobox nel form; i18n it/en; tipi rigenerati da `/v3/api-docs`
+- [ ] **TAM7.3**: test (CRUD posizioni, delete con libri → 400, libro con/senza posizione, filtro `locationId`; frontend: pagina Posizioni + colonna/form) + doc
+
+**Criteri di accettazione**
+- [ ] CRUD posizioni via API e UI; delete di una posizione con libri → 400
+- [ ] Libro con posizione: la colonna mostra "Corridoio A · Scaffale 3"; senza: "—"
+- [ ] `GET /api/books?locationId=1` filtra correttamente
+- [ ] `mvn verify` + `npm test` + build verdi
+
+**Dipendenze**: AM5. **Stima**: 2 sessioni.
+
+### AM8 — Notifica della posizione al check-out
+
+**Obiettivo**: dopo il prestito di un libro con posizione (AM7), l'operatore sa subito dove trovarlo senza cercare.
+
+**Decisione di design (chiusa S42 con l'utente)**: nessun toast né colonna automatica — **pulsante "Localizza" sulla riga del prestito** che apre un popover con la posizione ("Corridoio A · Scaffale 3") oppure il messaggio "Posizione non registrata" se il libro non ce l'ha. Per alimentare il popover, `LoanResponse.locationName` viene comunque arricchita in lettura (stesso pattern di `bookTitle`/`memberName`, `null` se assente).
+
+- [ ] **TAM8.1** (backend): enrichment `locationName` in `LoanResponse` (listing e dettaglio) + test
+- [ ] **TAM8.2** (frontend): pulsante "Localizza" sulle righe di Prestiti + popover (posizione o "Posizione non registrata"); i18n it/en; tipi rigenerati + test UI
+
+**Criteri di accettazione**
+- [ ] `GET /api/loans` restituisce `locationName` quando il libro ce l'ha, `null` altrimenti
+- [ ] Il pulsante "Localizza" mostra la posizione nel popover; libro senza posizione → messaggio "Posizione non registrata"
+- [ ] `mvn verify` + `npm test` + build verdi
+
+**Dipendenze**: AM7. **Stima**: 1 sessione.
+
+### AM9 — Dashboard: i riquadri sono scorciatoie
+
+**Obiettivo**: i widget della dashboard funzionano da pulsanti che portano alla tabella corrispondente con il filtro già impostato (es. click su "Disponibili" → tabella Libri con filtro Stato = Disponibile).
+
+**Decisioni di design (proposte S42)**:
+- Navigazione via **URL search params** (HashRouter): il filtro diventa parte dell'URL → condivisibile, persistente e testabile.
+- Mappatura: "Libri in catalogo" → `/libri`; "Disponibili" → `/libri?status=AVAILABLE`; "Prestiti in corso" → `/prestiti?status=PENDING`; "Scaduti" → `/prestiti?status=PENDING&overdue=true`; pannello "Prestiti recenti" → `/prestiti`; pannello "Da richiamare" → `/prestiti?status=PENDING&overdue=true`.
+- `BooksPage`/`LoansPage`: i filtri `status` (e `overdue` su Prestiti) derivano dai **URL params** (fonte di verità unica; il cambio filtro dalla pagina aggiorna l'URL, reset della pagina al cambio); la ricerca testuale resta locale. Le card/pannelli diventano `<button>` con affordance visiva (hover + freccia).
+
+- [ ] **TAM9.1**: card dashboard cliccabili (4 card + 2 pannelli) con le navigazioni sopra; affordance visiva
+- [ ] **TAM9.2**: `BooksPage`/`LoansPage` leggono/scrivono `status`/`overdue` da `useSearchParams` (sync con i filtri esistenti)
+- [ ] **TAM9.3**: i18n + test UI (click card → naviga con i params; pagina applica il filtro letto dall'URL)
+
+**Criteri di accettazione**
+- [ ] Click "Disponibili" → tabella Libri con il filtro Stato = Disponibile già applicato; il filtro cambiato in pagina riflette l'URL
+- [ ] `npm test` + build verdi
+
+**Dipendenze**: nessuna (frontend puro). **Stima**: 1 sessione.
+
+### AM10 — Esportazione CSV e importazione tabelle
+
+**Obiettivo**: esportare le tabelle (libri, iscritti, prestiti) in singoli file CSV e importare singoli CSV per libri e iscritti.
+
+**Decisioni di design (ruoli chiusi S42: export/import a tutti i ruoli autenticati)**:
+- **Export** (tutti i ruoli autenticati): `GET /api/export/books`, `GET /api/export/members`, `GET /api/export/loans` → `Content-Type: text/csv`, **UTF-8 con BOM** (compatibilità Excel con accenti), tutte le righe (no paginazione), streaming.
+- **Import** (tutti i ruoli; conferma esplicita in UI): `POST /api/import/books`, `POST /api/import/members` (multipart `file`). **Atomico**: tutte le righe o nessuna; errore → 400 con dettaglio per riga ("Riga N: motivo"). La colonna `id` è ignorata (righe nuove); date ISO-8601; `status`/`active` case-insensitive.
+- **Colonne = nomi canonici in inglese, stabili e non tradotti** (round-trip identico in entrambe le lingue UI):
+  - books: `title, author, isbn, publishedDate, genre, language, copies, status, description, location` — `location` = stringa composta "Corridoio A · Scaffale 3"; all'import: match esatto, riga in errore se la posizione non esiste
+  - members: `firstName, lastName, email, active, registrationDate`
+  - loans (solo export): `bookId, memberId, checkoutDate, dueDate, returnDate, status`
+- **UI**: toolbar in Libri/Iscritti/Prestiti — pulsante **Esporta CSV** (download blob client-side) su tutte e 3 le pagine; pulsante **Importa CSV** (file input + dialog di conferma con conteggio righe, toast di successo/errore) **solo su Libri e Iscritti**. i18n it/en.
+
+- [ ] **TAM10.1** (backend): endpoint export (3) + import (2) con parsing e validazione riga-per-riga, risposta CSV in streaming; `@Operation` springdoc + README
+- [ ] **TAM10.2** (frontend): pulsanti Esporta/Importa, download client-side, dialog import con conferma, toast; i18n it/en
+- [ ] **TAM10.3**: test (export: header + righe + BOM; import: file valido, riga invalida → 400 con la riga indicata e nessun dato importato, file vuoto → 400, round-trip books; frontend: export genera il download, import con/esito errore) + doc
+
+**Criteri di accettazione**
+- [ ] I 3 export restituiscono CSV UTF-8 con header e tutte le righe, apribili in Excel senza problemi di encoding
+- [ ] Import CSV libri/iscritti funzionante; riga invalida → nessun dato importato + messaggio che indica la riga
+- [ ] `mvn verify` + `npm test` + build verdi
+
+**Dipendenze**: AM6, AM7 (le colonne CSV includono i nuovi campi `description` e `location`). **Stima**: 2 sessioni.
+
+### AM11 — Reset del database (Impostazioni → Database)
+
+**Obiettivo**: l'amministratore può azzerare tutti i dati dal pannello Impostazioni → tab Database, in un contenitore a parte, con warning esplicito; dopo il reset l'unico utente è `admin`/`admin`.
+
+**Decisioni di design (proposte S42)**:
+- `POST /api/admin/reset` (**solo ADMIN**; 403 per gli altri ruoli, 401 senza token): `@Transactional` — elimina i dati di business in ordine `loans → books → members → users`, poi **ricrea l'utente `admin` con password `admin`** (nuovo salt/hash, stessa logica del `DataSeeder`) nella stessa transazione → subito loggabile. La configurazione (file `data/amelilib-settings.json` / `data/amelilib-advanced.json`) è **fuori** dal database di business e non viene toccata.
+- **UI**: tab Database, contenitore separato **"Zona a rischio"** (bordo rosso): tasto rosso **Reset database** → dialog di warning (elenca cosa viene cancellato, inclusi gli utenti) + **conferma digitando "RESET"** → toast di successo. i18n it/en.
+
+- [ ] **TAM11.1** (backend): `POST /api/admin/reset` + `@Operation` springdoc + README (403 Operator documentato)
+- [ ] **TAM11.2** (frontend): zona a rischio nella tab Database, dialog con digitazione di "RESET", toast; i18n it/en
+- [ ] **TAM11.3**: test (reset → 200 + tabelle business vuote + login `admin`/`admin` immediato; OPERATOR → 403; senza token → 401) + doc
+
+**Criteri di accettazione**
+- [ ] Dopo il reset: nessun libro/iscritto/prestito/utente residuo; login `admin`/`admin` funziona subito
+- [ ] L'azione richiede doppia conferma (dialog + digitazione) e solo l'ADMIN può vederla e avviarla
+- [ ] `mvn verify` + `npm test` + build verdi
+
+**Dipendenze**: AM5 (per ultima, a sistema stabile). **Stima**: 1 sessione.
+
+> **Totale fase v2.1: ~8 sessioni (AM6 1 + AM7 2 + AM8 1 + AM9 1 + AM10 2 + AM11 1), dopo la chiusura di AM5 (tag `v2.0.0`) → chiusura con il tag proposto `v2.1.0`.**
+
+---
+
 ## Piano operativo
 
 | Milestone | Defetti risolti | Stima | Gate (DoD) |
@@ -504,8 +636,16 @@ AM1 rename ──► AM2 ruoli/authz ──► AM3 multi-DB ──► AM4 impost
 | AV1 Avatar utente ✅ | — | 1-2 sessioni | avatar opzionale per utente (self-service) |
 | LE1 Estensione prestito ✅ | — | 1 sessione | `POST /api/loans/{id}/extend` + dialog Estendi in Prestiti |
 | AM5 Backup + release v2.0.0 ⏳ | — | 1-2 sessioni | export/import + tag `v2.0.0` |
+| AM6 Descrizione libro + filtro genere ⏳ | — | 1 sessione | campo `description` + `GET /api/books?genre=` |
+| AM7 Posizioni libri ⏳ | — | 2 sessioni | entità `Location` 1-a-molti + `Book.locationId` |
+| AM8 Notifica posizione al checkout ⏳ | — | 1 sessione | `locationName` in `LoanResponse` + pulsante "Localizza" |
+| AM9 Dashboard scorciatoie ⏳ | — | 1 sessione | card/pannelli cliccabili → filtri via URL params |
+| AM10 Export/Import CSV ⏳ | — | 2 sessioni | export 3 tabelle + import CSV libri/iscritti |
+| AM11 Reset database ⏳ | — | 1 sessione | `POST /api/admin/reset` + zona a rischio UI |
 
 **Totale: 6-9 sessioni (M0–M5, chiuse) + 5 sessioni per la fase Frontend (S13–S17, completata) + ~8-9 sessioni per la fase v1.1 (FE6–FE10, pianificata in S18) → chiusura con tag `v1.1.0`.**
+
+**Fase v2.0: in corso — resta AM5 (1-2 sessioni) → tag `v2.0.0`. Fase v2.1 (AM6–AM11, pianificata S42): ~8 sessioni → chiusura con il tag proposto `v2.1.0`.**
 
 ### Regole operative
 - Una sessione = un massimo di 2 task; mai saltare milestone (le dipendenze sono reali: il test di M3 presuppone gli enum di M1).
