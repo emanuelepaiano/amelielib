@@ -484,10 +484,10 @@ export interface components {
             role: "ADMIN" | "OPERATOR";
         };
         PageMemberResponse: {
-            /** Format: int32 */
-            totalPages?: number;
             /** Format: int64 */
             totalElements?: number;
+            /** Format: int32 */
+            totalPages?: number;
             /** Format: int32 */
             number?: number;
             first?: boolean;
@@ -495,22 +495,22 @@ export interface components {
             /** Format: int32 */
             size?: number;
             content?: components["schemas"]["MemberResponse"][];
+            sort?: components["schemas"]["SortObject"][];
             /** Format: int32 */
             numberOfElements?: number;
-            sort?: components["schemas"]["SortObject"][];
             pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
         PageableObject: {
             /** Format: int64 */
             offset?: number;
-            paged?: boolean;
-            unpaged?: boolean;
             sort?: components["schemas"]["SortObject"][];
             /** Format: int32 */
             pageNumber?: number;
             /** Format: int32 */
             pageSize?: number;
+            unpaged?: boolean;
+            paged?: boolean;
         };
         SortObject: {
             direction?: string;
@@ -520,10 +520,10 @@ export interface components {
             ignoreCase?: boolean;
         };
         PageLoanResponse: {
-            /** Format: int32 */
-            totalPages?: number;
             /** Format: int64 */
             totalElements?: number;
+            /** Format: int32 */
+            totalPages?: number;
             /** Format: int32 */
             number?: number;
             first?: boolean;
@@ -531,17 +531,17 @@ export interface components {
             /** Format: int32 */
             size?: number;
             content?: components["schemas"]["LoanResponse"][];
+            sort?: components["schemas"]["SortObject"][];
             /** Format: int32 */
             numberOfElements?: number;
-            sort?: components["schemas"]["SortObject"][];
             pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
         PageBookResponse: {
-            /** Format: int32 */
-            totalPages?: number;
             /** Format: int64 */
             totalElements?: number;
+            /** Format: int32 */
+            totalPages?: number;
             /** Format: int32 */
             number?: number;
             first?: boolean;
@@ -549,17 +549,17 @@ export interface components {
             /** Format: int32 */
             size?: number;
             content?: components["schemas"]["BookResponse"][];
+            sort?: components["schemas"]["SortObject"][];
             /** Format: int32 */
             numberOfElements?: number;
-            sort?: components["schemas"]["SortObject"][];
             pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
         PageUserResponse: {
-            /** Format: int32 */
-            totalPages?: number;
             /** Format: int64 */
             totalElements?: number;
+            /** Format: int32 */
+            totalPages?: number;
             /** Format: int32 */
             number?: number;
             first?: boolean;
@@ -567,9 +567,9 @@ export interface components {
             /** Format: int32 */
             size?: number;
             content?: components["schemas"]["UserResponse"][];
+            sort?: components["schemas"]["SortObject"][];
             /** Format: int32 */
             numberOfElements?: number;
-            sort?: components["schemas"]["SortObject"][];
             pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };

@@ -347,7 +347,7 @@ AM1 rename ──► AM2 ruoli/authz ──► AM3 multi-DB ──► AM4 impost
 
 ## Fase v2.0 — "Amelielib" (AM1–AM5)
 
-> Stato: **Pianificata** (S25, 2026-11-16). Regime identico alle fasi precedenti: branch `features/implementazione_amX` staccato da `develop`, commit solo lì, merge in `develop` solo a criteri di accettazione verificati, `PROGRESS.md` aggiornato a fine sessione. A chiusura si tagga **`v2.0.0`** su `develop`.
+> Stato: **In corso** (pianificata S25, 2026-11-16): **AM1** chiusa (S26), **AM2** chiusa (S27–S29), **AM3** chiusa (S30–S31), **AM4** chiusa (S32–S34); resta **AM5** (backup + release `v2.0.0`). Regime identico alle fasi precedenti: branch `features/implementazione_amX` staccato da `develop`, commit solo lì, merge in `develop` solo a criteri di accettazione verificati, `PROGRESS.md` aggiornato a fine sessione. A chiusura si tagga **`v2.0.0`** su `develop`.
 
 **Decisioni di design (chiusure S25; dettagli in `PROGRESS.md`)**:
 - **Rename**: solo nome applicativo/jar/doc/UI. Il package Java `com.example.library` resta invariato (decisione esplicita).
@@ -419,11 +419,13 @@ AM1 rename ──► AM2 ruoli/authz ──► AM3 multi-DB ──► AM4 impost
 - [x] **TAM4.2**: pagina **Impostazioni** (solo Admin) — tab **Utenti**: CRUD utenti (lista, crea, edit ruolo/password, elimina) ✅ S32
 - [x] **TAM4.3**: tab **Database** (scelta H2/SQLite/Postgres/MySQL + campi di connessione, save con avviso "richiede restart") e tab **Avanzate** (durata predefinita del prestito) ✅ S33 (nuovo endpoint backend `GET/PUT /api/admin/advanced` — `loanDays` ≥ 1, salvata in `data/amelilib-advanced.json`, usata dal `LoanService` per la `dueDate` di default; `PUT /api/admin/settings`: password omessa → mantiene quella già salvata, utile perché la GET la restituisce mascherata)
 - [x] **TAM4.4**: pagina **Profilo** (tutti i ruoli): form di cambio password ✅ S33 (route `/profilo`, voce nav per tutti i ruoli, `POST /api/auth/password` esistente in AM2; 401 vecchia password errata → toast)
-- [ ] **TAM4.5**: i18n (chiavi it/en nuove), tipi rigenerati da `/v3/api-docs`, test UI (visibilità per ruolo, 403)
+- [x] **TAM4.5**: i18n (chiavi it/en nuove), tipi rigenerati da `/v3/api-docs`, test UI (visibilità per ruolo, 403) ✅ S34
 
 **Criteri di accettazione**
-- [ ] E2E via UI: Admin crea un Operator → l'Operator login vede solo CRUD + Profilo, senza Impostazioni
-- [ ] Le tab Impostazioni salvano config DB e avanzate; test UI + build verdi
+- [x] E2E via UI: Admin crea un Operator → l'Operator login vede solo CRUD + Profilo, senza Impostazioni (S34: E2E live — Admin crea Operator 201, Operator 403 su `/api/admin/**` e CRUD OK; visibilità UI coperta da `App.test.tsx`)
+- [x] Le tab Impostazioni salvano config DB e avanzate; test UI + build verdi (S34: `SettingsPage.test.tsx` 9 test, `npm test` 73/73 + build verdi, `mvn verify` 175 test)
+
+> **Milestone AM4: CHIUSA** (S34, 2026-11-17: guard per ruolo + tab Utenti/Database/Avanzate + pagina Profilo; tipi rigenerati da spec live, i18n completo, test UI 73 + build verdi, `mvn verify` 175 test; E2E live ruoli verificato).
 
 **Dipendenze**: AM2, AM3. **Stima**: 2-3 sessioni.
 
@@ -466,10 +468,10 @@ AM1 rename ──► AM2 ruoli/authz ──► AM3 multi-DB ──► AM4 impost
 | FE8 Lingua libro ✅ | — | 1 sessione | campo `language` + filtro |
 | FE9 Login admin ✅ | B-26 | 2 sessioni | auth minima, admin/admin |
 | FE10 i18n IT/EN ✅ | — | 2 sessioni | stringhe esternalizzate + selettore |
-| AM1 Rename Amelielib ⏳ | — | 1 sessione | brand rinominato, API/codice invariati |
+| AM1 Rename Amelielib ✅ | — | 1 sessione | brand rinominato, API/codice invariati |
 | AM2 Ruoli e autorizzazione ✅ | — | 2 sessioni | 403 per ruolo + CRUD utenti + cambio password + guard ultimo admin |
 | AM3 Multi-DB SQLite/PG/MySQL ✅ | B-28 | 2-3 sessioni | 4 engine E2E (H2/SQLite/PG/MySQL) + settings API + doc |
-| AM4 Pannello impostazioni+profilo ⏳ | — | 2-3 sessioni | UI per ruolo, tab Utenti/Database/Avanzate |
+| AM4 Pannello impostazioni+profilo ✅ | — | 2-3 sessioni | UI per ruolo, tab Utenti/Database/Avanzate |
 | AM5 Backup + release v2.0.0 ⏳ | — | 1-2 sessioni | export/import + tag `v2.0.0` |
 
 **Totale: 6-9 sessioni (M0–M5, chiuse) + 5 sessioni per la fase Frontend (S13–S17, completata) + ~8-9 sessioni per la fase v1.1 (FE6–FE10, pianificata in S18) → chiusura con tag `v1.1.0`.**
