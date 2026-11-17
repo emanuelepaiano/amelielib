@@ -9,6 +9,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.mock.env.MockEnvironment;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -154,6 +156,17 @@ class DbSettingsServiceTest {
     @Test
     void currentConFileSalvato_ilFilePrevale() {
         service.save(new DbSettingsRequest("sqlite", null, null, null, null, null, null));
+
+        DbSettingsResponse response = service.current();
+
+        assertThat(response.dbType()).isEqualTo("sqlite");
+        assertThat(response.jdbcUrl()).isEqualTo("jdbc:sqlite:./data/amelilib.sqlite");
+    }
+
+    // B-28: file scritto a mano senza jdbcUrl → current() deriva l'URL effettivo
+    @Test
+    void currentConFileSenzaJdbcUrl_derivaLUrlEffettivo() throws IOException {
+        Files.writeString(tempDir.resolve("amelilib-settings.json"), "{\"dbType\":\"sqlite\"}");
 
         DbSettingsResponse response = service.current();
 

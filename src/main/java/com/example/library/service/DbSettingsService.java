@@ -180,8 +180,15 @@ public class DbSettingsService {
     }
 
     private DbSettingsResponse toResponse(DbSettings settings) {
+        // B-28: un file scritto a mano può non contenere il jdbcUrl (l'app parte
+        // comunque perché il post-processor lo deriva all'avvio): la risposta
+        // restituisce l'URL effettivo derivato, non null.
+        String url = settings.jdbcUrl();
+        if (url == null && DB_TYPES.contains(settings.dbType())) {
+            url = buildUrl(settings.dbType(), settings.host(), settings.port(), settings.name());
+        }
         return new DbSettingsResponse(settings.dbType(), settings.host(), settings.port(),
-                settings.name(), settings.username(), mask(settings.password()), settings.jdbcUrl());
+                settings.name(), settings.username(), mask(settings.password()), url);
     }
 
     /** Profilo attivo, con fallback su {@code spring.profiles.default} (default h2). */
