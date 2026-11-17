@@ -1,0 +1,44 @@
+package com.example.library.dto;
+
+import com.example.library.model.BookStatus;
+import com.example.library.model.LoanStatus;
+import com.example.library.model.Role;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+
+/**
+ * AM5 (TAM5.1): backup completo dei dati (books, members, loans, users)
+ * con gli ID correnti (stabilii): i prestiti riferiscono gli
+ * {@code bookId}/{@code memberId} del backup. Le date sono ISO-8601.
+ * Gli utenti includono salt e hash SHA-256 della password (mai in chiaro)
+ * e l'eventuale avatar, così la migrazione tra engine di DB è completa.
+ */
+public record BackupExportResponse(
+        int version,
+        LocalDateTime exportedAt,
+        List<BookDto> books,
+        List<MemberDto> members,
+        List<LoanDto> loans,
+        List<UserDto> users) {
+
+    public record BookDto(Long id, String title, String author, String isbn,
+                          LocalDate publishedDate, String genre, BookStatus status,
+                          int copies, String language) {
+    }
+
+    public record MemberDto(Long id, String firstName, String lastName, String email,
+                            String phone, LocalDate registrationDate, boolean active) {
+    }
+
+    public record LoanDto(Long id, Long bookId, Long memberId,
+                          LocalDate checkoutDate, LocalDate dueDate, LocalDate returnDate,
+                          LoanStatus status) {
+    }
+
+    public record UserDto(Long id, String username, Role role, boolean active,
+                          String salt, String passwordHash, String avatar,
+                          LocalDateTime createdAt) {
+    }
+}

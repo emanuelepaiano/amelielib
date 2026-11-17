@@ -2,6 +2,7 @@ package com.example.library.exception;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -49,6 +50,13 @@ public class GlobalExceptionHandler {
                 .map(fe -> fe.getField() + " (" + fe.getDefaultMessage() + ")")
                 .collect(Collectors.joining(", "));
         return buildResponse(HttpStatus.BAD_REQUEST, "Dati di richiesta non validi: " + details);
+    }
+
+    // AM5 (TAM5.1): corpo di richiesta non JSON/non deserializzabile (es. import backup
+    // con body malformato) -> 400, non 500
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ErrorResponse> handleUnreadable(HttpMessageNotReadableException ex) {
+        return buildResponse(HttpStatus.BAD_REQUEST, "Corpo di richiesta non valido (JSON malformato)");
     }
 
     // T2.6: valore non convertibile per un parametro di query (es. status=FOO) -> 400

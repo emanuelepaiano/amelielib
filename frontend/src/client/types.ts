@@ -340,6 +340,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/backup/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Importa un backup JSON
+         * @description Atomico: se anche una sola riga è invalida → 400 con il dettaglio per riga e nessun dato viene importato. Le entità vengono create con gli ID assegnati dal database; i riferimenti dei prestiti (bookId/memberId) sono rimappati sugli ID importati, quindi l'import può avvenire anche su un database non vuoto (le entità vengono aggiunte, mai sovrascritte).
+         */
+        post: operations["importData"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/members/{id}/loans": {
         parameters: {
             query?: never;
@@ -392,6 +412,26 @@ export interface paths {
          * @description Richiede il token dell'header `Authorization: Bearer <token>`: restituisce username, ruolo e avatar (null se assente).
          */
         get: operations["me"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/backup/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Esporta un backup completo dei dati
+         * @description JSON con tutte le entità (books, members, loans, users) e i loro ID: i prestiti riferiscono gli ID del backup. Gli utenti includono salt e hash SHA-256 della password (mai in chiaro) e l'eventuale avatar.
+         */
+        get: operations["export"];
         put?: never;
         post?: never;
         delete?: never;
@@ -554,17 +594,79 @@ export interface components {
             /** @enum {string} */
             role: "ADMIN" | "OPERATOR";
         };
+        BackupImportRequest: {
+            books?: components["schemas"]["BookImport"][];
+            members?: components["schemas"]["MemberImport"][];
+            loans?: components["schemas"]["LoanImport"][];
+            users?: components["schemas"]["UserImport"][];
+        };
+        BookImport: {
+            /** Format: int64 */
+            id?: number;
+            title?: string;
+            author?: string;
+            isbn?: string;
+            publishedDate?: string;
+            genre?: string;
+            status?: string;
+            /** Format: int32 */
+            copies?: number;
+            language?: string;
+        };
+        LoanImport: {
+            /** Format: int64 */
+            id?: number;
+            /** Format: int64 */
+            bookId?: number;
+            /** Format: int64 */
+            memberId?: number;
+            checkoutDate?: string;
+            dueDate?: string;
+            returnDate?: string;
+            status?: string;
+        };
+        MemberImport: {
+            /** Format: int64 */
+            id?: number;
+            firstName?: string;
+            lastName?: string;
+            email?: string;
+            phone?: string;
+            registrationDate?: string;
+            active?: boolean;
+        };
+        UserImport: {
+            /** Format: int64 */
+            id?: number;
+            username?: string;
+            role?: string;
+            active?: boolean;
+            salt?: string;
+            passwordHash?: string;
+            avatar?: string;
+            createdAt?: string;
+        };
+        BackupImportResponse: {
+            /** Format: int32 */
+            books?: number;
+            /** Format: int32 */
+            members?: number;
+            /** Format: int32 */
+            loans?: number;
+            /** Format: int32 */
+            users?: number;
+        };
         PageMemberResponse: {
             /** Format: int32 */
             totalPages?: number;
             /** Format: int64 */
             totalElements?: number;
+            /** Format: int32 */
+            number?: number;
             first?: boolean;
             last?: boolean;
             /** Format: int32 */
             numberOfElements?: number;
-            /** Format: int32 */
-            number?: number;
             /** Format: int32 */
             size?: number;
             content?: components["schemas"]["MemberResponse"][];
@@ -575,13 +677,13 @@ export interface components {
         PageableObject: {
             /** Format: int64 */
             offset?: number;
+            paged?: boolean;
+            unpaged?: boolean;
             sort?: components["schemas"]["SortObject"][];
             /** Format: int32 */
             pageNumber?: number;
             /** Format: int32 */
             pageSize?: number;
-            paged?: boolean;
-            unpaged?: boolean;
         };
         SortObject: {
             direction?: string;
@@ -595,12 +697,12 @@ export interface components {
             totalPages?: number;
             /** Format: int64 */
             totalElements?: number;
+            /** Format: int32 */
+            number?: number;
             first?: boolean;
             last?: boolean;
             /** Format: int32 */
             numberOfElements?: number;
-            /** Format: int32 */
-            number?: number;
             /** Format: int32 */
             size?: number;
             content?: components["schemas"]["LoanResponse"][];
@@ -613,12 +715,12 @@ export interface components {
             totalPages?: number;
             /** Format: int64 */
             totalElements?: number;
+            /** Format: int32 */
+            number?: number;
             first?: boolean;
             last?: boolean;
             /** Format: int32 */
             numberOfElements?: number;
-            /** Format: int32 */
-            number?: number;
             /** Format: int32 */
             size?: number;
             content?: components["schemas"]["BookResponse"][];
@@ -637,18 +739,83 @@ export interface components {
             totalPages?: number;
             /** Format: int64 */
             totalElements?: number;
+            /** Format: int32 */
+            number?: number;
             first?: boolean;
             last?: boolean;
             /** Format: int32 */
             numberOfElements?: number;
-            /** Format: int32 */
-            number?: number;
             /** Format: int32 */
             size?: number;
             content?: components["schemas"]["UserResponse"][];
             sort?: components["schemas"]["SortObject"][];
             pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
+        };
+        BackupExportResponse: {
+            /** Format: int32 */
+            version?: number;
+            /** Format: date-time */
+            exportedAt?: string;
+            books?: components["schemas"]["BookDto"][];
+            members?: components["schemas"]["MemberDto"][];
+            loans?: components["schemas"]["LoanDto"][];
+            users?: components["schemas"]["UserDto"][];
+        };
+        BookDto: {
+            /** Format: int64 */
+            id?: number;
+            title?: string;
+            author?: string;
+            isbn?: string;
+            /** Format: date */
+            publishedDate?: string;
+            genre?: string;
+            /** @enum {string} */
+            status?: "AVAILABLE" | "CHECKED_OUT" | "RETURNED";
+            /** Format: int32 */
+            copies?: number;
+            language?: string;
+        };
+        LoanDto: {
+            /** Format: int64 */
+            id?: number;
+            /** Format: int64 */
+            bookId?: number;
+            /** Format: int64 */
+            memberId?: number;
+            /** Format: date */
+            checkoutDate?: string;
+            /** Format: date */
+            dueDate?: string;
+            /** Format: date */
+            returnDate?: string;
+            /** @enum {string} */
+            status?: "PENDING" | "RETURNED";
+        };
+        MemberDto: {
+            /** Format: int64 */
+            id?: number;
+            firstName?: string;
+            lastName?: string;
+            email?: string;
+            phone?: string;
+            /** Format: date */
+            registrationDate?: string;
+            active?: boolean;
+        };
+        UserDto: {
+            /** Format: int64 */
+            id?: number;
+            username?: string;
+            /** @enum {string} */
+            role?: "ADMIN" | "OPERATOR";
+            active?: boolean;
+            salt?: string;
+            passwordHash?: string;
+            avatar?: string;
+            /** Format: date-time */
+            createdAt?: string;
         };
     };
     responses: never;
@@ -1290,6 +1457,30 @@ export interface operations {
             };
         };
     };
+    importData: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupImportRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["BackupImportResponse"];
+                };
+            };
+        };
+    };
     getLoansByMember: {
         parameters: {
             query?: never;
@@ -1352,6 +1543,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["MeResponse"];
+                };
+            };
+        };
+    };
+    export: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["BackupExportResponse"];
                 };
             };
         };

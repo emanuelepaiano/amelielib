@@ -4,18 +4,18 @@ API REST Spring Boot per la gestione di una biblioteca: **libri**, **iscritti** 
 
 - **Backend**: **Java 17** · **Spring Boot 3.2.5** · **Spring Data JPA** · **H2** (file-based per il deploy, in-memory per i test) · **springdoc-openapi 2.5.0** · **Maven**
 - **Frontend**: **Vite** · **React 18** · **TypeScript** · **Tailwind CSS** · **TanStack Query** · client tipizzato generato da `/v3/api-docs` (openapi-typescript) · **Vitest** + Testing Library
-- **Versione**: **v1.1.0** (API + frontend, fase v1.1 FE6–FE10 completa; tag `v1.1.0` su `develop`)
+- **Versione**: **v2.0.0** (API + frontend, fase v2.0 "Amelielib" completa: AM1 rename, AM2 ruoli/autorizzazione, AM3 multi-DB, AM4 pannello impostazioni, AM5 backup export/import, AV1 avatar, LE1 estensione prestito; tag `v2.0.0` su `develop`)
 
 ## Struttura del progetto
 
 ```
 src/main/java/com/example/library/
 ├── LibraryApplication.java       # entry point
-├── model/                        # entità JPA: Book, Member, Loan + enum BookStatus, LoanStatus
+├── model/                        # entità JPA: Book, Member, Loan, User + enum BookStatus, LoanStatus, Role
 ├── dto/                          # record di richiesta/risposta (le entità non escono dai controller)
-├── repository/                   # 3 interfacce JpaRepository (+ JpaSpecificationExecutor)
+├── repository/                   # 4 interfacce JpaRepository (+ JpaSpecificationExecutor)
 ├── service/                      # logica di dominio, @Transactional sui writer
-├── controller/                   # 3@RestController, constructor injection
+├── controller/                   # 8 @RestController, constructor injection
 └── exception/                    # GlobalExceptionHandler (@RestControllerAdvice)
 src/main/resources/application.properties
 src/test/java/…                   # unit test (Mockito), slice (@DataJpaTest), integrazione (MockMvc)
@@ -124,6 +124,16 @@ campo o direzione non valida → 400.
 |---|---|---|
 | GET | `/api/admin/advanced` | impostazioni avanzate correnti: `loanDays` (durata predefinita del prestito in giorni, default 14) |
 | PUT | `/api/admin/advanced` | body `loanDays` (≥ 1); il nuovo valore è attivo per i check-out **senza `dueDate` esplicita**; salvato in `data/amelilib-advanced.json` (fuori dal DB di business) |
+
+### Backup (AM5, solo Administrator)
+
+| Metodo | Path | Note |
+|---|---|---|
+| GET | `/api/admin/backup/export` | backup completo in JSON: `books`, `members`, `loans`, `users` con gli ID correnti (stabili). I prestiti riferiscono gli ID del backup; gli utenti includono salt e hash SHA-256 della password (mai in chiaro) e l'eventuale avatar |
+| POST | `/api/admin/backup/import` | importa un backup JSON — **atomico**: se anche una sola riga è invalida → **400** con il dettaglio per riga e nessun dato viene importato. Le entità vengono create con gli ID riassegnati dal database; i riferimenti dei prestiti (bookId/memberId) sono rimappati sugli ID importati (l'import funziona anche su un DB non vuoto: libri/iscritti/prestiti vengono aggiunti, mai sovrascritti). Gli utenti sono identificati dall'username: se esiste già nel database viene **aggiornato** (salt/hash/ruolo/attivo/avatar/createdAt) — necessario per la migrazione tra engine (il DB di destinazione ha già l'`admin` di seed) |
+
+Flusso di migrazione tra database (con AM3): esporta il backup → cambia l'engine
+(`PUT /api/admin/settings` + restart) → importa il backup.
 
 **Tutti i `/api/**` tranne `POST /api/auth/login` richiedono l'header**
 `Authorization: Bearer <token>` — token assente o non valido → 401 JSON standard.
@@ -267,12 +277,19 @@ curl 'localhost:8080/api/admin/advanced' -H "Authorization: Bearer <token>"
 curl -X PUT localhost:8080/api/admin/advanced -H "Authorization: Bearer <token>" \
   -H 'Content-Type: application/json' \
   -d '{"loanDays":21}'
+
+# Backup (AM5, solo ADMIN): esporta tutti i dati in un file JSON
+curl 'localhost:8080/api/admin/backup/export' -H "Authorization: Bearer <token>" -o backup.json
+# …dopo il cambio engine (PUT /api/admin/settings + restart), importa il backup
+curl -X POST localhost:8080/api/admin/backup/import -H "Authorization: Bearer <token>" \
+  -H 'Content-Type: application/json' \
+  --data-binary @backup.json
 ```
 
 ## Test
 
 ```bash
-mvn test        # 190 test: unit (Mockito), slice (@DataJpaTest), integrazione (@SpringBootTest + MockMvc)
+mvn test        # 205 test: unit (Mockito), slice (@DataJpaTest), integrazione (@SpringBootTest + MockMvc)
 mvn verify      # aggiunge il report JaCoCo e il check ≥ 80% line coverage sui service
 ```
 
