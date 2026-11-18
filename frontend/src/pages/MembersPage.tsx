@@ -9,7 +9,8 @@ import { ApiError } from '../lib/api'
 import { useToast } from '../lib/toast'
 import { fmtDate } from '../lib/format'
 import { useI18n } from '../i18n'
-import { useMembers, useMemberMutations, MEMBER_PAGE_SIZE, type Member, type MemberReq } from '../hooks/use-members'
+import { useMembers, useMemberMutations, type Member, type MemberReq } from '../hooks/use-members'
+import { usePageSize } from '../hooks/use-page-size'
 import { Badge } from '../components/ui/badge'
 import { Button } from '../components/ui/button'
 import { Dialog, DialogBody, DialogFoot, DialogHead, Field, FieldRow } from '../components/ui/dialog'
@@ -40,6 +41,9 @@ export function MembersPage() {
   const [active, setActive] = useState<ActiveFilter>('ALL')
   const [sort, setSort] = useState<SortState | null>(null)
   const [page, setPage] = useState(0)
+  // Dimensione di pagina condivisa (selettore nella barra di paginazione,
+  // persistita in localStorage)
+  const { size: pageSize, changeSize } = usePageSize()
 
   const [editor, setEditor] = useState<{ mode: 'create' } | { mode: 'edit'; member: Member } | null>(null)
   const [deleting, setDeleting] = useState<Member | null>(null)
@@ -68,14 +72,14 @@ export function MembersPage() {
     active: active === 'ALL' ? undefined : active === 'true',
     sort: sort ? `${sort.field},${sort.dir}` : undefined,
     page,
-    size: MEMBER_PAGE_SIZE
+    size: pageSize
   })
 
   const totalPages = Math.max(1, data?.totalPages ?? 1)
   const current = Math.min(page, totalPages - 1)
   const rows = data?.content ?? []
-  const from = rows.length ? current * MEMBER_PAGE_SIZE + 1 : 0
-  const to = current * MEMBER_PAGE_SIZE + rows.length
+  const from = rows.length ? current * pageSize + 1 : 0
+  const to = current * pageSize + rows.length
 
   const erroredRef = useRef(false)
   useEffect(() => {
@@ -190,6 +194,11 @@ export function MembersPage() {
         to={to}
         total={data?.totalElements ?? 0}
         onPage={setPage}
+        size={pageSize}
+        onSizeChange={n => {
+          changeSize(n)
+          setPage(0)
+        }}
       />
 
       {/* Dialog create/edit */}

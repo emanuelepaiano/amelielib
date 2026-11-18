@@ -8,7 +8,6 @@ export type UserCreateReq = components['schemas']['UserCreateRequest']
 export type UserUpdateReq = components['schemas']['UserUpdateRequest']
 export type UserPage = components['schemas']['PageUserResponse']
 
-export const USER_PAGE_SIZE = 5
 
 export interface UserFilters {
   /** Param `q` dell'API (sottoset case-insensitive sull'username). */

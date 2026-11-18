@@ -8,7 +8,8 @@ import {
 import { ApiError } from '../lib/api'
 import { useToast } from '../lib/toast'
 import { useI18n } from '../i18n'
-import { useLocations, useLocationMutations, LOCATION_PAGE_SIZE, type Location, type LocationReq } from '../hooks/use-locations'
+import { useLocations, useLocationMutations, type Location, type LocationReq } from '../hooks/use-locations'
+import { usePageSize } from '../hooks/use-page-size'
 import { Button } from '../components/ui/button'
 import { Dialog, DialogBody, DialogFoot, DialogHead, Field } from '../components/ui/dialog'
 import { EmptyRow, Table, TBody, Td, Th, THead, Tr } from '../components/ui/table'
@@ -35,6 +36,9 @@ export function LocationsPage() {
   const [qInput, setQInput] = useState('')
   const [q, setQ] = useState('')
   const [page, setPage] = useState(0)
+  // Dimensione di pagina condivisa (selettore nella barra di paginazione,
+  // persistita in localStorage)
+  const { size: pageSize, changeSize } = usePageSize()
 
   const [editor, setEditor] = useState<{ mode: 'create' } | { mode: 'edit'; location: Location } | null>(null)
   const [deleting, setDeleting] = useState<Location | null>(null)
@@ -51,14 +55,14 @@ export function LocationsPage() {
   const { data, isPending, isError, error } = useLocations({
     q: q || undefined,
     page,
-    size: LOCATION_PAGE_SIZE
+    size: pageSize
   })
 
   const totalPages = Math.max(1, data?.totalPages ?? 1)
   const current = Math.min(page, totalPages - 1)
   const rows = data?.content ?? []
-  const from = rows.length ? current * LOCATION_PAGE_SIZE + 1 : 0
-  const to = current * LOCATION_PAGE_SIZE + rows.length
+  const from = rows.length ? current * pageSize + 1 : 0
+  const to = current * pageSize + rows.length
 
   // Toast una sola volta per errore di caricamento
   const erroredRef = useRef(false)
@@ -145,7 +149,19 @@ export function LocationsPage() {
         </Table>
       </div>
 
-      <Pagination page={current + 1} pages={totalPages} from={from} to={to} total={data?.totalElements ?? 0} onPage={setPage} />
+      <Pagination
+        page={current + 1}
+        pages={totalPages}
+        from={from}
+        to={to}
+        total={data?.totalElements ?? 0}
+        onPage={setPage}
+        size={pageSize}
+        onSizeChange={n => {
+          changeSize(n)
+          setPage(0)
+        }}
+      />
 
       {/* Dialog create/edit */}
       <Dialog open={editor !== null} onClose={() => setEditor(null)}>

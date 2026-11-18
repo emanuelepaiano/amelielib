@@ -14,7 +14,8 @@ import { useToast } from '../lib/toast'
 import { fmtDate } from '../lib/format'
 import { useI18n } from '../i18n'
 import type { components } from '../client/types'
-import { useUsers, useUserMutations, USER_PAGE_SIZE, type User, type UserCreateReq, type UserUpdateReq } from '../hooks/use-users'
+import { useUsers, useUserMutations, type User, type UserCreateReq, type UserUpdateReq } from '../hooks/use-users'
+import { usePageSize } from '../hooks/use-page-size'
 import {
   useDbSettings,
   useSaveDbSettings,
@@ -62,6 +63,9 @@ export function SettingsPage() {
   const [qInput, setQInput] = useState('')
   const [q, setQ] = useState('')
   const [page, setPage] = useState(0)
+  // Dimensione di pagina condivisa (selettore nella barra di paginazione,
+  // persistita in localStorage)
+  const { size: pageSize, changeSize } = usePageSize()
 
   const [editor, setEditor] = useState<{ mode: 'create' } | { mode: 'edit'; user: User } | null>(null)
   const [deleting, setDeleting] = useState<User | null>(null)
@@ -78,14 +82,14 @@ export function SettingsPage() {
   const { data, isPending, isError, error } = useUsers({
     q: q || undefined,
     page,
-    size: USER_PAGE_SIZE
+    size: pageSize
   })
 
   const totalPages = Math.max(1, data?.totalPages ?? 1)
   const current = Math.min(page, totalPages - 1)
   const rows = data?.content ?? []
-  const from = rows.length ? current * USER_PAGE_SIZE + 1 : 0
-  const to = current * USER_PAGE_SIZE + rows.length
+  const from = rows.length ? current * pageSize + 1 : 0
+  const to = current * pageSize + rows.length
 
   // AM4 (TAM4.1): 403 (ruolo cambiato lato API) → toast + redirect alla dashboard.
   const erroredRef = useRef(false)
@@ -136,6 +140,11 @@ export function SettingsPage() {
           to={to}
           total={data?.totalElements ?? 0}
           onPage={setPage}
+          size={pageSize}
+          onSizeChange={n => {
+            changeSize(n)
+            setPage(0)
+          }}
           onNew={() => setEditor({ mode: 'create' })}
           onEdit={user => setEditor({ mode: 'edit', user })}
           onDelete={user => setDeleting(user)}
@@ -318,6 +327,8 @@ function UsersTable({
   to,
   total,
   onPage,
+  size,
+  onSizeChange,
   onNew,
   onEdit,
   onDelete
@@ -334,6 +345,8 @@ function UsersTable({
   to: number
   total: number
   onPage: (p: number) => void
+  size: number
+  onSizeChange: (n: number) => void
   onNew: () => void
   onEdit: (user: User) => void
   onDelete: (user: User) => void
@@ -420,6 +433,8 @@ function UsersTable({
         to={to}
         total={total}
         onPage={onPage}
+        size={size}
+        onSizeChange={onSizeChange}
       />
     </>
   )

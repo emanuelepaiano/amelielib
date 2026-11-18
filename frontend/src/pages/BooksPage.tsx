@@ -10,8 +10,9 @@ import { ApiError } from '../lib/api'
 import { useToast } from '../lib/toast'
 import { fmtDate } from '../lib/format'
 import { useI18n } from '../i18n'
-import { useBooks, useBookMutations, BOOK_PAGE_SIZE, type Book, type BookReq } from '../hooks/use-books'
+import { useBooks, useBookMutations, type Book, type BookReq } from '../hooks/use-books'
 import { useAllLocations, type Location } from '../hooks/use-locations'
+import { usePageSize } from '../hooks/use-page-size'
 import { Badge } from '../components/ui/badge'
 import { Button } from '../components/ui/button'
 import { Dialog, DialogBody, DialogFoot, DialogHead, Field, FieldRow } from '../components/ui/dialog'
@@ -43,6 +44,9 @@ export function BooksPage() {
   // AM7: posizioni per il filtro della pagina e il combobox del form
   const allLocations = useAllLocations()
   const locations = allLocations.data?.content ?? []
+  // Dimensione di pagina condivisa (selettore nella barra di paginazione,
+  // persistita in localStorage)
+  const { size: pageSize, changeSize } = usePageSize()
 
   // AM9 (TAM9.2): il filtro `status` vive nei URL search params (fonte di
   // verità unica): la dashboard ci naviga con ?status=… e il cambio del
@@ -120,14 +124,14 @@ export function BooksPage() {
     status: status === 'ALL' ? undefined : status,
     sort: sort ? `${sort.field},${sort.dir}` : undefined,
     page,
-    size: BOOK_PAGE_SIZE
+    size: pageSize
   })
 
   const totalPages = Math.max(1, data?.totalPages ?? 1)
   const current = Math.min(page, totalPages - 1)
   const rows = data?.content ?? []
-  const from = rows.length ? current * BOOK_PAGE_SIZE + 1 : 0
-  const to = current * BOOK_PAGE_SIZE + rows.length
+  const from = rows.length ? current * pageSize + 1 : 0
+  const to = current * pageSize + rows.length
 
   // Toast una sola volta per errore di caricamento
   const erroredRef = useRef(false)
@@ -283,7 +287,19 @@ export function BooksPage() {
         </Table>
       </div>
 
-      <Pagination page={current + 1} pages={totalPages} from={from} to={to} total={data?.totalElements ?? 0} onPage={setPage} />
+      <Pagination
+        page={current + 1}
+        pages={totalPages}
+        from={from}
+        to={to}
+        total={data?.totalElements ?? 0}
+        onPage={setPage}
+        size={pageSize}
+        onSizeChange={n => {
+          changeSize(n)
+          setPage(0)
+        }}
+      />
 
       {/* Dialog create/edit */}
       <Dialog open={editor !== null} onClose={() => setEditor(null)}>

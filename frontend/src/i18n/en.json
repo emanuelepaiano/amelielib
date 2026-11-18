@@ -21,6 +21,7 @@
   "common.showingRange": "Showing {{from}}–{{to}} of {{total}}",
   "common.pagePrev": "Previous page",
   "common.pageNext": "Next page",
+  "common.perPageAria": "Items per page",
   "common.sortHint": "Sort by {{label}}",
   "common.sortActiveHint": "Sorted by {{label}} (click to change)",
   "common.status.available": "Available",
