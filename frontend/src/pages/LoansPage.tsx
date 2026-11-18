@@ -15,7 +15,8 @@ import { Pagination } from '../components/ui/pagination'
 import { Select } from '../components/ui/select'
 import { Combobox } from '../components/ui/combobox'
 import { Input } from '../components/ui/input'
-import { IconCheck, IconPlus, IconSearch } from '../components/icons'
+import { Popover } from '../components/ui/popover'
+import { IconCheck, IconMapPin, IconPlus, IconSearch } from '../components/icons'
 
 type StatusFilter = 'ALL' | 'PENDING' | 'RETURNED'
 type OverdueFilter = 'ALL' | 'yes'
@@ -25,6 +26,8 @@ type OverdueFilter = 'ALL' | 'yes'
  * `q`), filtri status/overdue, check-out (libro + iscritto) e return.
  * Le righe scadute sono evidenziate.
  * FE10: tutte le stringhe per l'utente vengono dai dizionari i18n (it/en).
+ * AM8: pulsante "Localizza" sulla riga — popover con la posizione del libro
+ * (`locationName`) o "Posizione non registrata".
  */
 export function LoansPage() {
   const { t, lang } = useI18n()
@@ -42,6 +45,8 @@ export function LoansPage() {
   // LE1: estensione di un prestito attivo (nuova data di scadenza)
   const [extendTarget, setExtendTarget] = useState<Loan | null>(null)
   const [extendDate, setExtendDate] = useState('')
+  // AM8: posizione del libro nella riga (pulsante "Localizza" + popover)
+  const [localizeLoan, setLocalizeLoan] = useState<Loan | null>(null)
 
   // Debounce della ricerca (300 ms), azzera la pagina
   useEffect(() => {
@@ -172,7 +177,29 @@ export function LoansPage() {
                   <Td>{<LoanStatusBadge loan={loan} />}</Td>
                   <Td className="text-right">
                     <div className="flex justify-end gap-1.5">
-                      {loan.status === 'PENDING' ? (
+                      {/* AM8: posizione del libro (popover; "—" se non registrata) */}
+                      <Popover
+                        open={localizeLoan?.id === loan.id}
+                        onClose={() => setLocalizeLoan(null)}
+                        label={t('loans.localizeTitle')}
+                        trigger={
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setLocalizeLoan(localizeLoan?.id === loan.id ? null : loan)}
+                            aria-label={t('loans.localizeAria')}
+                            title={t('loans.localizeAria')}
+                          >
+                            <IconMapPin size={13} /> <span className="hidden mob:inline">{t('loans.localizeAction')}</span>
+                          </Button>
+                        }
+                        content={loan.locationName ? (
+                          <span className="font-medium">{loan.locationName}</span>
+                        ) : (
+                          <span className="text-muted">{t('loans.localizeEmpty')}</span>
+                        )}
+                      />
+                      {loan.status === 'PENDING' && (
                         <>
                           {/* LE1: estensione (solo prestiti attivi, non scaduti) */}
                           <Button
@@ -204,8 +231,6 @@ export function LoansPage() {
                             <IconCheck size={13} /> <span className="hidden mob:inline">{t('loans.returnAction')}</span>
                           </Button>
                         </>
-                      ) : (
-                        <span className="text-xs text-muted">—</span>
                       )}
                     </div>
                   </Td>

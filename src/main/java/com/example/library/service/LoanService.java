@@ -8,8 +8,10 @@ import com.example.library.model.Book;
 import com.example.library.model.BookStatus;
 import com.example.library.model.Loan;
 import com.example.library.model.LoanStatus;
+import com.example.library.model.Location;
 import com.example.library.model.Member;
 import com.example.library.repository.BookRepository;
+import com.example.library.repository.LocationRepository;
 import com.example.library.repository.LoanRepository;
 import com.example.library.repository.MemberRepository;
 import jakarta.persistence.criteria.Predicate;
@@ -27,6 +29,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -36,16 +39,20 @@ public class LoanService {
     private final LoanRepository loanRepository;
     private final BookRepository bookRepository;
     private final MemberRepository memberRepository;
+    // AM7: posizioni dei libri (AM8: enrichment locationName)
+    private final LocationRepository locationRepository;
     // AM4 (TAM4.3): durata predefinita del prestito configurabile (impostazioni avanzate)
     private final LoanPeriodProvider loanPeriodProvider;
 
     // T1.3: constructor injection, nessun @Autowired sui campi
     public LoanService(LoanRepository loanRepository, BookRepository bookRepository,
                        MemberRepository memberRepository,
+                       LocationRepository locationRepository,
                        LoanPeriodProvider loanPeriodProvider) {
         this.loanRepository = loanRepository;
         this.bookRepository = bookRepository;
         this.memberRepository = memberRepository;
+        this.locationRepository = locationRepository;
         this.loanPeriodProvider = loanPeriodProvider;
     }
 
@@ -276,6 +283,7 @@ public class LoanService {
 
     // T2.1: arricchisce i prestiti con titolo del libro e nome dell'iscritto,
     // letto dalle entità di riferimento (batch: una sola query per tipo).
+    // AM8: arricchisce anche con la posizione del libro (display composto, null se assente).
     private List<LoanResponse> enrich(List<Loan> loans) {
         if (loans.isEmpty()) {
             return List.of();
@@ -286,6 +294,12 @@ public class LoanService {
         Map<Long, Member> members = memberRepository
                 .findAllById(loans.stream().map(Loan::getMemberId).distinct().toList())
                 .stream().collect(Collectors.toMap(Member::getId, m -> m));
+        // AM8: display delle posizioni dei libri del batch (una sola query)
+        Map<Long, String> locations = locationNames(books.values().stream()
+                .map(Book::getLocationId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList());
         LocalDate today = LocalDate.now();
         return loans.stream().map(loan -> {
             Book book = books.get(loan.getBookId());
@@ -295,9 +309,19 @@ public class LoanService {
             return new LoanResponse(loan.getId(), loan.getBookId(),
                     book != null ? book.getTitle() : null,
                     member != null ? fullName(member) : null,
+                    book != null && book.getLocationId() != null ? locations.get(book.getLocationId()) : null,
                     loan.getCheckoutDate(), loan.getDueDate(), loan.getReturnDate(),
                     loan.getStatus(), overdue);
         }).toList();
+    }
+
+    // AM8: display composto delle posizioni usate dai libri del batch (stesso pattern di BookService)
+    private Map<Long, String> locationNames(List<Long> locationIds) {
+        if (locationIds.isEmpty()) {
+            return Map.of();
+        }
+        return locationRepository.findAllById(locationIds).stream()
+                .collect(Collectors.toMap(Location::getId, Location::displayName));
     }
 
     private String fullName(Member member) {

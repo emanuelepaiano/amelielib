@@ -72,6 +72,16 @@ class LibraryApiIntegrationTest {
         return objectMapperId(result);
     }
 
+    // AM8: variante con posizione (status sempre AVAILABLE)
+    private long createBookWithLocation(String title, long locationId) throws Exception {
+        String body = "{\"title\":\"" + title + "\",\"author\":\"Autori Vari\",\"status\":\"AVAILABLE\",\"locationId\":" + locationId + "}";
+        MvcResult result = mockMvc.perform(post("/api/books").contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isCreated())
+                .andReturn();
+        return objectMapperId(result);
+    }
+
     private long createMember(String firstName, String lastName, Boolean active) throws Exception {
         // email sempre valida: il nome può contenere spazi
         String email = "e" + UNIQUE.incrementAndGet() + "@example.com";
@@ -771,5 +781,43 @@ class LibraryApiIntegrationTest {
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.message").value(
                         "Dati di richiesta non validi: dueDate (dueDate è obbligatoria)"));
+    }
+
+    // ---- AM8: enrichment della posizione del libro (locationName) ----
+
+    @Test
+    void loansEnrichedWithLocationName_quandoIlLibroLaHa() throws Exception {
+        long n = UNIQUE.incrementAndGet();
+        String corridor = "Corridoio T" + n;
+        String name = "Scaffale T" + n;
+        MvcResult loc = mockMvc.perform(post("/api/locations").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"" + name + "\",\"corridor\":\"" + corridor + "\"}"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long locationId = readJson(loc).get("id").asLong();
+
+        String title = "LocBook T" + n;
+        long bookId = createBookWithLocation(title, locationId);
+        // titolo distintissimo: il filtro q è un sottoset (il contrario non deve matchare)
+        long noLocBookId = createBook("Noloc T" + n, "AVAILABLE");
+        long memberId = createMember("Loc", "Member T" + n, true);
+        long loanId = createLoan(bookId, memberId, null, null);
+        long loanNoLocId = createLoan(noLocBookId, memberId, null, null);
+
+        // dettaglio: display composto della posizione
+        JsonNode loan = getJson("/api/loans/" + loanId);
+        assertThat(loan.get("locationName").asText()).isEqualTo(corridor + " · " + name);
+
+        // dettaglio: libro senza posizione → locationName null
+        JsonNode loanNoLoc = getJson("/api/loans/" + loanNoLocId);
+        assertThat(loanNoLoc.has("locationName")).isTrue();
+        assertThat(loanNoLoc.get("locationName").isNull()).isTrue();
+
+        // elenco: locationName presente nella pagina (q per ermeticità)
+        JsonNode page = readJson(mockMvc.perform(get("/api/loans").param("q", title))
+                .andExpect(status().isOk()).andReturn());
+        assertThat(page.get("totalElements").asInt()).isEqualTo(1);
+        assertThat(page.get("content").get(0).get("locationName").asText())
+                .isEqualTo(corridor + " · " + name);
     }
 }

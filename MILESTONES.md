@@ -540,13 +540,15 @@ Nota di contesto: `Book.genre` esiste già (entità, DTO, colonna e campo form i
 
 **Decisione di design (chiusa S42 con l'utente)**: nessun toast né colonna automatica — **pulsante "Localizza" sulla riga del prestito** che apre un popover con la posizione ("Corridoio A · Scaffale 3") oppure il messaggio "Posizione non registrata" se il libro non ce l'ha. Per alimentare il popover, `LoanResponse.locationName` viene comunque arricchita in lettura (stesso pattern di `bookTitle`/`memberName`, `null` se assente).
 
-- [ ] **TAM8.1** (backend): enrichment `locationName` in `LoanResponse` (listing e dettaglio) + test
-- [ ] **TAM8.2** (frontend): pulsante "Localizza" sulle righe di Prestiti + popover (posizione o "Posizione non registrata"); i18n it/en; tipi rigenerati + test UI
+- [x] **TAM8.1** (backend): enrichment `locationName` in `LoanResponse` (listing e dettaglio) + test ✅ S46
+- [x] **TAM8.2** (frontend): pulsante "Localizza" sulle righe di Prestiti + popover (posizione o "Posizione non registrata"); i18n it/en; tipi rigenerati + test UI ✅ S46
 
 **Criteri di accettazione**
-- [ ] `GET /api/loans` restituisce `locationName` quando il libro ce l'ha, `null` altrimenti
-- [ ] Il pulsante "Localizza" mostra la posizione nel popover; libro senza posizione → messaggio "Posizione non registrata"
-- [ ] `mvn verify` + `npm test` + build verdi
+- [x] `GET /api/loans` restituisce `locationName` quando il libro ce l'ha, `null` altrimenti
+- [x] Il pulsante "Localizza" mostra la posizione nel popover; libro senza posizione → messaggio "Posizione non registrata"
+- [x] `mvn verify` + `npm test` + build verdi
+
+> **Milestone AM8: CHIUSA** (S46, 2026-11-18: `LoanResponse.locationName` arricchito in listing e dettaglio (stesso pattern batch di `bookTitle`/`memberName`, null se il libro non ha posizione; `LoanService` dipende da `LocationRepository`), `@Operation` e README aggiornati; frontend: pulsante **Localizza** su ogni riga di Prestiti + popover (posizione o "Posizione non registrata") via nuovo `components/ui/popover.tsx` (chiudi a click fuori/Escape), i18n it/en (4 chiavi `loans.localize*`), tipi rigenerati da `/v3/api-docs` live; `mvn verify` verde — **246 test** (gate JaCoCo OK), `npm test` **99/99** + build verdi; verifica live (istanza :8090): checkout con posizione → `locationName: "Corridoio Z · Scaffale Z"` in POST/GET/listing, libro senza posizione → null. Nota: durante la sessione `mvn verify` ha dato sporadici `NoClassDefFoundError` causati dal Eclipse JDT Language Server (VS Code) che riscrive `target/classes` in parallelo al surefire — fattore ambientale, risolto con un riesecuzione; nessun difetto di codice.)
 
 **Dipendenze**: AM7. **Stima**: 1 sessione.
 
@@ -642,17 +644,17 @@ Nota di contesto: `Book.genre` esiste già (entità, DTO, colonna e campo form i
 | AM4 Pannello impostazioni+profilo ✅ | — | 2-3 sessioni | UI per ruolo, tab Utenti/Database/Avanzate |
 | AV1 Avatar utente ✅ | — | 1-2 sessioni | avatar opzionale per utente (self-service) |
 | LE1 Estensione prestito ✅ | — | 1 sessione | `POST /api/loans/{id}/extend` + dialog Estendi in Prestiti |
-| AM5 Backup + release v2.0.0 ⏳ | — | 1-2 sessioni | export/import + tag `v2.0.0` |
+| AM5 Backup + release v2.0.0 ✅ | — | 1-2 sessioni | export/import + tag `v2.0.0` |
 | AM6 Descrizione libro + filtro genere ✅ | — | 1 sessione | campo `description` + `GET /api/books?genre=` |
-| AM7 Posizioni libri ⏳ | — | 2 sessioni | entità `Location` 1-a-molti + `Book.locationId` |
-| AM8 Notifica posizione al checkout ⏳ | — | 1 sessione | `locationName` in `LoanResponse` + pulsante "Localizza" |
+| AM7 Posizioni libri ✅ | — | 2 sessioni | entità `Location` 1-a-molti + `Book.locationId` |
+| AM8 Notifica posizione al checkout ✅ | — | 1 sessione | `locationName` in `LoanResponse` + pulsante "Localizza" |
 | AM9 Dashboard scorciatoie ⏳ | — | 1 sessione | card/pannelli cliccabili → filtri via URL params |
 | AM10 Export/Import CSV ⏳ | — | 2 sessioni | export 3 tabelle + import CSV libri/iscritti |
 | AM11 Reset database ⏳ | — | 1 sessione | `POST /api/admin/reset` + zona a rischio UI |
 
 **Totale: 6-9 sessioni (M0–M5, chiuse) + 5 sessioni per la fase Frontend (S13–S17, completata) + ~8-9 sessioni per la fase v1.1 (FE6–FE10, pianificata in S18) → chiusura con tag `v1.1.0`.**
 
-**Fase v2.0: in corso — resta AM5 (1-2 sessioni) → tag `v2.0.0`. Fase v2.1 (AM6–AM11, pianificata S42): ~8 sessioni → chiusura con il tag proposto `v2.1.0`.**
+**Fase v2.0: COMPLETATA (tag `v2.0.0` su `develop`). Fase v2.1 (AM6–AM11, pianificata S42): in corso — AM6 (S44), AM7 (S45) e AM8 (S46) chiuse; restano AM9, AM10, AM11 → chiusura con il tag proposto `v2.1.0`.**
 
 ### Regole operative
 - Una sessione = un massimo di 2 task; mai saltare milestone (le dipendenze sono reali: il test di M3 presuppone gli enum di M1).

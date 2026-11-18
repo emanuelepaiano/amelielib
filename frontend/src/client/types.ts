@@ -223,7 +223,7 @@ export interface paths {
         };
         /**
          * Elenco prestiti (paginato)
-         * @description Filtri: status (PENDING, RETURNED), overdue=true (solo PENDING con dueDate nel passato), q (sottoset case-insensitive su titolo/autore del libro o nome/cognome dell'iscritto). Ordine: sort=campo oppure sort=campo,asc|desc (campi: id, checkoutDate, dueDate, returnDate, status; campo non ordinabile → 400). Parametri di pagina: page (default 0), size (default 10).
+         * @description Filtri: status (PENDING, RETURNED), overdue=true (solo PENDING con dueDate nel passato), q (sottoset case-insensitive su titolo/autore del libro o nome/cognome dell'iscritto). Ordine: sort=campo oppure sort=campo,asc|desc (campi: id, checkoutDate, dueDate, returnDate, status; campo non ordinabile → 400). Parametri di pagina: page (default 0), size (default 10). Ogni prestito è arricchito con `bookTitle`, `memberName` e `locationName` (display della posizione del libro, AM7; null se il libro non ne ha).
          */
         get: operations["getAllLoans"];
         put?: never;
@@ -435,7 +435,7 @@ export interface paths {
         };
         /**
          * Prestito per ID
-         * @description Arricchito con titolo del libro, nome dell'iscritto e flag overdue.
+         * @description Arricchito con titolo del libro, nome dell'iscritto, posizione del libro (`locationName`, null se assente) e flag overdue.
          */
         get: operations["getLoanById"];
         put?: never;
@@ -622,6 +622,7 @@ export interface components {
             bookId?: number;
             bookTitle?: string;
             memberName?: string;
+            locationName?: string;
             /** Format: date */
             checkoutDate?: string;
             /** Format: date */
@@ -726,15 +727,15 @@ export interface components {
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
-            size?: number;
-            content?: components["schemas"]["MemberResponse"][];
+            numberOfElements?: number;
             /** Format: int32 */
             number?: number;
-            /** Format: int32 */
-            numberOfElements?: number;
-            sort?: components["schemas"]["SortObject"][];
             first?: boolean;
             last?: boolean;
+            /** Format: int32 */
+            size?: number;
+            content?: components["schemas"]["MemberResponse"][];
+            sort?: components["schemas"]["SortObject"][];
             pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
@@ -742,12 +743,12 @@ export interface components {
             /** Format: int64 */
             offset?: number;
             sort?: components["schemas"]["SortObject"][];
+            paged?: boolean;
+            unpaged?: boolean;
             /** Format: int32 */
             pageNumber?: number;
             /** Format: int32 */
             pageSize?: number;
-            paged?: boolean;
-            unpaged?: boolean;
         };
         SortObject: {
             direction?: string;
@@ -762,15 +763,15 @@ export interface components {
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
-            size?: number;
-            content?: components["schemas"]["LocationResponse"][];
+            numberOfElements?: number;
             /** Format: int32 */
             number?: number;
-            /** Format: int32 */
-            numberOfElements?: number;
-            sort?: components["schemas"]["SortObject"][];
             first?: boolean;
             last?: boolean;
+            /** Format: int32 */
+            size?: number;
+            content?: components["schemas"]["LocationResponse"][];
+            sort?: components["schemas"]["SortObject"][];
             pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
@@ -780,15 +781,15 @@ export interface components {
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
-            size?: number;
-            content?: components["schemas"]["LoanResponse"][];
+            numberOfElements?: number;
             /** Format: int32 */
             number?: number;
-            /** Format: int32 */
-            numberOfElements?: number;
-            sort?: components["schemas"]["SortObject"][];
             first?: boolean;
             last?: boolean;
+            /** Format: int32 */
+            size?: number;
+            content?: components["schemas"]["LoanResponse"][];
+            sort?: components["schemas"]["SortObject"][];
             pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
@@ -798,15 +799,15 @@ export interface components {
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
-            size?: number;
-            content?: components["schemas"]["BookResponse"][];
+            numberOfElements?: number;
             /** Format: int32 */
             number?: number;
-            /** Format: int32 */
-            numberOfElements?: number;
-            sort?: components["schemas"]["SortObject"][];
             first?: boolean;
             last?: boolean;
+            /** Format: int32 */
+            size?: number;
+            content?: components["schemas"]["BookResponse"][];
+            sort?: components["schemas"]["SortObject"][];
             pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
@@ -822,15 +823,15 @@ export interface components {
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
-            size?: number;
-            content?: components["schemas"]["UserResponse"][];
+            numberOfElements?: number;
             /** Format: int32 */
             number?: number;
-            /** Format: int32 */
-            numberOfElements?: number;
-            sort?: components["schemas"]["SortObject"][];
             first?: boolean;
             last?: boolean;
+            /** Format: int32 */
+            size?: number;
+            content?: components["schemas"]["UserResponse"][];
+            sort?: components["schemas"]["SortObject"][];
             pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };

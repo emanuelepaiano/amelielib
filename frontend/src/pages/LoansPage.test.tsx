@@ -29,6 +29,7 @@ const loans = [
     bookId: 4,
     bookTitle: 'Cent\'anni di solitudine',
     memberName: 'Luca Bianchi',
+    locationName: 'Corridoio A · Scaffale 3',
     checkoutDate: '2026-10-26',
     dueDate: '2026-11-09',
     returnDate: null,
@@ -40,6 +41,7 @@ const loans = [
     bookId: 1,
     bookTitle: 'La Divina Commedia',
     memberName: 'Sara Greco',
+    locationName: null,
     checkoutDate: '2026-10-06',
     dueDate: '2026-10-20',
     returnDate: '2026-11-15',
@@ -316,5 +318,29 @@ describe('LoansPage', () => {
     expect(screen.getByText('Non è possibile estendere un prestito già scaduto.')).toBeInTheDocument()
     // il dialog resta aperto per consentire la correzione
     expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  // ---- AM8: pulsante Localizza (popover con la posizione del libro) ----
+
+  it('LOCALIZZA un prestito: il popover mostra la posizione del libro', async () => {
+    mockFetch(loansHandler())
+    renderWithProviders(<LoansPage />)
+
+    await screen.findByText("Cent'anni di solitudine")
+    const rows = screen.getAllByRole('row')
+    fireEvent.click(within(rows[1]).getByText('Localizza'))
+
+    expect(await screen.findByText('Corridoio A · Scaffale 3')).toBeInTheDocument()
+  })
+
+  it('LOCALIZZA un prestito senza posizione: il popover mostra il messaggio di fallback', async () => {
+    mockFetch(loansHandler())
+    renderWithProviders(<LoansPage />)
+
+    await screen.findByText('La Divina Commedia')
+    const rows = screen.getAllByRole('row')
+    fireEvent.click(within(rows[2]).getByText('Localizza'))
+
+    expect(await screen.findByText('Posizione non registrata')).toBeInTheDocument()
   })
 })
