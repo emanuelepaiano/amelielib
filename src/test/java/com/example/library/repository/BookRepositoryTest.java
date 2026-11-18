@@ -180,4 +180,20 @@ class BookRepositoryTest {
         assertThat(page0.getContent()).hasSize(10);
         assertThat(page1.getContent()).hasSize(2);
     }
+
+    // ---- AM7 (TAM7.3): conteggio libri per posizione (guard delete) -------------
+
+    @Test
+    void countByLocationId_contaSoloILibriConQuellaPosizione() {
+        Book positioned = saveBook("Dune", BookStatus.AVAILABLE);
+        positioned.setLocationId(7L);
+        bookRepository.save(positioned);
+        Book other = saveBook("Dune Messiah", BookStatus.AVAILABLE);
+        other.setLocationId(8L);
+        bookRepository.save(other);
+        saveBook("Il Nome della Rosa", BookStatus.AVAILABLE);
+
+        assertThat(bookRepository.countByLocationId(7L)).isEqualTo(1L);
+        assertThat(bookRepository.countByLocationId(99L)).isZero();
+    }
 }

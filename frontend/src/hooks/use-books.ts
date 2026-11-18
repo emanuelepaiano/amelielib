@@ -15,6 +15,8 @@ export interface BookFilters {
   language?: string
   /** AM6: filtro per genere (parametro `genre` dell'API, sottoset case-insensitive). */
   genre?: string
+  /** AM7: filtro per posizione (parametro `locationId` dell'API, ID esatto). */
+  locationId?: number
   status?: Book['status']
   /** FE6: ordinamento (parametro `sort` dell'API, es. "title,desc"). */
   sort?: string
@@ -27,6 +29,7 @@ export function useBooks(filters: BookFilters) {
   if (filters.title) params.set('title', filters.title)
   if (filters.language) params.set('language', filters.language)
   if (filters.genre) params.set('genre', filters.genre)
+  if (filters.locationId !== undefined) params.set('locationId', String(filters.locationId))
   if (filters.status) params.set('status', filters.status)
   if (filters.sort) params.set('sort', filters.sort)
   params.set('page', String(filters.page))

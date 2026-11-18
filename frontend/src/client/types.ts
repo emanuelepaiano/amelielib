@@ -26,6 +26,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/locations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Posizione per ID */
+        get: operations["getLocationById"];
+        /** Aggiorna una posizione */
+        put: operations["updateLocation"];
+        post?: never;
+        /**
+         * Elimina una posizione
+         * @description 400 se ci sono libri posizionati sulla posizione.
+         */
+        delete: operations["deleteLocation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/books/{id}": {
         parameters: {
             query?: never;
@@ -168,6 +190,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/locations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Elenco posizioni (paginato)
+         * @description Filtro q: sottoset case-insensitive su nome o corridio. Parametri di pagina: page (default 0), size (default 10).
+         */
+        get: operations["getAllLocations"];
+        put?: never;
+        /**
+         * Crea una posizione
+         * @description name è obbligatoria (es. "Scaffale 3"); corridor opzionale (es. "Corridoio A").
+         */
+        post: operations["createLocation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/loans": {
         parameters: {
             query?: never;
@@ -241,13 +287,13 @@ export interface paths {
         };
         /**
          * Elenco libri (paginato)
-         * @description Filtri: title, language e genre (sottoset, case-insensitive), status. Ordine: sort=campo oppure sort=campo,asc|desc (campi: title, author, publishedDate, genre, status; campo non ordinabile → 400). Parametri di pagina: page (default 0), size (default 10).
+         * @description Filtri: title, language e genre (sottoset, case-insensitive), status e locationId (ID esatto della posizione). Ordine: sort=campo oppure sort=campo,asc|desc (campi: title, author, publishedDate, genre, status; campo non ordinabile → 400). Parametri di pagina: page (default 0), size (default 10).
          */
         get: operations["getAllBooks"];
         put?: never;
         /**
          * Crea un libro
-         * @description title e author sono obbligatori; status di default AVAILABLE; publishedDate in formato ISO-8601 (yyyy-MM-dd); FE7: copies opzionale (≥ 1, default 1); FE8: language opzionale (es. "Italiano", "English"); AM6: description opzionale (riassunto/recensione, max 4000 caratteri).
+         * @description title e author sono obbligatori; status di default AVAILABLE; publishedDate in formato ISO-8601 (yyyy-MM-dd); FE7: copies opzionale (≥ 1, default 1); FE8: language opzionale (es. "Italiano", "English"); AM6: description opzionale (riassunto/recensione, max 4000 caratteri); AM7: locationId opzionale (posizione esistente, altrimenti 400).
          */
         post: operations["createBook"];
         delete?: never;
@@ -464,6 +510,17 @@ export interface components {
             registrationDate?: string;
             active?: boolean;
         };
+        LocationRequest: {
+            name: string;
+            corridor?: string;
+        };
+        LocationResponse: {
+            /** Format: int64 */
+            id?: number;
+            name?: string;
+            corridor?: string;
+            display?: string;
+        };
         BookRequest: {
             title: string;
             author: string;
@@ -477,6 +534,8 @@ export interface components {
             copies?: number;
             language?: string;
             description?: string;
+            /** Format: int64 */
+            locationId?: number;
         };
         BookResponse: {
             /** Format: int64 */
@@ -495,6 +554,9 @@ export interface components {
             availableCopies?: number;
             language?: string;
             description?: string;
+            /** Format: int64 */
+            locationId?: number;
+            locationName?: string;
         };
         AvatarRequest: {
             avatar: string;
@@ -670,22 +732,22 @@ export interface components {
             number?: number;
             /** Format: int32 */
             numberOfElements?: number;
+            sort?: components["schemas"]["SortObject"][];
             first?: boolean;
             last?: boolean;
             pageable?: components["schemas"]["PageableObject"];
-            sort?: components["schemas"]["SortObject"][];
             empty?: boolean;
         };
         PageableObject: {
             /** Format: int64 */
             offset?: number;
+            sort?: components["schemas"]["SortObject"][];
             /** Format: int32 */
             pageNumber?: number;
             /** Format: int32 */
             pageSize?: number;
-            sort?: components["schemas"]["SortObject"][];
-            unpaged?: boolean;
             paged?: boolean;
+            unpaged?: boolean;
         };
         SortObject: {
             direction?: string;
@@ -693,6 +755,24 @@ export interface components {
             ascending?: boolean;
             property?: string;
             ignoreCase?: boolean;
+        };
+        PageLocationResponse: {
+            /** Format: int32 */
+            totalPages?: number;
+            /** Format: int64 */
+            totalElements?: number;
+            /** Format: int32 */
+            size?: number;
+            content?: components["schemas"]["LocationResponse"][];
+            /** Format: int32 */
+            number?: number;
+            /** Format: int32 */
+            numberOfElements?: number;
+            sort?: components["schemas"]["SortObject"][];
+            first?: boolean;
+            last?: boolean;
+            pageable?: components["schemas"]["PageableObject"];
+            empty?: boolean;
         };
         PageLoanResponse: {
             /** Format: int32 */
@@ -706,10 +786,10 @@ export interface components {
             number?: number;
             /** Format: int32 */
             numberOfElements?: number;
+            sort?: components["schemas"]["SortObject"][];
             first?: boolean;
             last?: boolean;
             pageable?: components["schemas"]["PageableObject"];
-            sort?: components["schemas"]["SortObject"][];
             empty?: boolean;
         };
         PageBookResponse: {
@@ -724,10 +804,10 @@ export interface components {
             number?: number;
             /** Format: int32 */
             numberOfElements?: number;
+            sort?: components["schemas"]["SortObject"][];
             first?: boolean;
             last?: boolean;
             pageable?: components["schemas"]["PageableObject"];
-            sort?: components["schemas"]["SortObject"][];
             empty?: boolean;
         };
         MeResponse: {
@@ -748,10 +828,10 @@ export interface components {
             number?: number;
             /** Format: int32 */
             numberOfElements?: number;
+            sort?: components["schemas"]["SortObject"][];
             first?: boolean;
             last?: boolean;
             pageable?: components["schemas"]["PageableObject"];
-            sort?: components["schemas"]["SortObject"][];
             empty?: boolean;
         };
         BackupExportResponse: {
@@ -877,6 +957,74 @@ export interface operations {
         };
     };
     deleteMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getLocationById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LocationResponse"];
+                };
+            };
+        };
+    };
+    updateLocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LocationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LocationResponse"];
+                };
+            };
+        };
+    };
+    deleteLocation: {
         parameters: {
             query?: never;
             header?: never;
@@ -1193,6 +1341,54 @@ export interface operations {
             };
         };
     };
+    getAllLocations: {
+        parameters: {
+            query?: {
+                q?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageLocationResponse"];
+                };
+            };
+        };
+    };
+    createLocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LocationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LocationResponse"];
+                };
+            };
+        };
+    };
     getAllLoans: {
         parameters: {
             query?: {
@@ -1299,6 +1495,7 @@ export interface operations {
                 language?: string;
                 genre?: string;
                 status?: "AVAILABLE" | "CHECKED_OUT" | "RETURNED";
+                locationId?: number;
                 sort?: string;
                 page?: number;
                 size?: number;

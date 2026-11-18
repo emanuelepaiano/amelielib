@@ -520,15 +520,17 @@ Nota di contesto: `Book.genre` esiste già (entità, DTO, colonna e campo form i
 - Filtro libri per posizione: `GET /api/books?locationId=` (id esatto; UI: combobox posizioni, riuso del componente `combobox.tsx`).
 - UI: voce nav **Posizioni** (tabella paginata + dialog CRUD); pagina Libri: colonna "Posizione" + combobox nel form (opzione "—").
 
-- [ ] **TAM7.1** (backend): entità `Location` + repository, `Book.locationId`, CRUD `/api/locations` (400 delete con libri posizionati), `locationName` derivata in `BookResponse`, filtro `locationId` su `GET /api/books` + spec springdoc e README
-- [ ] **TAM7.2** (frontend): pagina **Posizioni** (CRUD) + voce nav; Libri: colonna "Posizione" + combobox nel form; i18n it/en; tipi rigenerati da `/v3/api-docs`
-- [ ] **TAM7.3**: test (CRUD posizioni, delete con libri → 400, libro con/senza posizione, filtro `locationId`; frontend: pagina Posizioni + colonna/form) + doc
+- [x] **TAM7.1** (backend): entità `Location` + repository, `Book.locationId`, CRUD `/api/locations` (400 delete con libri posizionati), `locationName` derivata in `BookResponse`, filtro `locationId` su `GET /api/books` + spec springdoc e README ✅ S45
+- [x] **TAM7.2** (frontend): pagina **Posizioni** (CRUD) + voce nav; Libri: colonna "Posizione" + combobox nel form; i18n it/en; tipi rigenerati da `/v3/api-docs` ✅ S45
+- [x] **TAM7.3**: test (CRUD posizioni, delete con libri → 400, libro con/senza posizione, filtro `locationId`; frontend: pagina Posizioni + colonna/form) + doc ✅ S45
 
 **Criteri di accettazione**
-- [ ] CRUD posizioni via API e UI; delete di una posizione con libri → 400
-- [ ] Libro con posizione: la colonna mostra "Corridoio A · Scaffale 3"; senza: "—"
-- [ ] `GET /api/books?locationId=1` filtra correttamente
-- [ ] `mvn verify` + `npm test` + build verdi
+- [x] CRUD posizioni via API e UI; delete di una posizione con libri → 400
+- [x] Libro con posizione: la colonna mostra "Corridoio A · Scaffale 3"; senza: "—"
+- [x] `GET /api/books?locationId=1` filtra correttamente
+- [x] `mvn verify` + `npm test` + build verdi
+
+> **Milestone AM7: CHIUSA** (S45, 2026-11-18: entità `Location` (tabella `location`, `name` obbligatoria + `corridor` opzionale, display composto "Corridoio A · Scaffale 3"), `Book.locationId` nullable senza record di default, CRUD `/api/locations` (filtro `q` su nome/corridio, delete con guard 400), `locationId`/`locationName` in `BookResponse` + filtro `GET /api/books?locationId=`; frontend: pagina **Posizioni** (CRUD + search `q` debounced), voce nav a entrambi i ruoli, colonna "Posizione" in Libri + combobox nel form; `mvn verify` verde — **242 test** (gate JaCoCo OK), `npm test` **97/97** + build verdi; verifica live: CRUD posizioni, delete con libri → 400, display composto, filtro `locationId`, `q` case-insensitive su nome e corridio. Fix test S45: filtro `q` positions reso ermetico (dati univoci, B-30) + build TS (tipi opzionali `LocationResponse`).)
 
 **Dipendenze**: AM5. **Stima**: 2 sessioni.
 

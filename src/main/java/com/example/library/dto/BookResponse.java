@@ -9,6 +9,8 @@ import java.time.LocalDate;
  * disponibili al momento (derivate: copie − prestiti PENDING).
  * FE8: {@code language} = lingua del libro (es. "Italiano", "English"), opzionale.
  * AM6: {@code description} = descrizione del libro (riassunto/recensione), opzionale.
+ * AM7: {@code locationId} = posizione del libro (null se assente);
+ * {@code locationName} = display composto "Corridoio A · Scaffale 3" (null se assente).
  */
 public record BookResponse(
         Long id,
@@ -21,5 +23,7 @@ public record BookResponse(
         int copies,
         int availableCopies,
         String language,
-        String description) {
+        String description,
+        Long locationId,
+        String locationName) {
 }

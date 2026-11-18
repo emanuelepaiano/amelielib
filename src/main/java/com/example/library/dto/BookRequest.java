@@ -15,6 +15,7 @@ import java.time.LocalDate;
  * FE7: {@code copies} opzionale (≥ 1); se assente al create → 1, all'update → invariata.
  * FE8: {@code language} opzionale (es. "Italiano", "English").
  * AM6: {@code description} opzionale (riassunto/recensione, max 4000 caratteri).
+ * AM7: {@code locationId} opzionale (posizione esistente, altrimenti 400).
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record BookRequest(
@@ -26,5 +27,6 @@ public record BookRequest(
         BookStatus status,
         @Min(1) Integer copies,
         String language,
-        @Size(max = 4000) String description) {
+        @Size(max = 4000) String description,
+        Long locationId) {
 }

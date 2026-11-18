@@ -166,3 +166,11 @@ export const IconMoon = ({ className, size = 16 }: P & { size?: number }) => (
     <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
   </Svg>
 )
+
+// AM7: icona posizione (pin mappa)
+export const IconMapPin = ({ className }: P) => (
+  <Svg className={className}>
+    <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
+    <circle cx="12" cy="10" r="3" />
+  </Svg>
+)

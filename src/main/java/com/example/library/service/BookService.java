@@ -6,9 +6,11 @@ import com.example.library.exception.BusinessException;
 import com.example.library.exception.ResourceNotFoundException;
 import com.example.library.model.Book;
 import com.example.library.model.BookStatus;
+import com.example.library.model.Location;
 import com.example.library.model.Loan;
 import com.example.library.model.LoanStatus;
 import com.example.library.repository.BookRepository;
+import com.example.library.repository.LocationRepository;
 import com.example.library.repository.LoanRepository;
 import jakarta.persistence.criteria.Predicate;
 import org.springframework.data.domain.Page;
@@ -20,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -28,11 +31,14 @@ public class BookService {
 
     private final BookRepository bookRepository;
     private final LoanRepository loanRepository;
+    private final LocationRepository locationRepository;
 
     // T1.3: constructor injection, nessun @Autowired sui campi
-    public BookService(BookRepository bookRepository, LoanRepository loanRepository) {
+    public BookService(BookRepository bookRepository, LoanRepository loanRepository,
+                       LocationRepository locationRepository) {
         this.bookRepository = bookRepository;
         this.loanRepository = loanRepository;
+        this.locationRepository = locationRepository;
     }
 
     // FE6 (TFE6.1): campi ordinabili lato API (whitelist; campo non ordinabile → 400)
@@ -43,14 +49,27 @@ public class BookService {
     // FE7: availableCopies calcolata in batch (una sola query per la pagina)
     // FE8: filtro language (sottoset case-insensitive, stesso pattern di title)
     // AM6: filtro genre (sottoset case-insensitive, stesso pattern di title/language)
+    // AM7: filtro locationId (id esatto della posizione)
     public Page<BookResponse> findAll(String title, String language, String genre, BookStatus status,
-                                      int page, int size, String sort) {
-        Specification<Book> spec = buildSpecification(title, language, genre, status);
+                                      Long locationId, int page, int size, String sort) {
+        Specification<Book> spec = buildSpecification(title, language, genre, status, locationId);
         Page<Book> books = bookRepository.findAll(spec,
                 PageRequest.of(page, size, SortSpec.parse(sort, SORTABLE)));
         Map<Long, Long> activeByBook = countActiveLoans(
                 books.getContent().stream().map(Book::getId).toList());
-        return books.map(book -> toResponse(book, activeByBook.getOrDefault(book.getId(), 0L)));
+        Map<Long, String> locations = locationNames(
+                books.getContent().stream().map(Book::getLocationId).filter(Objects::nonNull).distinct().toList());
+        return books.map(book -> toResponse(book, activeByBook.getOrDefault(book.getId(), 0L),
+                book.getLocationId() != null ? locations.get(book.getLocationId()) : null));
+    }
+
+    // AM7: display delle posizioni usate dai libri della pagina (una sola query batch)
+    private Map<Long, String> locationNames(List<Long> locationIds) {
+        if (locationIds.isEmpty()) {
+            return Map.of();
+        }
+        return locationRepository.findAllById(locationIds).stream()
+                .collect(Collectors.toMap(Location::getId, Location::displayName));
     }
 
     /** FE7: prestiti PENDING per i libri della pagina (una query batch). */
@@ -62,7 +81,8 @@ public class BookService {
                 .collect(Collectors.groupingBy(Loan::getBookId, Collectors.counting()));
     }
 
-    private Specification<Book> buildSpecification(String title, String language, String genre, BookStatus status) {
+    private Specification<Book> buildSpecification(String title, String language, String genre,
+                                                    BookStatus status, Long locationId) {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             if (title != null && !title.isBlank()) {
@@ -82,6 +102,10 @@ public class BookService {
             if (status != null) {
                 predicates.add(cb.equal(root.get("status"), status));
             }
+            // AM7: posizione esatta per ID
+            if (locationId != null) {
+                predicates.add(cb.equal(root.get("locationId"), locationId));
+            }
             return predicates.isEmpty() ? cb.conjunction()
                     : cb.and(predicates.toArray(new Predicate[0]));
         };
@@ -90,7 +114,14 @@ public class BookService {
     // FE7: availableCopies derivata dal numero di prestiti PENDING sul libro
     public BookResponse findById(Long id) {
         return bookRepository.findById(id)
-                .map(book -> toResponse(book, loanRepository.countByBookIdAndStatus(id, LoanStatus.PENDING)))
+                .map(book -> {
+                    long active = loanRepository.countByBookIdAndStatus(id, LoanStatus.PENDING);
+                    String locationName = book.getLocationId() != null
+                            ? locationRepository.findById(book.getLocationId())
+                                    .map(Location::displayName).orElse(null)
+                            : null;
+                    return toResponse(book, active, locationName);
+                })
                 .orElseThrow(() -> new ResourceNotFoundException("Libro non trovato con ID " + id));
     }
 
@@ -104,8 +135,10 @@ public class BookService {
         book.setLanguage(request.language());
         // AM6: description opzionale (assente → null)
         book.setDescription(request.description());
+        // AM7: posizione opzionale (deve esistere, altrimenti 400)
+        book.setLocationId(requireExistingLocation(request.locationId()));
         Book saved = bookRepository.save(book);
-        return toResponse(saved, 0);
+        return toResponse(saved, 0, locationNameOf(saved));
     }
 
     // T1.6 (B-14): l'aggiornamento accetta un unico DTO, non 7 parametri
@@ -127,8 +160,29 @@ public class BookService {
         if (request.copies() != null) {
             book.setCopies(request.copies());
         }
+        // AM7: posizione aggiornata dal DTO (assente → nessuna posizione; deve esistere)
+        book.setLocationId(requireExistingLocation(request.locationId()));
         Book saved = bookRepository.save(book);
-        return toResponse(saved, loanRepository.countByBookIdAndStatus(id, LoanStatus.PENDING));
+        return toResponse(saved, loanRepository.countByBookIdAndStatus(id, LoanStatus.PENDING),
+                locationNameOf(saved));
+    }
+
+    // AM7: locationId null → nessun vincolo; un ID inesistente → 400
+    private Long requireExistingLocation(Long locationId) {
+        if (locationId == null) {
+            return null;
+        }
+        if (!locationRepository.existsById(locationId)) {
+            throw new BusinessException("La posizione con ID " + locationId + " non esiste.");
+        }
+        return locationId;
+    }
+
+    private String locationNameOf(Book book) {
+        return book.getLocationId() != null
+                ? locationRepository.findById(book.getLocationId())
+                        .map(Location::displayName).orElse(null)
+                : null;
     }
 
     // T2.5: un libro con prestiti attivi (PENDING) non può essere eliminato
@@ -146,11 +200,13 @@ public class BookService {
 
     // FE7: arricchisce il libro con il totale copie e le copie disponibili
     // (derivati: copie − prestiti PENDING; i dati pre-FE7 con NULL sono letti come 1).
-    private BookResponse toResponse(Book book, long activeLoans) {
+    // AM7: locationId + locationName (display composto, null se il libro non ha posizione).
+    private BookResponse toResponse(Book book, long activeLoans, String locationName) {
         int copies = book.copiesOrOne();
         int available = Math.max(0, copies - (int) activeLoans);
         return new BookResponse(book.getId(), book.getTitle(), book.getAuthor(), book.getIsbn(),
                                 book.getPublishedDate(), book.getGenre(), book.getStatus(),
-                                copies, available, book.getLanguage(), book.getDescription());
+                                copies, available, book.getLanguage(), book.getDescription(),
+                                book.getLocationId(), locationName);
     }
 }

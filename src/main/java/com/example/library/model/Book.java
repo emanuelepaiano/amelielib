@@ -28,6 +28,9 @@ public class Book {
     @Column(length = 4000)
     private String description;
 
+    // AM7: posizione del libro (scaffale/corridio); nullable — nessun record di default
+    private Long locationId;
+
     public Book() {
         this.copies = 1;
     }
@@ -78,4 +81,7 @@ public class Book {
 
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }
+
+    public Long getLocationId() { return locationId; }
+    public void setLocationId(Long locationId) { this.locationId = locationId; }
 }

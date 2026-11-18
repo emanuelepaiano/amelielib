@@ -23,8 +23,13 @@ function mockFetch(
 }
 
 const books = [
-  { id: 1, title: 'Il nome della rosa', author: 'Umberto Eco', isbn: '978-88-04-33993-4', publishedDate: '1980-04-01', genre: 'Romanzo', status: 'AVAILABLE', copies: 2, availableCopies: 1, language: 'Italiano', description: 'Un thriller in un monastero medioevale.' },
-  { id: 2, title: '1984', author: 'George Orwell', isbn: '978-88-04-54802-6', publishedDate: '1949-06-08', genre: 'Distopia', status: 'CHECKED_OUT', copies: 1, availableCopies: 0, language: 'English', description: null }
+  { id: 1, title: 'Il nome della rosa', author: 'Umberto Eco', isbn: '978-88-04-33993-4', publishedDate: '1980-04-01', genre: 'Romanzo', status: 'AVAILABLE', copies: 2, availableCopies: 1, language: 'Italiano', description: 'Un thriller in un monastero medioevale.', locationId: 1, locationName: 'Corridoio A · Scaffale 3' },
+  { id: 2, title: '1984', author: 'George Orwell', isbn: '978-88-04-54802-6', publishedDate: '1949-06-08', genre: 'Distopia', status: 'CHECKED_OUT', copies: 1, availableCopies: 0, language: 'English', description: null, locationId: null, locationName: null }
+]
+
+const locations = [
+  { id: 1, name: 'Scaffale 3', corridor: 'Corridoio A', display: 'Corridoio A · Scaffale 3' },
+  { id: 2, name: 'Ripiano 1', corridor: null, display: 'Ripiano 1' }
 ]
 
 function booksHandler(overrides?: (url: string, init?: RequestInit) => { status: number; body?: unknown } | undefined) {
@@ -35,6 +40,8 @@ function booksHandler(overrides?: (url: string, init?: RequestInit) => { status:
     }
     if (url.startsWith('/api/books?')) return { status: 200, body: page(2, books) }
     if (url.startsWith('/api/books/') && init?.method === 'GET') return { status: 200, body: books[0] }
+    // AM7: posizioni per il filtro e il combobox del form
+    if (url.startsWith('/api/locations?')) return { status: 200, body: page(2, locations) }
     return { status: 404, body: { message: 'Risorsa non trovata' } }
   }
 }
@@ -63,6 +70,8 @@ describe('BooksPage', () => {
     // FE8: colonna Lingua
     expect(inTable('Italiano')).toBeInTheDocument()
     expect(inTable('English')).toBeInTheDocument()
+    // AM7: colonna Posizione (display composto per il primo libro)
+    expect(inTable('Corridoio A · Scaffale 3')).toBeInTheDocument()
     expect(screen.getByText('Mostrando 1–2 di 2')).toBeInTheDocument()
   })
 
@@ -97,6 +106,47 @@ describe('BooksPage', () => {
     await waitFor(() => {
       expect(calls.some(c => c.url.includes('genre=rom'))).toBe(true)
     })
+  })
+
+  it('FILTRA per posizione (parametro locationId, combobox con ricerca)', async () => {
+    const { calls } = mockFetch(booksHandler())
+    renderWithProviders(<BooksPage />)
+
+    const combo = await screen.findByLabelText('Filtra per posizione')
+    fireEvent.change(combo, { target: { value: 'scaffale' } })
+    fireEvent.click(await screen.findByRole('option', { name: /Scaffale 3/ }))
+
+    await waitFor(() => {
+      expect(calls.some(c => c.url.includes('locationId=1'))).toBe(true)
+    })
+  })
+
+  it('SELEZIONA una posizione nel form (locationId nel body POST)', async () => {
+    const created = { ...books[0], id: 3, locationId: 1, locationName: 'Corridoio A · Scaffale 3' }
+    const { calls } = mockFetch(
+      booksHandler((url, init) =>
+        url === '/api/books' && init?.method === 'POST' ? { status: 201, body: created } : undefined
+      )
+    )
+    renderWithProviders(<BooksPage />)
+
+    fireEvent.click(await screen.findByText('Nuovo libro'))
+    const dialog = await screen.findByRole('dialog')
+    const inputs = dialog.querySelectorAll('input')
+    fireEvent.change(inputs[0]!, { target: { value: 'Novo titolo' } })
+    fireEvent.change(inputs[1]!, { target: { value: 'Autore X' } })
+    // AM7: combobox posizione — digita e seleziona l'opzione
+    const combo = dialog.querySelector('input[role="combobox"]')!
+    fireEvent.change(combo, { target: { value: 'scaffale' } })
+    fireEvent.click(await screen.findByRole('option', { name: /Scaffale 3/ }))
+    fireEvent.click(screen.getByText('Aggiungi'))
+
+    await waitFor(() => {
+      expect(calls.some(c => c.init?.method === 'POST')).toBe(true)
+    })
+    const body = JSON.parse(calls.find(c => c.init?.method === 'POST')!.init!.body as string)
+    expect(body.locationId).toBe(1)
+    expect(await screen.findByText('Libro aggiunto')).toBeInTheDocument()
   })
 
   it('FILTRA per stato (parametro status)', async () => {
