@@ -485,7 +485,7 @@ AM6 descrizione+genere ──► AM7 posizioni ──► AM8 notifica posizione 
 
 ## Fase v2.1 — Nuove funzionalità (richieste a S42, 2026-11-17)
 
-> Stato: **pianificata** (S42) — da implementare nelle sessioni successive, **dopo la chiusura di AM5** (tag `v2.0.0`). Regime identico alle fasi precedenti: branch `features/implementazione_amX` staccato da `develop`, commit solo lì, merge in `develop` solo a criteri di accettazione verificati, `PROGRESS.md` aggiornato a fine sessione. Ordine proposto: **AM5 → AM6 → AM7 → AM8 → AM9 → AM10 → AM11** (AM8 dipende da AM7; AM10 dopo AM6/AM7 perché il CSV deve includere i nuovi campi; AM11 per ultima, essendo l'operazione più distruttiva). A chiusura della fase si propone il tag **`v2.1.0`**.
+> Stato: **in corso** (pianificata S42, dopo la chiusura di AM5 — tag `v2.0.0`): **AM6 chiusa (S44), AM7 chiusa (S45), AM8 chiusa (S46), AM9 chiusa (S47)**; restano AM10, AM11. Regime identico alle fasi precedenti: branch `features/implementazione_amX` staccato da `develop`, commit solo lì, merge in `develop` solo a criteri di accettazione verificati, `PROGRESS.md` aggiornato a fine sessione. Ordine proposto: **AM5 → AM6 → AM7 → AM8 → AM9 → AM10 → AM11** (AM8 dipende da AM7; AM10 dopo AM6/AM7 perché il CSV deve includere i nuovi campi; AM11 per ultima, essendo l'operazione più distruttiva). A chiusura della fase si propone il tag **`v2.1.0`**.
 >
 > **Decisioni di design per i punti 6 e 7 — CHIUSE in S42 con l'utente**: posizione **nullable senza record di default** (AM7); notifica al checkout via **pulsante "Localizza"** sulla riga del prestito (AM8). Ruoli CSV (AM10): export/import disponibili a tutti i ruoli autenticati.
 
@@ -561,13 +561,15 @@ Nota di contesto: `Book.genre` esiste già (entità, DTO, colonna e campo form i
 - Mappatura: "Libri in catalogo" → `/libri`; "Disponibili" → `/libri?status=AVAILABLE`; "Prestiti in corso" → `/prestiti?status=PENDING`; "Scaduti" → `/prestiti?status=PENDING&overdue=true`; pannello "Prestiti recenti" → `/prestiti`; pannello "Da richiamare" → `/prestiti?status=PENDING&overdue=true`.
 - `BooksPage`/`LoansPage`: i filtri `status` (e `overdue` su Prestiti) derivano dai **URL params** (fonte di verità unica; il cambio filtro dalla pagina aggiorna l'URL, reset della pagina al cambio); la ricerca testuale resta locale. Le card/pannelli diventano `<button>` con affordance visiva (hover + freccia).
 
-- [ ] **TAM9.1**: card dashboard cliccabili (4 card + 2 pannelli) con le navigazioni sopra; affordance visiva
-- [ ] **TAM9.2**: `BooksPage`/`LoansPage` leggono/scrivono `status`/`overdue` da `useSearchParams` (sync con i filtri esistenti)
-- [ ] **TAM9.3**: i18n + test UI (click card → naviga con i params; pagina applica il filtro letto dall'URL)
+- [x] **TAM9.1**: card dashboard cliccabili (4 card + 2 pannelli) con le navigazioni sopra; affordance visiva ✅ S47
+- [x] **TAM9.2**: `BooksPage`/`LoansPage` leggono/scrivono `status`/`overdue` da `useSearchParams` (sync con i filtri esistenti) ✅ S47
+- [x] **TAM9.3**: i18n + test UI (click card → naviga con i params; pagina applica il filtro letto dall'URL) ✅ S47
 
 **Criteri di accettazione**
-- [ ] Click "Disponibili" → tabella Libri con il filtro Stato = Disponibile già applicato; il filtro cambiato in pagina riflette l'URL
-- [ ] `npm test` + build verdi
+- [x] Click "Disponibili" → tabella Libri con il filtro Stato = Disponibile già applicato; il filtro cambiato in pagina riflette l'URL
+- [x] `npm test` + build verdi
+
+> **Milestone AM9: CHIUSA** (S47, 2026-11-18: le 4 card e i 2 pannelli della Dashboard sono cliccabili (affordance hover + freccia `IconArrowUpRight`): "Libri in catalogo" → `/libri`, "Disponibili" → `/libri?status=AVAILABLE`, "Prestiti in corso" → `/prestiti?status=PENDING`, "Scaduti" → `/prestiti?status=PENDING&overdue=true`, pannello "Prestiti recenti" → `/prestiti`, pannello "Attenzione" → `/prestiti?status=PENDING&overdue=true`; `BooksPage`/`LoansPage`: filtri `status` (+ `overdue` su Prestiti) derivati da `useSearchParams` — l'URL è la fonte di verità unica, il cambio filtro aggiorna l'URL (parametro rimosso se "tutti") e la pagina applica il filtro letto dall'URL; ricerca testuale resta locale; nessuna nuova stringa per l'utente (i18n invariato); test: 5 nuovi (3 navigazioni dashboard + 2 sync bidirezionale URL↔filtri, probe `useLocation`) e render pagine avvolte in `MemoryRouter`; `npm test` **106/106** + build verdi; verifica live: SPA servita e endpoint target verificati).
 
 **Dipendenze**: nessuna (frontend puro). **Stima**: 1 sessione.
 
@@ -648,13 +650,13 @@ Nota di contesto: `Book.genre` esiste già (entità, DTO, colonna e campo form i
 | AM6 Descrizione libro + filtro genere ✅ | — | 1 sessione | campo `description` + `GET /api/books?genre=` |
 | AM7 Posizioni libri ✅ | — | 2 sessioni | entità `Location` 1-a-molti + `Book.locationId` |
 | AM8 Notifica posizione al checkout ✅ | — | 1 sessione | `locationName` in `LoanResponse` + pulsante "Localizza" |
-| AM9 Dashboard scorciatoie ⏳ | — | 1 sessione | card/pannelli cliccabili → filtri via URL params |
+| AM9 Dashboard scorciatoie ✅ | — | 1 sessione | card/pannelli cliccabili → filtri via URL params |
 | AM10 Export/Import CSV ⏳ | — | 2 sessioni | export 3 tabelle + import CSV libri/iscritti |
 | AM11 Reset database ⏳ | — | 1 sessione | `POST /api/admin/reset` + zona a rischio UI |
 
 **Totale: 6-9 sessioni (M0–M5, chiuse) + 5 sessioni per la fase Frontend (S13–S17, completata) + ~8-9 sessioni per la fase v1.1 (FE6–FE10, pianificata in S18) → chiusura con tag `v1.1.0`.**
 
-**Fase v2.0: COMPLETATA (tag `v2.0.0` su `develop`). Fase v2.1 (AM6–AM11, pianificata S42): in corso — AM6 (S44), AM7 (S45) e AM8 (S46) chiuse; restano AM9, AM10, AM11 → chiusura con il tag proposto `v2.1.0`.**
+**Fase v2.0: COMPLETATA (tag `v2.0.0` su `develop`). Fase v2.1 (AM6–AM11, pianificata S42): in corso — AM6 (S44), AM7 (S45), AM8 (S46) e AM9 (S47) chiuse; restano AM10, AM11 → chiusura con il tag proposto `v2.1.0`.**
 
 ### Regole operative
 - Una sessione = un massimo di 2 task; mai saltare milestone (le dipendenze sono reali: il test di M3 presuppone gli enum di M1).
