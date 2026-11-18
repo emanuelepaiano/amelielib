@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { LoansPage } from './LoansPage'
 import { addDaysISO } from '../lib/format'
 import { renderWithProviders, page } from '../test/test-utils'
@@ -66,6 +67,21 @@ function loansHandler(overrides?: (url: string, init?: RequestInit) => { status:
   }
 }
 
+/** AM9: sonda la posizione corrente del router per verificare lo sync URL↔filtri. */
+function LocationProbe() {
+  const location = useLocation()
+  return <div data-testid="location">{location.pathname}{location.search}</div>
+}
+
+function renderLoans(initialEntry = '/prestiti') {
+  return renderWithProviders(
+    <MemoryRouter initialEntries={[initialEntry]}>
+      <LocationProbe />
+      <LoansPage />
+    </MemoryRouter>
+  )
+}
+
 /** Apre il dialog di check-out: il form dipende dalle query books/members. */
 async function openNewLoanDialog(calls: FetchCall[]) {
   await waitFor(() => {
@@ -92,7 +108,7 @@ beforeEach(() => {
 describe('LoansPage', () => {
   it('RENDER la tabella prestiti con badge (scaduto/restituito)', async () => {
     mockFetch(loansHandler())
-    renderWithProviders(<LoansPage />)
+    renderLoans()
 
     expect(await screen.findByText("Cent'anni di solitudine")).toBeInTheDocument()
     const table = screen.getByRole('table')
@@ -110,7 +126,7 @@ describe('LoansPage', () => {
         url.startsWith('/api/loans?') && url.includes('q=solitudine') ? { status: 200, body: filtered } : undefined
       )
     )
-    renderWithProviders(<LoansPage />)
+    renderLoans()
 
     const input = await screen.findByLabelText('Cerca prestito')
     fireEvent.change(input, { target: { value: 'solitudine' } })
@@ -131,7 +147,7 @@ describe('LoansPage', () => {
         url === '/api/loans/2/return' && init?.method === 'POST' ? { status: 200, body: returned } : undefined
       )
     )
-    renderWithProviders(<LoansPage />)
+    renderLoans()
 
     fireEvent.click(await screen.findByText('Rendi'))
 
@@ -159,7 +175,7 @@ describe('LoansPage', () => {
         url === '/api/loans' && init?.method === 'POST' ? { status: 201, body: created } : undefined
       )
     )
-    renderWithProviders(<LoansPage />)
+    renderLoans()
 
     // il form usa le query books/members: attendi che i dati arrivino
     await screen.findByText("Cent'anni di solitudine")
@@ -198,7 +214,7 @@ describe('LoansPage', () => {
         url === '/api/loans' && init?.method === 'POST' ? { status: 201, body: created } : undefined
       )
     )
-    renderWithProviders(<LoansPage />)
+    renderLoans()
 
     await screen.findByText("Cent'anni di solitudine")
     await openNewLoanDialog(calls)
@@ -225,7 +241,7 @@ describe('LoansPage', () => {
         url.startsWith('/api/books?') ? { status: 200, body: page(2, [availBook, exhausted]) } : undefined
       )
     )
-    renderWithProviders(<LoansPage />)
+    renderLoans()
 
     await screen.findByText("Cent'anni di solitudine")
     await openNewLoanDialog(calls)
@@ -253,7 +269,7 @@ describe('LoansPage', () => {
           : undefined
       )
     )
-    renderWithProviders(<LoansPage />)
+    renderLoans()
 
     await screen.findByText("Cent'anni di solitudine")
     await openNewLoanDialog(calls)
@@ -267,6 +283,49 @@ describe('LoansPage', () => {
     expect(screen.getByText('Il libro con ID 5 non è disponibile.')).toBeInTheDocument()
   })
 
+  // ---- AM9 (TAM9.2): i filtri status/overdue sono letti dall'URL e lo aggiornano ----
+
+  it('LEGGE i filtri status/overdue dall\'URL e li applica', async () => {
+    const { calls } = mockFetch(loansHandler())
+    renderLoans('/prestiti?status=PENDING&overdue=true')
+
+    // la richiesta iniziale porta già i parametri letti dall'URL
+    await waitFor(() => {
+      expect(
+        calls.some(c => c.url.startsWith('/api/loans?') && c.url.includes('status=PENDING') && c.url.includes('overdue=true'))
+      ).toBe(true)
+    })
+    // i selettori riflettono i valori dell'URL
+    expect(screen.getByLabelText('Filtra per stato')).toHaveValue('PENDING')
+    expect(screen.getByLabelText('Filtra per scadenza')).toHaveValue('yes')
+  })
+
+  it('AGGIORNA l\'URL quando cambiano i filtri status/overdue (sync bidirezionale)', async () => {
+    const { calls } = mockFetch(loansHandler())
+    renderLoans()
+
+    const statusSelect = await screen.findByLabelText('Filtra per stato')
+    const overdueSelect = screen.getByLabelText('Filtra per scadenza')
+    fireEvent.change(statusSelect, { target: { value: 'PENDING' } })
+    fireEvent.change(overdueSelect, { target: { value: 'yes' } })
+    await waitFor(() => {
+      expect(screen.getByTestId('location').textContent).toBe('/prestiti?status=PENDING&overdue=true')
+    })
+
+    // riportando a "tutti" i parametri vengono rimossi dall'URL
+    fireEvent.change(statusSelect, { target: { value: 'ALL' } })
+    fireEvent.change(overdueSelect, { target: { value: 'ALL' } })
+    await waitFor(() => {
+      expect(screen.getByTestId('location').textContent).toBe('/prestiti')
+    })
+    await waitFor(() => {
+      const listCalls = calls.filter(c => c.url.startsWith('/api/loans?'))
+      const last = listCalls.at(-1)!
+      expect(last.url).not.toContain('status=')
+      expect(last.url).not.toContain('overdue=')
+    })
+  })
+
   // ---- LE1: estensione del prestito (POST /api/loans/{id}/extend) ----
 
   it('ESTENDE un prestito attivo (POST /api/loans/{id}/extend) con toast', async () => {
@@ -276,7 +335,7 @@ describe('LoansPage', () => {
         url === '/api/loans/2/extend' && init?.method === 'POST' ? { status: 200, body: extended } : undefined
       )
     )
-    renderWithProviders(<LoansPage />)
+    renderLoans()
 
     // solo le righe PENDING hanno il pulsante Estendi
     fireEvent.click(await screen.findByText('Estendi'))
@@ -305,7 +364,7 @@ describe('LoansPage', () => {
           : undefined
       )
     )
-    renderWithProviders(<LoansPage />)
+    renderLoans()
 
     fireEvent.click(await screen.findByText('Estendi'))
     await screen.findByRole('dialog')
@@ -324,7 +383,7 @@ describe('LoansPage', () => {
 
   it('LOCALIZZA un prestito: il popover mostra la posizione del libro', async () => {
     mockFetch(loansHandler())
-    renderWithProviders(<LoansPage />)
+    renderLoans()
 
     await screen.findByText("Cent'anni di solitudine")
     const rows = screen.getAllByRole('row')
@@ -335,7 +394,7 @@ describe('LoansPage', () => {
 
   it('LOCALIZZA un prestito senza posizione: il popover mostra il messaggio di fallback', async () => {
     mockFetch(loansHandler())
-    renderWithProviders(<LoansPage />)
+    renderLoans()
 
     await screen.findByText('La Divina Commedia')
     const rows = screen.getAllByRole('row')

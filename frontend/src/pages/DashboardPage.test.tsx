@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { screen } from '@testing-library/react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { DashboardPage } from './DashboardPage'
 import { renderWithProviders, page } from '../test/test-utils'
 
@@ -76,6 +77,21 @@ function dashboardHandler(opts?: { totalBooks?: number; available?: number; loan
   }
 }
 
+/** AM9: sonda la posizione corrente del router per verificare le navigazioni. */
+function LocationProbe() {
+  const location = useLocation()
+  return <div data-testid="location">{location.pathname}{location.search}</div>
+}
+
+function renderDashboard() {
+  return renderWithProviders(
+    <MemoryRouter initialEntries={['/']}>
+      <LocationProbe />
+      <DashboardPage />
+    </MemoryRouter>
+  )
+}
+
 beforeEach(() => {
   vi.unstubAllGlobals()
 })
@@ -83,7 +99,7 @@ beforeEach(() => {
 describe('DashboardPage', () => {
   it('MOSTRA i contatori e le scadenze aperte', async () => {
     mockFetch(dashboardHandler())
-    renderWithProviders(<DashboardPage />)
+    renderDashboard()
 
     // contatori (i valori arrivano asincronamente con le query)
     expect(await screen.findByText('10')).toBeInTheDocument()
@@ -102,8 +118,48 @@ describe('DashboardPage', () => {
   it('MOSTRA "nessuna scadenza aperta" quando non ci sono overdue', async () => {
     const noOverdue = loans.filter(l => !l.overdue)
     mockFetch(dashboardHandler({ loanList: noOverdue }))
-    renderWithProviders(<DashboardPage />)
+    renderDashboard()
 
     expect(await screen.findByText('Nessuna scadenza aperta 🎉')).toBeInTheDocument()
+  })
+
+  // ---- AM9 (TAM9.1): le card/pannelli sono scorciatoie che navigano con i filtri in URL ----
+
+  it('NAVIGA dalla card "Disponibili" a /libri?status=AVAILABLE', async () => {
+    mockFetch(dashboardHandler())
+    renderDashboard()
+    await screen.findByText('10')
+
+    fireEvent.click(await screen.findByRole('button', { name: /Disponibili/ }))
+    await waitFor(() => {
+      expect(screen.getByTestId('location').textContent).toBe('/libri?status=AVAILABLE')
+    })
+  })
+
+  it('NAVIGA dalla card "Scaduti" a /prestiti?status=PENDING&overdue=true', async () => {
+    mockFetch(dashboardHandler())
+    renderDashboard()
+    await screen.findByText('10')
+
+    fireEvent.click(await screen.findByRole('button', { name: /Scaduti/ }))
+    await waitFor(() => {
+      expect(screen.getByTestId('location').textContent).toBe('/prestiti?status=PENDING&overdue=true')
+    })
+  })
+
+  it('NAVIGA dai pannelli "Prestiti recenti" e "Attenzione" a /prestiti (e scaduti)', async () => {
+    mockFetch(dashboardHandler())
+    renderDashboard()
+    await screen.findByText('10')
+
+    fireEvent.click(await screen.findByRole('button', { name: /Prestiti recenti/ }))
+    await waitFor(() => {
+      expect(screen.getByTestId('location').textContent).toBe('/prestiti')
+    })
+
+    fireEvent.click(await screen.findByRole('button', { name: /Attenzione/ }))
+    await waitFor(() => {
+      expect(screen.getByTestId('location').textContent).toBe('/prestiti?status=PENDING&overdue=true')
+    })
   })
 })

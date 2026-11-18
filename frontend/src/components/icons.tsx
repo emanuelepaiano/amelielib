@@ -174,3 +174,11 @@ export const IconMapPin = ({ className, size = 18 }: P & { size?: number }) => (
     <circle cx="12" cy="10" r="3" />
   </Svg>
 )
+
+// AM9: freccia di navigazione (affordance "la card è un link")
+export const IconArrowUpRight = ({ className, size = 14 }: P & { size?: number }) => (
+  <Svg className={className} size={size} strokeWidth={2.2}>
+    <path d="M7 17 17 7" />
+    <path d="M8 7h9v9" />
+  </Svg>
+)

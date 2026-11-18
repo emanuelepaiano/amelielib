@@ -1,4 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { ApiError } from '../lib/api'
 import { useToast } from '../lib/toast'
 import { fmtDate } from '../lib/format'
@@ -35,10 +36,32 @@ export function LoansPage() {
   const mutations = useLoanMutations()
   const formRef = useRef<LoanFormHandle>(null)
 
+  // AM9 (TAM9.2): i filtri `status`/`overdue` vivono nei URL search params
+  // (fonte di verità unica): la dashboard ci naviga con ?status=…&overdue=…
+  // e il cambio dei selettori aggiorna l'URL (condivisibile e persistente).
+  const [searchParams, setSearchParams] = useSearchParams()
+  const statusParam = searchParams.get('status')
+  const status: StatusFilter =
+    statusParam === 'PENDING' || statusParam === 'RETURNED' ? statusParam : 'ALL'
+  const overdueParam = searchParams.get('overdue')
+  const overdue: OverdueFilter = overdueParam === 'true' ? 'yes' : 'ALL'
+  const setStatus = (value: StatusFilter) => {
+    const next = new URLSearchParams(searchParams)
+    if (value === 'ALL') next.delete('status')
+    else next.set('status', value)
+    setSearchParams(next)
+    setPage(0)
+  }
+  const setOverdue = (value: OverdueFilter) => {
+    const next = new URLSearchParams(searchParams)
+    if (value === 'ALL') next.delete('overdue')
+    else next.set('overdue', 'true')
+    setSearchParams(next)
+    setPage(0)
+  }
+
   const [queryInput, setQueryInput] = useState('')
   const [query, setQuery] = useState('')
-  const [status, setStatus] = useState<StatusFilter>('ALL')
-  const [overdue, setOverdue] = useState<OverdueFilter>('ALL')
   const [sort, setSort] = useState<SortState | null>(null)
   const [page, setPage] = useState(0)
   const [showNew, setShowNew] = useState(false)
@@ -115,10 +138,7 @@ export function LoansPage() {
           </div>
           <Select
             value={status}
-            onChange={e => {
-              setStatus(e.target.value as StatusFilter)
-              setPage(0)
-            }}
+            onChange={e => setStatus(e.target.value as StatusFilter)}
             className="w-[170px]"
             aria-label={t('loans.statusFilterAria')}
           >
@@ -128,10 +148,7 @@ export function LoansPage() {
           </Select>
           <Select
             value={overdue}
-            onChange={e => {
-              setOverdue(e.target.value as OverdueFilter)
-              setPage(0)
-            }}
+            onChange={e => setOverdue(e.target.value as OverdueFilter)}
             className="w-[170px]"
             aria-label={t('loans.overdueFilterAria')}
           >
