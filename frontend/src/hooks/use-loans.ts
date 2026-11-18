@@ -6,7 +6,6 @@ export type Loan = components['schemas']['LoanResponse']
 export type LoanReq = components['schemas']['LoanRequest']
 export type LoanPage = components['schemas']['PageLoanResponse']
 
-export const LOAN_PAGE_SIZE = 5
 
 export interface LoanFilters {
   status?: Loan['status']

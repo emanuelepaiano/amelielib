@@ -21,6 +21,7 @@
   "common.showingRange": "Mostrando {{from}}–{{to}} di {{total}}",
   "common.pagePrev": "Pagina precedente",
   "common.pageNext": "Pagina successiva",
+  "common.perPageAria": "Elementi per pagina",
   "common.sortHint": "Ordina per {{label}}",
   "common.sortActiveHint": "Ordinato per {{label}} (clicca per cambiare)",
   "common.status.available": "Disponibile",

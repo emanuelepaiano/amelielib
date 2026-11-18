@@ -7,7 +7,6 @@ export type Location = components['schemas']['LocationResponse']
 export type LocationReq = components['schemas']['LocationRequest']
 export type LocationPage = components['schemas']['PageLocationResponse']
 
-export const LOCATION_PAGE_SIZE = 5
 
 export interface LocationFilters {
   /** Parametro `q` dell'API (sottoset case-insensitive su nome o corridio). */

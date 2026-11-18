@@ -6,7 +6,6 @@ export type Book = components['schemas']['BookResponse']
 export type BookReq = components['schemas']['BookRequest']
 export type BookPage = components['schemas']['PageBookResponse']
 
-export const BOOK_PAGE_SIZE = 5
 
 export interface BookFilters {
   /** Ricerca per titolo (parametro `title` dell'API). */

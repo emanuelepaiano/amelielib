@@ -64,6 +64,8 @@ function renderBooks(initialEntry = '/libri') {
 
 beforeEach(() => {
   vi.unstubAllGlobals()
+  // la dimensione di pagina è persistita in localStorage: parti sempre dal default
+  localStorage.clear()
 })
 
 describe('BooksPage', () => {
@@ -320,6 +322,34 @@ describe('BooksPage', () => {
     // 3° click: ordine rimosso
     fireEvent.click(screen.getByRole('button', { name: /titolo/i }))
     await waitFor(() => expect(lastListParams().get('sort')).toBeNull())
+  })
+
+  // ---- righe per pagina: selettore nella barra di paginazione (size condiviso) ----
+
+  it('CAMBIA il numero di righe per pagina (selettore → param size, azzera la pagina)', async () => {
+    const { calls } = mockFetch(booksHandler())
+    renderBooks()
+
+    const select = await screen.findByLabelText('Elementi per pagina')
+    expect(select).toHaveValue('5')
+    fireEvent.change(select, { target: { value: '10' } })
+    await waitFor(() => {
+      expect(calls.some(c => c.url.startsWith('/api/books?') && c.url.includes('size=10'))).toBe(true)
+    })
+    // la scelta è persistita per le prossime visite
+    expect(localStorage.getItem('lib-page-size')).toBe('10')
+  })
+
+  it('LEGGE la dimensione di pagina persistita (localStorage) all\'apertura', async () => {
+    const { calls } = mockFetch(booksHandler())
+    localStorage.setItem('lib-page-size', '25')
+    renderBooks()
+
+    const select = screen.getByLabelText('Elementi per pagina')
+    expect(select).toHaveValue('25')
+    await waitFor(() => {
+      expect(calls.some(c => c.url.startsWith('/api/books?') && c.url.includes('size=25'))).toBe(true)
+    })
   })
 
   it('GESTISCE il 400 sul delete (prestiti in corso) con toast', async () => {

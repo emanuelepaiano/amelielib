@@ -4,7 +4,8 @@ import { ApiError } from '../lib/api'
 import { useToast } from '../lib/toast'
 import { fmtDate } from '../lib/format'
 import { useI18n, type MessageKey } from '../i18n'
-import { useLoans, useLoanMutations, LOAN_PAGE_SIZE, type Loan, type LoanReq } from '../hooks/use-loans'
+import { useLoans, useLoanMutations, type Loan, type LoanReq } from '../hooks/use-loans'
+import { usePageSize } from '../hooks/use-page-size'
 import { useBooks, type Book } from '../hooks/use-books'
 import { useActiveMembers, type Member } from '../hooks/use-members'
 import { Badge } from '../components/ui/badge'
@@ -64,6 +65,9 @@ export function LoansPage() {
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<SortState | null>(null)
   const [page, setPage] = useState(0)
+  // Dimensione di pagina condivisa (selettore nella barra di paginazione,
+  // persistita in localStorage)
+  const { size: pageSize, changeSize } = usePageSize()
   const [showNew, setShowNew] = useState(false)
   // LE1: estensione di un prestito attivo (nuova data di scadenza)
   const [extendTarget, setExtendTarget] = useState<Loan | null>(null)
@@ -96,14 +100,14 @@ export function LoansPage() {
     query: query || undefined,
     sort: sort ? `${sort.field},${sort.dir}` : undefined,
     page,
-    size: LOAN_PAGE_SIZE
+    size: pageSize
   })
 
   const totalPages = Math.max(1, data?.totalPages ?? 1)
   const current = Math.min(page, totalPages - 1)
   const rows = data?.content ?? []
-  const from = rows.length ? current * LOAN_PAGE_SIZE + 1 : 0
-  const to = current * LOAN_PAGE_SIZE + rows.length
+  const from = rows.length ? current * pageSize + 1 : 0
+  const to = current * pageSize + rows.length
 
   const erroredRef = useRef(false)
   if (isError && !erroredRef.current) {
@@ -265,6 +269,11 @@ export function LoansPage() {
         to={to}
         total={data?.totalElements ?? 0}
         onPage={setPage}
+        size={pageSize}
+        onSizeChange={n => {
+          changeSize(n)
+          setPage(0)
+        }}
       />
 
       {/* Dialog nuovo prestito */}
