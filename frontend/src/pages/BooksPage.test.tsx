@@ -97,7 +97,7 @@ describe('BooksPage', () => {
     const { calls } = mockFetch(booksHandler())
     renderBooks()
 
-    const input = await screen.findByLabelText('Cerca per titolo')
+    const input = await screen.findByLabelText('Cerca per titolo o descrizione')
     fireEvent.change(input, { target: { value: 'rosa' } })
     await waitFor(() => {
       expect(calls.some(c => c.url.includes('title=rosa'))).toBe(true)

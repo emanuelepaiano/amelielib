@@ -13,7 +13,10 @@ export interface paths {
         };
         /** Iscritto per ID */
         get: operations["getMemberById"];
-        /** Aggiorna un iscritto */
+        /**
+         * Aggiorna un iscritto
+         * @description Aggiorna firstName/lastName/email/phone e l'indirizzo di domicilio (street/zipCode/city/province, opzionali); `active` opzionale per attivare/disattivare l'iscritto (assente → invariato).
+         */
         put: operations["updateMember"];
         post?: never;
         /**
@@ -181,7 +184,7 @@ export interface paths {
         put?: never;
         /**
          * Crea un iscritto
-         * @description firstName, lastName ed email (valida) sono obbligatori; di default attivo=true e registrationDate=oggi.
+         * @description firstName, lastName ed email (valida) sono obbligatori; street/zipCode/city/province opzionali (indirizzo di domicilio); di default attivo=true e registrationDate=oggi.
          */
         post: operations["createMember"];
         delete?: never;
@@ -495,6 +498,10 @@ export interface components {
             lastName: string;
             email: string;
             phone?: string;
+            street?: string;
+            zipCode?: string;
+            city?: string;
+            province?: string;
             /** Format: date */
             registrationDate?: string;
             active?: boolean;
@@ -506,6 +513,10 @@ export interface components {
             lastName?: string;
             email?: string;
             phone?: string;
+            street?: string;
+            zipCode?: string;
+            city?: string;
+            province?: string;
             /** Format: date */
             registrationDate?: string;
             active?: boolean;
@@ -697,6 +708,10 @@ export interface components {
             lastName?: string;
             email?: string;
             phone?: string;
+            street?: string;
+            zipCode?: string;
+            city?: string;
+            province?: string;
             registrationDate?: string;
             active?: boolean;
         };
@@ -883,6 +898,10 @@ export interface components {
             lastName?: string;
             email?: string;
             phone?: string;
+            street?: string;
+            zipCode?: string;
+            city?: string;
+            province?: string;
             /** Format: date */
             registrationDate?: string;
             active?: boolean;

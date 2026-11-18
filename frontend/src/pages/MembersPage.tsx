@@ -26,8 +26,8 @@ type ActiveFilter = 'ALL' | 'true' | 'false'
 /**
  * Pagina Iscritti: tabella paginata, filtri nome/attivo, form create/edit,
  * delete con conferma (400 se prestiti in corso).
- * Nota API v1.0.0: PUT aggiorna nome/cognome/email/telefono; lo stato attivo
- * non è modificabile via API (nato attivo, resta immutato).
+ * S48: l'indirizzo di domicilio (street/zipCode/city/province, opzionale) e il
+ * flag `active` (attivo/inattivo) si modificano nel form create/edit (PUT).
  * FE10: tutte le stringhe per l'utente vengono dai dizionari i18n (it/en).
  */
 export function MembersPage() {
@@ -141,6 +141,7 @@ export function MembersPage() {
               <Th className="w-14 hidden mob:table-cell">{t('common.id')}</Th>
               <SortableTh label={t('members.thName')} field="firstName" sort={sort} onSort={cycleSort} />
               <Th className="hidden mob:table-cell">{t('members.thEmail')}</Th>
+              <Th className="hidden mob:table-cell">{t('members.thAddress')}</Th>
               <SortableTh label={t('members.thRegistered')} field="registrationDate" sort={sort} onSort={cycleSort} className="hidden mob:table-cell" />
               <SortableTh label={t('members.thStatus')} field="active" sort={sort} onSort={cycleSort} />
               <Th className="w-[170px]" />
@@ -159,6 +160,7 @@ export function MembersPage() {
                     {member.firstName} {member.lastName}
                   </Td>
                   <Td className="hidden mob:table-cell">{member.email ?? '—'}</Td>
+                  <Td className="hidden mob:table-cell">{addressOf(member) || '—'}</Td>
                   <Td className="mono hidden mob:table-cell">{fmtDate(member.registrationDate, lang)}</Td>
                   <Td>
                     <Badge variant={member.active ? 'green' : 'slate'}>
@@ -294,7 +296,22 @@ export interface MemberFormHandle {
   submit: () => void
 }
 
-/** Form iscritto: create/edit (nome, cognome, email, telefono). */
+/**
+ * S48: display composto dell'indirizzo di domicilio; "" se non specificato.
+ * Es. "Via Roma 1, 00100 Roma (RM)".
+ */
+function addressOf(member: Member): string {
+  const place = [member.city, member.province ? `(${member.province})` : null]
+    .filter(Boolean)
+    .join(' ')
+  if (member.street) {
+    const zip = member.zipCode ? member.zipCode + ' ' : ''
+    return place ? `${member.street}, ${zip}${place}` : member.street
+  }
+  return member.zipCode && place ? `${member.zipCode} ${place}` : place
+}
+
+/** Form iscritto: create/edit (nome, cognome, email, telefono, indirizzo di domicilio, stato attivo). */
 const MemberForm = forwardRef<MemberFormHandle, { initial?: Member; onSubmit: (payload: MemberReq) => void }>(
   function MemberForm({ initial, onSubmit }, ref) {
     const { t } = useI18n()
@@ -303,6 +320,12 @@ const MemberForm = forwardRef<MemberFormHandle, { initial?: Member; onSubmit: (p
     const [lastName, setLastName] = useState(initial?.lastName ?? '')
     const [email, setEmail] = useState(initial?.email ?? '')
     const [phone, setPhone] = useState(initial?.phone ?? '')
+    // S48: indirizzo di domicilio (opzionale) e flag attivo/inattivo
+    const [street, setStreet] = useState(initial?.street ?? '')
+    const [zipCode, setZipCode] = useState(initial?.zipCode ?? '')
+    const [city, setCity] = useState(initial?.city ?? '')
+    const [province, setProvince] = useState(initial?.province ?? '')
+    const [status, setStatus] = useState(initial ? (initial.active ? 'true' : 'false') : 'true')
 
     useImperativeHandle(ref, () => ({
       submit() {
@@ -321,7 +344,12 @@ const MemberForm = forwardRef<MemberFormHandle, { initial?: Member; onSubmit: (p
           firstName: fn,
           lastName: ln,
           email: em,
-          phone: phone.trim() || undefined
+          phone: phone.trim() || undefined,
+          street: street.trim() || undefined,
+          zipCode: zipCode.trim() || undefined,
+          city: city.trim() || undefined,
+          province: province.trim() || undefined,
+          active: status === 'true'
         })
       }
     }))
@@ -346,6 +374,29 @@ const MemberForm = forwardRef<MemberFormHandle, { initial?: Member; onSubmit: (p
         </Field>
         <Field label={t('members.fPhone')}>
           <Input value={phone} onChange={e => setPhone(e.target.value)} placeholder={t('members.fPhonePh')} />
+        </Field>
+        <Field label={t('members.fStatus')}>
+          <Select value={status} onChange={e => setStatus(e.target.value)}>
+            <option value="true">{t('common.status.active')}</option>
+            <option value="false">{t('common.status.inactive')}</option>
+          </Select>
+        </Field>
+        <p className="mt-2 border-t border-line pt-3 text-[11.5px] font-semibold uppercase tracking-wide text-faint">
+          {t('members.fAddressTitle')}
+        </p>
+        <Field label={t('members.fStreet')}>
+          <Input value={street} onChange={e => setStreet(e.target.value)} placeholder={t('members.fStreetPh')} />
+        </Field>
+        <FieldRow>
+          <Field label={t('members.fZip')}>
+            <Input value={zipCode} onChange={e => setZipCode(e.target.value)} placeholder={t('members.fZipPh')} />
+          </Field>
+          <Field label={t('members.fCity')}>
+            <Input value={city} onChange={e => setCity(e.target.value)} placeholder={t('members.fCityPh')} />
+          </Field>
+        </FieldRow>
+        <Field label={t('members.fProvince')}>
+          <Input value={province} onChange={e => setProvince(e.target.value)} placeholder={t('members.fProvincePh')} />
         </Field>
       </DialogBody>
     )

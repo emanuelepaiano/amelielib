@@ -28,7 +28,9 @@ public record BackupImportRequest(
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record MemberImport(Long id, String firstName, String lastName, String email,
-                               String phone, String registrationDate, Boolean active) {
+                               String phone, String street, String zipCode,
+                               String city, String province,
+                               String registrationDate, Boolean active) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

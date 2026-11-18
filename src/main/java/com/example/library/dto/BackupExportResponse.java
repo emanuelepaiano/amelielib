@@ -29,7 +29,9 @@ public record BackupExportResponse(
     }
 
     public record MemberDto(Long id, String firstName, String lastName, String email,
-                            String phone, LocalDate registrationDate, boolean active) {
+                            String phone, String street, String zipCode,
+                            String city, String province,
+                            LocalDate registrationDate, boolean active) {
     }
 
     public record LoanDto(Long id, Long bookId, Long memberId,

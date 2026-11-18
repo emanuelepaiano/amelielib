@@ -91,7 +91,8 @@ public class BackupService {
                 .sorted(Comparator.comparing(Member::getId))
                 .map(m -> new BackupExportResponse.MemberDto(
                         m.getId(), m.getFirstName(), m.getLastName(), m.getEmail(),
-                        m.getPhone(), m.getRegistrationDate(), m.isActive()))
+                        m.getPhone(), m.getStreet(), m.getZipCode(), m.getCity(), m.getProvince(),
+                        m.getRegistrationDate(), m.isActive()))
                 .toList();
 
         List<BackupExportResponse.LoanDto> loans = loanRepository.findAll().stream()
@@ -156,6 +157,10 @@ public class BackupService {
             member.setLastName(in.lastName().trim());
             member.setEmail(in.email().trim());
             member.setPhone(in.phone());
+            member.setStreet(in.street());
+            member.setZipCode(in.zipCode());
+            member.setCity(in.city());
+            member.setProvince(in.province());
             member.setRegistrationDate(parseDate(in.registrationDate()));
             member.setActive(in.active() == null || in.active());
             importedMemberIds.put(in.id(), memberRepository.save(member).getId());

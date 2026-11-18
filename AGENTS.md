@@ -15,7 +15,7 @@
 | Spring Boot | 3.2.5 | web + data-jpa + validation + actuator |
 | Database | H2 (default), SQLite, PostgreSQL, MySQL | AM3: engine da `data/amelilib-settings.json` (scritto via `PUT /api/admin/settings`, letto all'avvio), profilo Spring (`h2`/`sqlite`/`postgres`/`mysql`) o env; priorità env > file > profilo. H2 file-based `jdbc:h2:file:./data/librarydb` (Docker volume `library-data`); in-memory nei test. Dialetto Hibernate auto-rilevato, tranne SQLite (`hibernate-community-dialects`) |
 | Documentazione API | springdoc-openapi 2.5.0 | Swagger UI su `/swagger-ui.html`, spec su `/v3/api-docs` (unica sorgente di verità) |
-| Test | spring-boot-starter-test + JaCoCo | 246 test backend (110 frontend); gate ≥ 80% line coverage sui service |
+| Test | spring-boot-starter-test + JaCoCo | 253 test backend (112 frontend); gate ≥ 80% line coverage sui service |
 | Build/Deploy | Maven, Docker | jar via spring-boot-maven-plugin; `Dockerfile` multi-stage + `docker-compose.yml` (servizio singolo, healthcheck) |
 | Frontend | Vite 6 + React 18 + TS | SPA in `frontend/`; Tailwind CSS + shadcn/ui; TanStack Query; client tipizzato da `/v3/api-docs`; i18n IT/EN in-house (`src/i18n/`, nessuna dipendenza aggiuntiva, FE10); Vitest + Testing Library; in produzione impacchettata nel jar (`classpath:/static`) |
 
@@ -36,7 +36,7 @@ src/main/java/com/example/library/
 frontend/                      # SPA (Vite + React + TS, Tailwind, TanStack Query) — FE1–FE10 + AV1/LE1/AM4 (login, guard rotte, i18n IT/EN: `src/i18n/` + selettore in topbar; tab Backup AM5 in Impostazioni)
 src/main/resources/
 └── application.properties
-src/test/java/com/example/library/   # unit service, slice repository, integrazione API (246 test)
+src/test/java/com/example/library/   # unit service, slice repository, integrazione API (253 test)
 Dockerfile, docker-compose.yml       # deploy single container (healthcheck + volume)
 ```
 
@@ -46,15 +46,15 @@ Flusso: Controller → Service → Repository → H2. Entità: `Book`, `Member`,
 
 | Metodo | Endpoint | Note |
 |---|---|---|
-| GET | `/api/books?title=&language=&genre=&status=&locationId=&page=&size=` | lista paginata con filtri (title/language/genre: sottoset case-insensitive, AM6; locationId: ID esatto della posizione, AM7); arricchita con `locationId`/`locationName` (AM7) |
+| GET | `/api/books?title=&language=&genre=&status=&locationId=&page=&size=` | lista paginata con filtri (title/language/genre: sottoset case-insensitive, AM6 — `title` cerca anche nella `description` del libro; locationId: ID esatto della posizione, AM7); arricchita con `locationId`/`locationName` (AM7) |
 | GET | `/api/books/{id}` | |
 | POST | `/api/books` | validazione Bean; `description` opzionale (AM6); `locationId` opzionale, **400** se la posizione non esiste (AM7) |
 | PUT | `/api/books/{id}` | |
 | DELETE | `/api/books/{id}` | 400 se prestiti PENDING |
 | GET | `/api/members?firstName=&lastName=&active=&page=&size=` | lista paginata con filtri |
 | GET | `/api/members/{id}` | |
-| POST | `/api/members` | default: `active=true`, `registrationDate=oggi` |
-| PUT | `/api/members/{id}` | |
+| POST | `/api/members` | default: `active=true`, `registrationDate=oggi`; `street`/`zipCode`/`city`/`province` opzionali (indirizzo di domicilio) |
+| PUT | `/api/members/{id}` | aggiorna nome/cognome/email/telefono + indirizzo (opzionale, assente → svuotato); `active` opzionale per attivare/disattivare (assente → invariato) |
 | DELETE | `/api/members/{id}` | 400 se prestiti PENDING |
 | GET | `/api/members/{id}/loans` | aggiunto S8 (sostituisce l'alias per nome, rimosso in S11) |
 | GET | `/api/loans?status=&overdue=&q=&page=&size=` | filtri status/overdue + ricerca `q` (libro/iscritto) |
@@ -93,14 +93,14 @@ Flusso: Controller → Service → Repository → H2. Entità: `Book`, `Member`,
 
 ```bash
 mvn spring-boot:run        # avvio locale, http://localhost:8080
-mvn test                   # 246 test; `mvn verify` aggiunge il gate JaCoCo (≥ 80% sui service)
+mvn test                   # 253 test; `mvn verify` aggiunge il gate JaCoCo (≥ 80% sui service)
 mvn -DskipTests package    # jar eseguibile target/amelilib-2.0.0.jar
 docker compose up --build  # API completa in container, health su /actuator/health
 ```
 
 ## 6. Stato del codice — nota critica
 
-Stato **🟢 API + Frontend v2.0.0 (tag `v2.0.0` su `develop`), fase v2.0 COMPLETATA — AM1 rename chiusa (S26), AM2 chiusa (S27–S29), AM3 chiusa (S30–S31), AM4 chiusa (S32–S34: TAM4.1 guard ruoli + TAM4.2 tab Utenti + TAM4.3 tab Database/Avanzate e endpoint `/api/admin/advanced` + TAM4.4 pagina Profilo + TAM4.5 i18n/tipi/test), AV1 avatar chiusa (S37: `User.avatar`, `GET /api/auth/me`, `PUT/DELETE /api/auth/avatar`, Profilo + footer sidebar), LE1 estensione prestito chiusa (S39: `POST /api/loans/{id}/extend` + dialog Estendi in Prestiti), **AM5 backup chiusa (S43: TAM5.1 export/import atomico + TAM5.2 tab Backup in Impostazioni, TAM5.3 migrazione E2E H2→SQLite verificata, TAM5.4 release `v2.0.0`)**; fase v2.1 in corso: **AM6 chiusa (S44: `Book.description` + filtro `genre`)**, **AM7 chiusa (S45: entità `Location`, `Book.locationId` nullable, CRUD `/api/locations` con guard delete, pagina Posizioni + colonna/combobox in Libri)**, **AM8 chiusa (S46: `LoanResponse.locationName` + pulsante Localizza con popover in Prestiti)** e **AM9 chiusa (S47: card/pannelli dashboard cliccabili → filtri `status`/`overdue` via URL search params in `BooksPage`/`LoansPage`)**, fix extra S47 (selettore righe per pagina 5/10/25/50 nelle tabelle, condivisa e persistita in `localStorage`): backend **246 test** verdi (`mvn verify`, gate JaCoCo OK; la suite usa `app.auth.enabled=false` nella config di test, i test FE9/AM2/AM3/AM4/AV1/AM5 abilitano il filtro esplicitamente), frontend **110 test** verdi (Vitest + Testing Library), build `tsc && vite build` verde; `docker compose up --build` funzionante con health `UP`, SPA servita dallo stesso jar su `:8080` (same origin, zero CORS) e persistenza nel volume `library-data` (engine da `data/amelilib-settings.json`). Multi-DB verificato E2E su H2/SQLite/PostgreSQL/MySQL (S31). Defetti storici B-1…B-30 (tutti risolti) in `PROGRESS.md` §2.
+Stato **🟢 API + Frontend v2.0.0 (tag `v2.0.0` su `develop`), fase v2.0 COMPLETATA — AM1 rename chiusa (S26), AM2 chiusa (S27–S29), AM3 chiusa (S30–S31), AM4 chiusa (S32–S34: TAM4.1 guard ruoli + TAM4.2 tab Utenti + TAM4.3 tab Database/Avanzate e endpoint `/api/admin/advanced` + TAM4.4 pagina Profilo + TAM4.5 i18n/tipi/test), AV1 avatar chiusa (S37: `User.avatar`, `GET /api/auth/me`, `PUT/DELETE /api/auth/avatar`, Profilo + footer sidebar), LE1 estensione prestito chiusa (S39: `POST /api/loans/{id}/extend` + dialog Estendi in Prestiti), **AM5 backup chiusa (S43: TAM5.1 export/import atomico + TAM5.2 tab Backup in Impostazioni, TAM5.3 migrazione E2E H2→SQLite verificata, TAM5.4 release `v2.0.0`)**; fase v2.1 in corso: **AM6 chiusa (S44: `Book.description` + filtro `genre`)**, **AM7 chiusa (S45: entità `Location`, `Book.locationId` nullable, CRUD `/api/locations` con guard delete, pagina Posizioni + colonna/combobox in Libri)**, **AM8 chiusa (S46: `LoanResponse.locationName` + pulsante Localizza con popover in Prestiti)** e **AM9 chiusa (S47: card/pannelli dashboard cliccabili → filtri `status`/`overdue` via URL search params in `BooksPage`/`LoansPage`)**, fix extra S47 (selettore righe per pagina 5/10/25/50 nelle tabelle, condivisa e persistita in `localStorage`), **fix S48** (indirizzo di domicilio iscritti `street`/`zipCode`/`city`/`province` opzionale + flag `active` modificabile via `PUT /api/members/{id}`; la ricerca titolo dei libri cerca anche nella `description`): backend **253 test** verdi (`mvn verify`, gate JaCoCo OK; la suite usa `app.auth.enabled=false` nella config di test, i test FE9/AM2/AM3/AM4/AV1/AM5 abilitano il filtro esplicitamente), frontend **112 test** verdi (Vitest + Testing Library), build `tsc && vite build` verde; `docker compose up --build` funzionante con health `UP`, SPA servita dallo stesso jar su `:8080` (same origin, zero CORS) e persistenza nel volume `library-data` (engine da `data/amelilib-settings.json`). Multi-DB verificato E2E su H2/SQLite/PostgreSQL/MySQL (S31). Defetti storici B-1…B-30 (tutti risolti) in `PROGRESS.md` §2.
 
 ## 7. Convenzioni per chi sviluppa
 

@@ -266,6 +266,29 @@ class LibraryApiIntegrationTest {
         assertThat(page.get("content").get(1).get("title").asText()).isEqualTo(u + " Zeta");
     }
 
+    // S48: il filtro title cerca anche nella descrizione (sottoset, case-insensitive)
+    @Test
+    void booksFilterByTitle_cercaAncheNellaDescrizione() throws Exception {
+        String u = unique("TD");
+        String term = u.toLowerCase() + "x"; // compare solo nella descrizione, non nei titoli
+        createBookWithGenre("Libro A " + u, null, "Storia ambientata nel " + term + " del nord.");
+        createBookWithGenre("Libro B " + u, null, null);
+
+        // il termine compare solo nella descrizione di A
+        JsonNode byDesc = getJson("/api/books?title=" + term);
+        assertThat(byDesc.get("totalElements").asInt()).isEqualTo(1);
+        assertThat(byDesc.get("content").get(0).get("title").asText()).isEqualTo("Libro A " + u);
+
+        // case-insensitive sulla descrizione
+        JsonNode upper = getJson("/api/books?title=" + term.toUpperCase());
+        assertThat(upper.get("totalElements").asInt()).isEqualTo(1);
+        assertThat(upper.get("content").get(0).get("title").asText()).isEqualTo("Libro A " + u);
+
+        // nessun match → pagina vuota
+        JsonNode none = getJson("/api/books?title=" + term + "zz");
+        assertThat(none.get("totalElements").asInt()).isZero();
+    }
+
     @Test
     void bookPostValidation400() throws Exception {
         mockMvc.perform(post("/api/books").contentType(MediaType.APPLICATION_JSON)
@@ -342,6 +365,54 @@ class LibraryApiIntegrationTest {
         List<String> inactiveNames = new java.util.ArrayList<>();
         inactive.get("content").forEach(n -> inactiveNames.add(n.get("firstName").asText()));
         assertThat(inactiveNames).contains(u + " Anna");
+    }
+
+    // S48: indirizzo di domicilio (opzionale) + flag `active` modificabile via PUT
+    @Test
+    void membersConIndirizzoEToggleActive_crudCompleto() throws Exception {
+        String email = "e" + UNIQUE.incrementAndGet() + "@example.com";
+
+        // create con indirizzo: i campi compaiono nella risposta, `active` default true
+        MvcResult created = mockMvc.perform(post("/api/members").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"firstName\":\"Lucia\",\"lastName\":\"Bianchi\",\"email\":\"" + email + "\"," +
+                                "\"street\":\"Via Roma 1\",\"zipCode\":\"00100\",\"city\":\"Roma\",\"province\":\"RM\"}"))
+                .andExpect(status().isCreated()).andReturn();
+        long id = objectMapperId(created);
+        JsonNode node = readJson(created);
+        assertThat(node.get("street").asText()).isEqualTo("Via Roma 1");
+        assertThat(node.get("zipCode").asText()).isEqualTo("00100");
+        assertThat(node.get("city").asText()).isEqualTo("Roma");
+        assertThat(node.get("province").asText()).isEqualTo("RM");
+        assertThat(node.get("active").asBoolean()).isTrue();
+
+        // PUT: aggiorna l'indirizzo e disattiva l'iscritto
+        mockMvc.perform(put("/api/members/" + id).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"firstName\":\"Lucia\",\"lastName\":\"Bianchi\",\"email\":\"" + email + "\"," +
+                                "\"street\":\"Via Torino 5\",\"zipCode\":\"10100\",\"city\":\"Torino\",\"province\":\"TO\",\"active\":false}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.street").value("Via Torino 5"))
+                .andExpect(jsonPath("$.city").value("Torino"))
+                .andExpect(jsonPath("$.active").value(false));
+
+        // PUT senza `active` → lo stato resta invariato
+        mockMvc.perform(put("/api/members/" + id).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"firstName\":\"Lucia\",\"lastName\":\"Bianchi\",\"email\":\"" + email + "\"," +
+                                "\"street\":\"Via Torino 5\",\"zipCode\":\"10100\",\"city\":\"Torino\",\"province\":\"TO\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.street").value("Via Torino 5"))
+                .andExpect(jsonPath("$.active").value(false));
+
+        // riattiva e rimuove l'indirizzo (null → campi svuotati)
+        MvcResult cleared = mockMvc.perform(put("/api/members/" + id).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"firstName\":\"Lucia\",\"lastName\":\"Bianchi\",\"email\":\"" + email + "\"," +
+                                "\"street\":null,\"zipCode\":null,\"city\":null,\"province\":null,\"active\":true}"))
+                .andExpect(status().isOk()).andReturn();
+        JsonNode finalNode = readJson(cleared);
+        assertThat(finalNode.get("active").asBoolean()).isTrue();
+        assertThat(finalNode.get("street").isNull()).isTrue();
+        assertThat(finalNode.get("city").isNull()).isTrue();
+
+        mockMvc.perform(delete("/api/members/" + id)).andExpect(status().isNoContent());
     }
 
     @Test

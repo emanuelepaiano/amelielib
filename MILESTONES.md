@@ -573,6 +573,23 @@ Nota di contesto: `Book.genre` esiste già (entità, DTO, colonna e campo form i
 
 **Dipendenze**: nessuna (frontend puro). **Stima**: 1 sessione.
 
+### FIX S48 — Indirizzo di domicilio iscritti e ricerca per descrizione (fuori roadmap, richiesta a S48)
+
+**Obiettivo**: (1) campi opzionali per l'indirizzo di domicilio degli iscritti (`street`, `zipCode`, `city`, `province`); (2) il flag `active` dell'iscritto, presente nel modello ma non modificabile, diventa modificabile via `PUT /api/members/{id}`; (3) la ricerca dei libri (`GET /api/books?title=`) matcha anche il campo `description`.
+
+- [x] **T48.1** (backend): `Member.street/zipCode/city/province` opzionali (entità + DTO, `@Size` 200/10/100/10); `MemberService.update` accetta il `MemberRequest` completo — indirizzo opzionale (assente/null → svuotato) e `active` modificabile (assente → invariato); backup export/import (AM5) portato ai nuovi campi; filtro `title` dei libri = OR title/description (sottoset case-insensitive); `@Operation` springdoc + README ✅ S48
+- [x] **T48.2** (frontend): Iscritti — sezione "Indirizzo di domicilio (facoltativo)" nel form create/edit + selettore **Stato** (Attivo/Inattivo) + colonna **Indirizzo** (display composto, "—" se assente); placeholder/aria ricerca Libri → "Cerca per titolo o descrizione"; i18n it/en; tipi rigenerati da `/v3/api-docs` ✅ S48
+- [x] **T48.3**: test — backend +7 (unit `MemberService` ×3, slice `BookRepository` ×2, integrazione ×2) → **253 test** `mvn verify` verde (gate JaCoCo OK); frontend +3 (`MembersPage.test.tsx`) → **112 test** verdi + build verde; verifica live su istanza :8081 ✅ S48
+
+**Criteri di accettazione**
+- [x] Iscritto creato/modificato con indirizzo opzionale; `active` attivabile/disattivabile via UI e API (assente → invariato)
+- [x] `GET /api/books?title=<termine>` restituisce i libri che lo contengono nel titolo **o** nella descrizione
+- [x] `mvn verify` + `npm test` + build verdi (S48: 253 / 112 / verde)
+
+> **Fix S48: CHIUSO** (S48, 2026-11-18: branch `feature/member-address-active` — backend della sessione precedente interrotta completato e verificato, frontend + test + doc aggiunti; merge in `develop`).
+
+**Dipendenze**: nessuna. **Stima**: 1 sessione.
+
 ### AM10 — Esportazione CSV e importazione tabelle
 
 **Obiettivo**: esportare le tabelle (libri, iscritti, prestiti) in singoli file CSV e importare singoli CSV per libri e iscritti.
