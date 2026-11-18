@@ -5,6 +5,7 @@ import {
   useRef,
   useState
 } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { ApiError } from '../lib/api'
 import { useToast } from '../lib/toast'
 import { fmtDate } from '../lib/format'
@@ -43,6 +44,21 @@ export function BooksPage() {
   const allLocations = useAllLocations()
   const locations = allLocations.data?.content ?? []
 
+  // AM9 (TAM9.2): il filtro `status` vive nei URL search params (fonte di
+  // verità unica): la dashboard ci naviga con ?status=… e il cambio del
+  // selettore aggiorna l'URL (condivisibile, persistente, testabile).
+  const [searchParams, setSearchParams] = useSearchParams()
+  const statusParam = searchParams.get('status')
+  const status: StatusFilter =
+    statusParam === 'AVAILABLE' || statusParam === 'CHECKED_OUT' ? statusParam : 'ALL'
+  const setStatus = (value: StatusFilter) => {
+    const next = new URLSearchParams(searchParams)
+    if (value === 'ALL') next.delete('status')
+    else next.set('status', value)
+    setSearchParams(next)
+    setPage(0)
+  }
+
   const [titleInput, setTitleInput] = useState('')
   const [title, setTitle] = useState('')
   // FE8: filtro lingua (debounced come la ricerca titolo)
@@ -53,7 +69,6 @@ export function BooksPage() {
   const [genre, setGenre] = useState('')
   // AM7: filtro per posizione (ID esatto)
   const [locationId, setLocationId] = useState<number | null>(null)
-  const [status, setStatus] = useState<StatusFilter>('ALL')
   const [sort, setSort] = useState<SortState | null>(null)
   const [page, setPage] = useState(0)
 
@@ -186,10 +201,7 @@ export function BooksPage() {
           />
           <Select
             value={status}
-            onChange={e => {
-              setStatus(e.target.value as StatusFilter)
-              setPage(0)
-            }}
+            onChange={e => setStatus(e.target.value as StatusFilter)}
             className="w-[160px]"
             aria-label={t('books.statusFilterAria')}
           >

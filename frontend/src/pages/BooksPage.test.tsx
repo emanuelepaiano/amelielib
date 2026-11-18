@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { BooksPage } from './BooksPage'
 import { renderWithProviders, page } from '../test/test-utils'
 
@@ -46,6 +47,21 @@ function booksHandler(overrides?: (url: string, init?: RequestInit) => { status:
   }
 }
 
+/** AM9: sonda la posizione corrente del router per verificare lo sync URL↔filtri. */
+function LocationProbe() {
+  const location = useLocation()
+  return <div data-testid="location">{location.pathname}{location.search}</div>
+}
+
+function renderBooks(initialEntry = '/libri') {
+  return renderWithProviders(
+    <MemoryRouter initialEntries={[initialEntry]}>
+      <LocationProbe />
+      <BooksPage />
+    </MemoryRouter>
+  )
+}
+
 beforeEach(() => {
   vi.unstubAllGlobals()
 })
@@ -53,7 +69,7 @@ beforeEach(() => {
 describe('BooksPage', () => {
   it('RENDER la tabella con i libri e la paginazione', async () => {
     mockFetch(booksHandler())
-    renderWithProviders(<BooksPage />)
+    renderBooks()
 
     expect(await screen.findByText('Il nome della rosa')).toBeInTheDocument()
     const table = screen.getByRole('table')
@@ -77,7 +93,7 @@ describe('BooksPage', () => {
 
   it('CERCA per titolo con debounce (parametro title)', async () => {
     const { calls } = mockFetch(booksHandler())
-    renderWithProviders(<BooksPage />)
+    renderBooks()
 
     const input = await screen.findByLabelText('Cerca per titolo')
     fireEvent.change(input, { target: { value: 'rosa' } })
@@ -88,7 +104,7 @@ describe('BooksPage', () => {
 
   it('FILTRA per lingua (parametro language, debounce 300 ms)', async () => {
     const { calls } = mockFetch(booksHandler())
-    renderWithProviders(<BooksPage />)
+    renderBooks()
 
     const input = await screen.findByLabelText('Filtra per lingua')
     fireEvent.change(input, { target: { value: 'ita' } })
@@ -99,7 +115,7 @@ describe('BooksPage', () => {
 
   it('FILTRA per genere (parametro genre, debounce 300 ms)', async () => {
     const { calls } = mockFetch(booksHandler())
-    renderWithProviders(<BooksPage />)
+    renderBooks()
 
     const input = await screen.findByLabelText('Filtra per genere')
     fireEvent.change(input, { target: { value: 'rom' } })
@@ -110,7 +126,7 @@ describe('BooksPage', () => {
 
   it('FILTRA per posizione (parametro locationId, combobox con ricerca)', async () => {
     const { calls } = mockFetch(booksHandler())
-    renderWithProviders(<BooksPage />)
+    renderBooks()
 
     const combo = await screen.findByLabelText('Filtra per posizione')
     fireEvent.change(combo, { target: { value: 'scaffale' } })
@@ -128,7 +144,7 @@ describe('BooksPage', () => {
         url === '/api/books' && init?.method === 'POST' ? { status: 201, body: created } : undefined
       )
     )
-    renderWithProviders(<BooksPage />)
+    renderBooks()
 
     fireEvent.click(await screen.findByText('Nuovo libro'))
     const dialog = await screen.findByRole('dialog')
@@ -151,12 +167,48 @@ describe('BooksPage', () => {
 
   it('FILTRA per stato (parametro status)', async () => {
     const { calls } = mockFetch(booksHandler())
-    renderWithProviders(<BooksPage />)
+    renderBooks()
 
     const select = await screen.findByLabelText('Filtra per stato')
     fireEvent.change(select, { target: { value: 'AVAILABLE' } })
     await waitFor(() => {
       expect(calls.some(c => c.url.includes('status=AVAILABLE'))).toBe(true)
+    })
+  })
+
+  // ---- AM9 (TAM9.2): il filtro stato è letto dall'URL e lo aggiorna ----
+
+  it('LEGGE il filtro stato dall\'URL (?status=AVAILABLE) e lo applica', async () => {
+    const { calls } = mockFetch(booksHandler())
+    renderBooks('/libri?status=AVAILABLE')
+
+    // la richiesta iniziale porta già il parametro letto dall'URL
+    await waitFor(() => {
+      expect(calls.some(c => c.url.startsWith('/api/books?') && c.url.includes('status=AVAILABLE'))).toBe(true)
+    })
+    // il selettore riflette il valore dell'URL
+    const select = screen.getByLabelText('Filtra per stato')
+    expect(select).toHaveValue('AVAILABLE')
+  })
+
+  it('AGGIORNA l\'URL quando cambia il filtro stato (sync bidirezionale)', async () => {
+    const { calls } = mockFetch(booksHandler())
+    renderBooks()
+
+    const select = await screen.findByLabelText('Filtra per stato')
+    fireEvent.change(select, { target: { value: 'AVAILABLE' } })
+    await waitFor(() => {
+      expect(screen.getByTestId('location').textContent).toBe('/libri?status=AVAILABLE')
+    })
+
+    // riportando a "tutti" il parametro viene rimosso dall'URL
+    fireEvent.change(select, { target: { value: 'ALL' } })
+    await waitFor(() => {
+      expect(screen.getByTestId('location').textContent).toBe('/libri')
+    })
+    await waitFor(() => {
+      const listCalls = calls.filter(c => c.url.startsWith('/api/books?'))
+      expect(listCalls.at(-1)!.url).not.toContain('status=')
     })
   })
 
@@ -167,7 +219,7 @@ describe('BooksPage', () => {
         url === '/api/books' && init?.method === 'POST' ? { status: 201, body: created } : undefined
       )
     )
-    renderWithProviders(<BooksPage />)
+    renderBooks()
 
     fireEvent.click(await screen.findByText('Nuovo libro'))
     const dialog = await screen.findByRole('dialog')
@@ -195,7 +247,7 @@ describe('BooksPage', () => {
 
   it('BLOCCA la creazione senza titolo/autore (validazione client)', async () => {
     const { calls } = mockFetch(booksHandler())
-    renderWithProviders(<BooksPage />)
+    renderBooks()
 
     fireEvent.click(await screen.findByText('Nuovo libro'))
     const dialog = await screen.findByRole('dialog')
@@ -213,7 +265,7 @@ describe('BooksPage', () => {
         url === '/api/books/1' && init?.method === 'DELETE' ? { status: 204 } : undefined
       )
     )
-    renderWithProviders(<BooksPage />)
+    renderBooks()
 
     const trashButtons = await screen.findAllByTitle('Elimina')
     fireEvent.click(trashButtons[0]!)
@@ -241,7 +293,7 @@ describe('BooksPage', () => {
     const { calls } = mockFetch(booksHandler(url =>
       url.startsWith('/api/books?') ? { status: 200, body: page(12, many) } : undefined
     ))
-    renderWithProviders(<BooksPage />)
+    renderBooks()
     await screen.findByText('Titolo 01')
 
     // attesi il debounce di ricerca iniziale (300 ms) che azzera la pagina
@@ -278,7 +330,7 @@ describe('BooksPage', () => {
           : undefined
       )
     )
-    renderWithProviders(<BooksPage />)
+    renderBooks()
 
     // elimina il secondo libro (CHECKED_OUT)
     const trashButtons = await screen.findAllByTitle('Elimina')
