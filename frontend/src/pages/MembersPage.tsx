@@ -20,6 +20,7 @@ import { Pagination } from '../components/ui/pagination'
 import { Input } from '../components/ui/input'
 import { Select } from '../components/ui/select'
 import { IconPencil, IconPlus, IconSearch, IconTrash } from '../components/icons'
+import { CsvToolbar } from '../components/csv-toolbar'
 
 type ActiveFilter = 'ALL' | 'true' | 'false'
 
@@ -129,6 +130,8 @@ export function MembersPage() {
             <option value="false">{t('members.filterInactive')}</option>
           </Select>
         </div>
+        {/* AM10: export/import CSV della tabella */}
+        <CsvToolbar table="members" importable />
         <Button onClick={() => setEditor({ mode: 'create' })}>
           <IconPlus size={14} /> {t('members.newMember')}
         </Button>

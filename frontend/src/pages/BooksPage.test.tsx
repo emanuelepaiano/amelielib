@@ -76,6 +76,9 @@ describe('BooksPage', () => {
     expect(await screen.findByText('Il nome della rosa')).toBeInTheDocument()
     const table = screen.getByRole('table')
     expect(screen.getByText('Umberto Eco')).toBeInTheDocument()
+    // AM10: toolbar export/import CSV
+    expect(screen.getByRole('button', { name: 'Esporta CSV' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Importa CSV' })).toBeInTheDocument()
     // 'Disponibile' compare anche come <option> del filtro: scopa alla tabella
     const inTable = (text: string) => within(table).getByText(text)
     expect(inTable('Disponibile')).toBeInTheDocument()

@@ -26,20 +26,17 @@ function onUnauthorized(path: string): void {
 }
 
 /**
- * Wrapper fetch tipizzato per l'API.
- * - JSON in/out; 204 → undefined.
- * - FE9: invia `Authorization: Bearer <token>` se c'è una sessione attiva;
- *   401 → sessione rimossa e redirect a `#/login`.
- * - Non 2xx → lancia ApiError con il `message` del body (o fallback).
+ * Fetch interno: sessione FE9 + gestione 401.
+ * - Per i body `FormData` NON imposta `Content-Type` (il browser genera il
+ *   boundary multipart); per gli altri body usa `application/json`.
  */
-export async function api<T>(path: string, init?: RequestInit): Promise<T> {
+async function request(path: string, init?: RequestInit): Promise<Response> {
   const session = getSession()
-  let res: Response
   try {
-    res = await fetch(path, {
+    return await fetch(path, {
       ...init,
       headers: {
-        'Content-Type': 'application/json',
+        ...(init?.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
         ...(session ? { Authorization: `Bearer ${session.token}` } : {}),
         ...(init?.headers ?? {})
       }
@@ -47,19 +44,50 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   } catch {
     throw new ApiError(0, translate(getStoredLang(), 'api.unreachable'))
   }
+}
 
+/** Corpo JSON d'errore `{message}` oppure null (nessun corpo JSON). */
+async function errorMessage(res: Response): Promise<string | undefined> {
+  try {
+    return ((await res.json()) as { message?: string }).message
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * Wrapper fetch tipizzato per l'API.
+ * - JSON in/out; 204 → undefined.
+ * - FE9: invia `Authorization: Bearer <token>` se c'è una sessione attiva;
+ *   401 → sessione rimossa e redirect a `#/login`.
+ * - Non 2xx → lancia ApiError con il `message` del body (o fallback).
+ */
+export async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await request(path, init)
   if (res.status === 204) return undefined as T
 
-  let data: { message?: string } | null = null
-  try {
-    data = (await res.json()) as { message?: string }
-  } catch {
-    // nessun corpo JSON: usiamo il fallback
-  }
-
+  const message = await errorMessage(res)
   if (!res.ok) {
     if (res.status === 401) onUnauthorized(path)
-    throw new ApiError(res.status, data?.message ?? translate(getStoredLang(), 'api.errorStatus', { status: res.status }))
+    throw new ApiError(res.status, message ?? translate(getStoredLang(), 'api.errorStatus', { status: res.status }))
   }
-  return data as T
+  try {
+    return (await res.json()) as T
+  } catch {
+    return null as T
+  }
+}
+
+/**
+ * AM10 (TAM10.2): GET che restituisce il corpo come testo (export CSV,
+ * `Content-Type: text/csv`). Stesse regole di `api()` (auth, 401, ApiError).
+ */
+export async function apiText(path: string): Promise<string> {
+  const res = await request(path)
+  const message = await errorMessage(res)
+  if (!res.ok) {
+    if (res.status === 401) onUnauthorized(path)
+    throw new ApiError(res.status, message ?? translate(getStoredLang(), 'api.errorStatus', { status: res.status }))
+  }
+  return res.text()
 }

@@ -117,6 +117,9 @@ describe('LoansPage', () => {
     expect(within(table).getAllByText('Restituito').length).toBeGreaterThanOrEqual(2)
     expect(within(table).getByText('Scaduto')).toBeInTheDocument()
     expect(screen.getByText('Luca Bianchi')).toBeInTheDocument()
+    // AM10: toolbar export CSV (solo export: l'import dei prestiti non è previsto)
+    expect(screen.getByRole('button', { name: 'Esporta CSV' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Importa CSV' })).not.toBeInTheDocument()
   })
 
   it('CERCA prestiti per libro o iscritto con debounce (parametro q)', async () => {
