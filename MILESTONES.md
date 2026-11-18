@@ -17,7 +17,7 @@ Fase v2.0 (pianificata S25):
 AM1 rename ──► AM2 ruoli/authz ──► AM3 multi-DB ──► AM4 impostazioni UI ──► AM5 backup+release v2.0.0
 
 Fase v2.1 (pianificata S42):
-AM6 descrizione+genere ──► AM7 posizioni ──► AM8 notifica posizione ──► AM9 dashboard ──► AM10 CSV ──► AM11 reset
+AM6 descrizione+genere ──► AM7 posizioni ──► AM8 notifica posizione ──► AM9 dashboard ──► AM10 CSV ──► AM11 reset ──► AM12 separatore CSV
 ```
 
 ---
@@ -485,7 +485,7 @@ AM6 descrizione+genere ──► AM7 posizioni ──► AM8 notifica posizione 
 
 ## Fase v2.1 — Nuove funzionalità (richieste a S42, 2026-11-17)
 
-> Stato: **in corso** (pianificata S42, dopo la chiusura di AM5 — tag `v2.0.0`): **AM6 chiusa (S44), AM7 chiusa (S45), AM8 chiusa (S46), AM9 chiusa (S47), AM10 chiusa (S50)**; resta AM11. Regime identico alle fasi precedenti: branch `features/implementazione_amX` staccato da `develop`, commit solo lì, merge in `develop` solo a criteri di accettazione verificati, `PROGRESS.md` aggiornato a fine sessione. Ordine proposto: **AM5 → AM6 → AM7 → AM8 → AM9 → AM10 → AM11** (AM8 dipende da AM7; AM10 dopo AM6/AM7 perché il CSV deve includere i nuovi campi; AM11 per ultima, essendo l'operazione più distruttiva). A chiusura della fase si propone il tag **`v2.1.0`**.
+> Stato: **in corso** (pianificata S42, dopo la chiusura di AM5 — tag `v2.0.0`): **AM6 chiusa (S44), AM7 chiusa (S45), AM8 chiusa (S46), AM9 chiusa (S47), AM10 chiusa (S50)**; restano AM11 e AM12. Regime identico alle fasi precedenti: branch `features/implementazione_amX` staccato da `develop`, commit solo lì, merge in `develop` solo a criteri di accettazione verificati, `PROGRESS.md` aggiornato a fine sessione. Ordine proposto: **AM5 → AM6 → AM7 → AM8 → AM9 → AM10 → AM11 → AM12** (AM8 dipende da AM7; AM10 dopo AM6/AM7 perché il CSV deve includere i nuovi campi; AM11 prima di AM12, essendo l'operazione più distruttiva; AM12 dipende da AM10). A chiusura della fase si propone il tag **`v2.1.0`**.
 >
 > **Decisioni di design per i punti 6 e 7 — CHIUSE in S42 con l'utente**: posizione **nullable senza record di default** (AM7); notifica al checkout via **pulsante "Localizza"** sulla riga del prestito (AM8). Ruoli CSV (AM10): export/import disponibili a tutti i ruoli autenticati.
 
@@ -635,7 +635,29 @@ Nota di contesto: `Book.genre` esiste già (entità, DTO, colonna e campo form i
 
 **Dipendenze**: AM5 (per ultima, a sistema stabile). **Stima**: 1 sessione.
 
-> **Totale fase v2.1: ~8 sessioni (AM6 1 + AM7 2 + AM8 1 + AM9 1 + AM10 2 + AM11 1), dopo la chiusura di AM5 (tag `v2.0.0`) → chiusura con il tag proposto `v2.1.0`.**
+### AM12 — Separatore CSV configurabile (impostazioni avanzate)
+
+**Obiettivo**: il carattere separatore di colonne dell'export/import CSV (oggi virgola hardcodata in `CsvService`) diventa configurabile dalle impostazioni avanzate, così da importare/esportare CSV con un separatore diverso (es. `;`, comune in Excel e nelle localizzazioni).
+
+**Decisioni di design (da validare in apertura di milestone)**:
+- Nuovo campo `csvDelimiter` in `GET/PUT /api/admin/advanced`: carattere singolo, esclusi `"` e spazi/a capo (il quoting RFC-4180 resta basato su `"`); default `,` (backward-compatibile: senza il campo l'export non cambia).
+- `CsvService` usa il separatore dalle avanzate sia per l'**export** (writer) sia per l'**import** (parser) → il round-trip export→import resta sempre coerente dentro la stessa app.
+- Nessun cambio di `Content-Type`, BOM, nomi di allegato o regole di validazione dell'import; le colonne restano canoniche.
+- UI (tab Avanzate, solo Admin): campo separatore CSV (input carattere singolo o select `,`/`;`/tab); i18n it/en; tipi rigenerati da `/v3/api-docs`.
+- PUT: `csvDelimiter` opzionale (assente → invariato, stesso pattern di `active`/campi utente).
+
+- [ ] **TAM12.1** (backend): `csvDelimiter` in `AdvancedSettings` (default `,`) + validazione (1 carattere, ≠ `"`/whitespace); `CsvService` export/import usano il valore delle avanzate; `@Operation` springdoc + README
+- [ ] **TAM12.2** (frontend): tab Avanzate — campo separatore CSV (validazione client carattere singolo), i18n it/en, tipi rigenerati
+- [ ] **TAM12.3**: test (backend: PUT avanzate con `;` → 200, export con `;`, import di file `;` funzionante, delimitatore invalido → 400, default `,` quando assente; frontend: campo nella tab Avanzate) + doc
+
+**Criteri di accettazione**
+- [ ] `PUT /api/admin/advanced` con `csvDelimiter` valida (e con o senza `loanDays`) → 200; separatore invalido → 400
+- [ ] Con `csvDelimiter=";"`: gli export CSV usano `;` e l'import di un file `;` funziona (atomico, stesse regole); senza campo il formato resta virgola (esportazioni esistenti invariate)
+- [ ] `mvn verify` + `npm test` + build verdi
+
+**Dipendenze**: AM10. **Stima**: 1 sessione.
+
+> **Totale fase v2.1: ~9 sessioni (AM6 1 + AM7 2 + AM8 1 + AM9 1 + AM10 2 + AM11 1 + AM12 1), dopo la chiusura di AM5 (tag `v2.0.0`) → chiusura con il tag proposto `v2.1.0`.**
 
 ---
 
@@ -670,12 +692,13 @@ Nota di contesto: `Book.genre` esiste già (entità, DTO, colonna e campo form i
 | AM7 Posizioni libri ✅ | — | 2 sessioni | entità `Location` 1-a-molti + `Book.locationId` |
 | AM8 Notifica posizione al checkout ✅ | — | 1 sessione | `locationName` in `LoanResponse` + pulsante "Localizza" |
 | AM9 Dashboard scorciatoie ✅ | — | 1 sessione | card/pannelli cliccabili → filtri via URL params |
-| AM10 Export/Import CSV ⏳ | — | 2 sessioni | export 3 tabelle + import CSV libri/iscritti |
+| AM10 Export/Import CSV ✅ | — | 2 sessioni | export 3 tabelle + import CSV libri/iscritti |
 | AM11 Reset database ⏳ | — | 1 sessione | `POST /api/admin/reset` + zona a rischio UI |
+| AM12 Separatore CSV (avanzate) ⏳ | — | 1 sessione | `csvDelimiter` via `/api/admin/advanced` (writer + parser) |
 
 **Totale: 6-9 sessioni (M0–M5, chiuse) + 5 sessioni per la fase Frontend (S13–S17, completata) + ~8-9 sessioni per la fase v1.1 (FE6–FE10, pianificata in S18) → chiusura con tag `v1.1.0`.**
 
-**Fase v2.0: COMPLETATA (tag `v2.0.0` su `develop`). Fase v2.1 (AM6–AM11, pianificata S42): in corso — AM6 (S44), AM7 (S45), AM8 (S46), AM9 (S47) e AM10 (S50) chiuse; resta AM11 → chiusura con il tag proposto `v2.1.0`.**
+**Fase v2.0: COMPLETATA (tag `v2.0.0` su `develop`). Fase v2.1 (AM6–AM12, pianificata S42, AM12 pianificata S53): in corso — AM6 (S44), AM7 (S45), AM8 (S46), AM9 (S47) e AM10 (S50) chiuse; restano AM11 e AM12 → chiusura con il tag proposto `v2.1.0`.**
 
 ### Regole operative
 - Una sessione = un massimo di 2 task; mai saltare milestone (le dipendenze sono reali: il test di M3 presuppone gli enum di M1).
