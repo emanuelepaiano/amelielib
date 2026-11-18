@@ -606,6 +606,8 @@ function DatabaseTab() {
 /**
  * TAM4.3: tab **Avanzate** — durata predefinita del prestito in giorni
  * (`PUT /api/admin/advanced`). Si applica ai check-out senza scadenza esplicita.
+ * AM12 (TAM12.2): + separatore di colonne CSV (`csvDelimiter`), usato da
+ * export e import CSV.
  */
 function AdvancedTab() {
   const { t } = useI18n()
@@ -615,12 +617,14 @@ function AdvancedTab() {
   useForbiddenRedirect(isError, error)
 
   const [days, setDays] = useState('')
+  const [delimiter, setDelimiter] = useState(',')
   const loaded = useRef(false)
 
   useEffect(() => {
     if (!data || loaded.current) return
     loaded.current = true
     setDays(String(data.loanDays ?? 14))
+    setDelimiter(data.csvDelimiter ?? ',')
   }, [data])
 
   function submit() {
@@ -629,7 +633,11 @@ function AdvancedTab() {
       toast(t('settings.adv.missingTitle'), t('settings.adv.missingMsg'), 'error')
       return
     }
-    save.mutate({ loanDays: n }, {
+    if (delimiter.length !== 1 || delimiter === '"' || /\s/.test(delimiter)) {
+      toast(t('settings.adv.missingTitle'), t('settings.adv.delimiterMsg'), 'error')
+      return
+    }
+    save.mutate({ loanDays: n, csvDelimiter: delimiter }, {
       onSuccess: () => toast(t('settings.adv.savedToast'), t('settings.adv.savedMsg')),
       onError: e => toast(t('common.error'), e instanceof ApiError ? e.message : errMsg(e, t('common.unexpected')), 'error')
     })
@@ -650,6 +658,16 @@ function AdvancedTab() {
             onChange={e => setDays(e.target.value)}
             aria-label={t('settings.adv.loanDays')}
           />
+        </Field>
+        <Field label={t('settings.adv.csvDelimiter')} hint={t('settings.adv.csvDelimiterHint')}>
+          <Select
+            value={delimiter}
+            onChange={e => setDelimiter(e.target.value)}
+            aria-label={t('settings.adv.csvDelimiter')}
+          >
+            <option value=",">{t('settings.adv.delim.comma')}</option>
+            <option value=";">{t('settings.adv.delim.semicolon')}</option>
+          </Select>
         </Field>
         <Button disabled={save.isPending} onClick={submit}>
           {t('settings.adv.save')}
