@@ -44,7 +44,11 @@ class BookRepositoryTest {
         return (root, query, cb) -> {
             List<Predicate> predicates = new java.util.ArrayList<>();
             if (title != null && !title.isBlank()) {
-                predicates.add(cb.like(cb.lower(root.get("title")), "%" + title.trim().toLowerCase() + "%"));
+                // S48: la ricerca titolo cerca anche nella descrizione
+                String like = "%" + title.trim().toLowerCase() + "%";
+                predicates.add(cb.or(
+                        cb.like(cb.lower(root.get("title")), like),
+                        cb.like(cb.lower(root.get("description")), like)));
             }
             if (language != null && !language.isBlank()) {
                 predicates.add(cb.like(cb.lower(root.get("language")), "%" + language.trim().toLowerCase() + "%"));
@@ -179,6 +183,36 @@ class BookRepositoryTest {
         assertThat(page0.getTotalElements()).isEqualTo(12);
         assertThat(page0.getContent()).hasSize(10);
         assertThat(page1.getContent()).hasSize(2);
+    }
+
+    // ---- S48: la ricerca per titolo cerca anche nella descrizione ------------------
+
+    private Book saveBookWithDescription(String title, String description, BookStatus status) {
+        Book book = new Book(title, "Autore", "isbn", LocalDate.now(), "Fantasy", status);
+        book.setDescription(description);
+        return bookRepository.save(book);
+    }
+
+    @Test
+    void findAll_conTitoloCercaAncheNellaDescrizione() {
+        saveBookWithDescription("Un certo giorno", "Storia ambientata nel deserto di Arrakis.", BookStatus.AVAILABLE);
+        saveBook("Dune", BookStatus.AVAILABLE);
+
+        // "arrakis" compare solo nella descrizione
+        Page<Book> page = bookRepository.findAll(spec("arrakis", null, null, null), PageRequest.of(0, 10));
+
+        assertThat(page.getTotalElements()).isEqualTo(1);
+        assertThat(page.getContent().get(0).getTitle()).isEqualTo("Un certo giorno");
+    }
+
+    @Test
+    void findAll_conTitoloNellaDescrizione_insensibileAlCase() {
+        saveBookWithDescription("Un certo giorno", "Storia ambientata nel Deserto di Arrakis.", BookStatus.AVAILABLE);
+
+        Page<Book> page = bookRepository.findAll(spec("DESErto", null, null, null), PageRequest.of(0, 10));
+
+        assertThat(page.getTotalElements()).isEqualTo(1);
+        assertThat(page.getContent().get(0).getTitle()).isEqualTo("Un certo giorno");
     }
 
     // ---- AM7 (TAM7.3): conteggio libri per posizione (guard delete) -------------

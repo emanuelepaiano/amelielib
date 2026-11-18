@@ -85,9 +85,12 @@ public class BookService {
                                                     BookStatus status, Long locationId) {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
+            // S48: la ricerca titolo cerca anche nella descrizione (sottoset case-insensitive)
             if (title != null && !title.isBlank()) {
-                predicates.add(cb.like(cb.lower(root.get("title")),
-                        "%" + title.trim().toLowerCase() + "%"));
+                String like = "%" + title.trim().toLowerCase() + "%";
+                predicates.add(cb.or(
+                        cb.like(cb.lower(root.get("title")), like),
+                        cb.like(cb.lower(root.get("description")), like)));
             }
             // FE8: sottoset case-insensitive, stesso pattern del filtro title
             if (language != null && !language.isBlank()) {

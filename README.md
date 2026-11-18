@@ -58,7 +58,7 @@ campo o direzione non valida → 400.
 
 | Metodo | Path | Note |
 |---|---|---|
-| GET | `/api/books` | filtri: `title`, `language`, `genre` (sottoset, case-insensitive), `status`, `locationId` (ID esatto della posizione, AM7); ordine: `sort` (campi `title, author, publishedDate, genre, status`); paginato; arricchito: `locationId`, `locationName` (display composto, AM7) |
+| GET | `/api/books` | filtri: `title` (sottoset, case-insensitive — cerca anche nella `description` del libro), `language`, `genre` (sottoset, case-insensitive), `status`, `locationId` (ID esatto della posizione, AM7); ordine: `sort` (campi `title, author, publishedDate, genre, status`); paginato; arricchito: `locationId`, `locationName` (display composto, AM7) |
 | GET | `/api/books/{id}` | 404 se assente |
 | POST | `/api/books` | 201; `title`/`author` obbligatori; `copies` opzionale (≥ 1, default 1, FE7); `language` opzionale (es. "Italiano", FE8); `description` opzionale (riassunto/recensione, max 4000 caratteri, AM6); `locationId` opzionale (posizione esistente, **400 se assente dal DB**, AM7) |
 | PUT | `/api/books/{id}` | 404 se assente |
@@ -71,8 +71,8 @@ campo o direzione non valida → 400.
 | GET | `/api/members` | filtri: `firstName`, `lastName` (sottoset), `active`; ordine: `sort` (campi `firstName, lastName, registrationDate, active`); paginato |
 | GET | `/api/members/{id}` | 404 se assente |
 | GET | `/api/members/{id}/loans` | lista (non paginata) dei prestiti dell'iscritto |
-| POST | `/api/members` | 201; `firstName`/`lastName`/`email` (valida) obbligatori; default `active=true`, `registrationDate`=oggi |
-| PUT | `/api/members/{id}` | 404 se assente |
+| POST | `/api/members` | 201; `firstName`/`lastName`/`email` (valida) obbligatori; `street`/`zipCode`/`city`/`province` opzionali (indirizzo di domicilio); default `active=true`, `registrationDate`=oggi |
+| PUT | `/api/members/{id}` | 404 se assente; aggiorna nome/cognome/email/telefono e l'indirizzo di domicilio (opzionale, assente → svuotato); `active` opzionale per attivare/disattivare l'iscritto (assente → invariato) |
 | DELETE | `/api/members/{id}` | 204; 404 se assente; **400 se ha prestiti PENDING** |
 
 ### Prestiti
@@ -224,6 +224,10 @@ curl -X POST localhost:8080/api/books -H 'Content-Type: application/json' \
 curl -X POST localhost:8080/api/members -H 'Content-Type: application/json' \
   -d '{"firstName":"Mario","lastName":"Rossi","email":"mario@example.com"}'
 
+# Crea un iscritto con indirizzo di domicilio (opzionale) e stato inattivo
+curl -X POST localhost:8080/api/members -H 'Content-Type: application/json' \
+  -d '{"firstName":"Anna","lastName":"Neri","email":"anna@example.com","street":"Via Torino 5","zipCode":"10100","city":"Torino","province":"TO","active":false}'
+
 # Check-out (libro 1, iscritto 1)
 curl -X POST localhost:8080/api/loans -H 'Content-Type: application/json' -d '{"bookId":1,"memberId":1}'
 
@@ -247,6 +251,9 @@ curl 'localhost:8080/api/books?language=ita'
 
 # Libri di un genere (sottoset, case-insensitive) — AM6
 curl 'localhost:8080/api/books?genre=fant'
+
+# Cerca i libri per titolo o descrizione (sottoset, case-insensitive)
+curl 'localhost:8080/api/books?title=zanzibar'
 
 # Crea una posizione e assegna un libro (AM7)
 curl -X POST localhost:8080/api/locations -H 'Content-Type: application/json' \
@@ -312,7 +319,7 @@ curl -X POST localhost:8080/api/admin/backup/import -H "Authorization: Bearer <t
 ## Test
 
 ```bash
-mvn test        # 246 test: unit (Mockito), slice (@DataJpaTest), integrazione (@SpringBootTest + MockMvc)
+mvn test        # 253 test: unit (Mockito), slice (@DataJpaTest), integrazione (@SpringBootTest + MockMvc)
 mvn verify      # aggiunge il report JaCoCo e il check ≥ 80% line coverage sui service
 ```
 
