@@ -10,6 +10,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -21,6 +22,7 @@ import java.nio.file.Path;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -74,7 +76,102 @@ class AdvancedApiIntegrationTest {
         mockMvc.perform(get("/api/admin/advanced")
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.loanDays").value(14));
+                .andExpect(jsonPath("$.loanDays").value(14))
+                .andExpect(jsonPath("$.csvDelimiter").value(","));
+    }
+
+    // TAM12.1: separatore salvato → export e import lo usano (poi si ripristina il default)
+    @Test
+    void adminSalvaCsvDelimiter_200EExportImportLoUsano() throws Exception {
+        Files.deleteIfExists(Path.of(advancedFile));
+        String token = login("admin", "admin");
+
+        mockMvc.perform(put("/api/admin/advanced")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"loanDays\":21,\"csvDelimiter\":\";\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.loanDays").value(21))
+                .andExpect(jsonPath("$.csvDelimiter").value(";"));
+
+        // L'export usa il separatore configurato (creo un libro: il DB può essere vuoto)
+        String title = "AM12-" + System.nanoTime();
+        mockMvc.perform(post("/api/books")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"" + title + "\",\"author\":\"Eco, U.\"}"))
+                .andExpect(status().isCreated());
+
+        MvcResult export = mockMvc.perform(get("/api/export/books")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andReturn();
+        String csv = export.getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(csv).startsWith("\uFEFF");
+        assertThat(csv).contains("title;author;isbn;publishedDate;genre;language;copies;status;description;location\n");
+        assertThat(csv).contains(title + ";");
+
+        // L'import di un file a punto e virgola funziona
+        MvcResult importResult = mockMvc.perform(multipart("/api/import/books")
+                        .file(new MockMultipartFile("file", "books.csv", "text/csv",
+                                ("title;author;isbn;publishedDate;genre;language;copies;status;description;location\n"
+                                        + "Riga AM12;Autore AM12;;;;;;;;").getBytes(StandardCharsets.UTF_8)))
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode imported = MAPPER.readTree(importResult.getResponse().getContentAsString(StandardCharsets.UTF_8));
+        assertThat(imported.get("imported").asInt()).isEqualTo(1);
+
+        // Ripristina il default: gli altri test non sono influenzati
+        mockMvc.perform(put("/api/admin/advanced")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"loanDays\":14,\"csvDelimiter\":\",\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.csvDelimiter").value(","));
+    }
+
+    // TAM12.1: separatore non valido (virgoletta, >1 carattere, spazio) → 400
+    @Test
+    void adminSalvaCsvDelimiterNonValido_400() throws Exception {
+        String token = login("admin", "admin");
+        for (String invalid : new String[]{"\"", "xy", " "}) {
+            mockMvc.perform(put("/api/admin/advanced")
+                            .header("Authorization", "Bearer " + token)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"loanDays\":21,\"csvDelimiter\":\"" + invalid + "\"}"))
+                    .andExpect(status().isBadRequest());
+        }
+    }
+
+    // TAM12.1: csvDelimiter assente nel PUT → mantiene il valore corrente
+    @Test
+    void adminSalvaSenzaCsvDelimiter_mantieneIlPrecedente() throws Exception {
+        Files.deleteIfExists(Path.of(advancedFile));
+        String token = login("admin", "admin");
+
+        mockMvc.perform(put("/api/admin/advanced")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"loanDays\":21,\"csvDelimiter\":\";\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.csvDelimiter").value(";"));
+
+        mockMvc.perform(put("/api/admin/advanced")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"loanDays\":30}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.loanDays").value(30))
+                .andExpect(jsonPath("$.csvDelimiter").value(";"));
+
+        // Ripristina il default
+        mockMvc.perform(put("/api/admin/advanced")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"loanDays\":14,\"csvDelimiter\":\",\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.csvDelimiter").value(","));
     }
 
     // TAM4.3: save → 200, GET successivo restituisce il nuovo valore,

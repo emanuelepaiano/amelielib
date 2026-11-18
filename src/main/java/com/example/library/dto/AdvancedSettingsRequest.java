@@ -7,8 +7,12 @@ import jakarta.validation.constraints.NotNull;
  * AM4 (TAM4.3): richiesta di aggiornamento delle impostazioni avanzate.
  * `loanDays` = durata predefinita del prestito in giorni (≥ 1): si applica
  * ai nuovi check-out senza `dueDate` esplicita.
+ * AM12 (TAM12.1): `csvDelimiter` = carattere separatore di colonne dei CSV
+ * (opzionale: assente → invariato; deve essere un singolo carattere diverso
+ * da virgoletta e da spazi/a capo, validato dal service).
  */
 public record AdvancedSettingsRequest(
         @NotNull @Min(1)
-        Integer loanDays) {
+        Integer loanDays,
+        String csvDelimiter) {
 }

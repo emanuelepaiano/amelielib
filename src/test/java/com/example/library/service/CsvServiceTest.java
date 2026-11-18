@@ -34,7 +34,8 @@ import static org.mockito.Mockito.when;
 
 /**
  * AM10 (TAM10.1): export CSV (header, BOM, escaping) e import atomico
- * (validazione riga per riga, default, posizione, errori con numero riga).
+ * (validazione riga per riga, default, posizione, errori con numero riga);
+ * AM12 (TAM12.1): separatore di colonne configurabile (default virgola).
  */
 class CsvServiceTest {
 
@@ -55,7 +56,13 @@ class CsvServiceTest {
         memberRepository = mock(MemberRepository.class);
         loanRepository = mock(LoanRepository.class);
         locationRepository = mock(LocationRepository.class);
-        service = new CsvService(bookRepository, memberRepository, loanRepository, locationRepository);
+        service = new CsvService(bookRepository, memberRepository, loanRepository, locationRepository, () -> ",");
+    }
+
+    /** Servizio con un separatore CSV configurato (AM12). */
+    private CsvService serviceWith(String separator) {
+        return new CsvService(bookRepository, memberRepository, loanRepository, locationRepository,
+                () -> separator);
     }
 
     private Location location(long id, String name, String corridor) {
@@ -103,7 +110,7 @@ class CsvServiceTest {
         // Senza virgole/virgolette: il campo non va racchiuso tra virgolette (RFC-4180)
         assertThat(body).contains("con molti complotti\",Corridoio A · Scaffale 3");
         // Round-trip: il parsing ricompone le righe (anche i campi multi-riga)
-        List<List<String>> rows = CsvService.parse(body);
+        List<List<String>> rows = CsvService.parse(body, ",");
         assertThat(rows).hasSize(3);
         assertThat(rows.get(2).get(8)).isEqualTo(b2.getDescription());
     }
@@ -124,7 +131,7 @@ class CsvServiceTest {
         m2.setActive(false);
         when(memberRepository.findAll()).thenReturn(List.of(m1, m2));
 
-        List<List<String>> rows = CsvService.parse(service.exportMembers().substring(1));
+        List<List<String>> rows = CsvService.parse(service.exportMembers().substring(1), ",");
 
         assertThat(rows.get(0)).isEqualTo(CsvService.MEMBER_COLUMNS);
         assertThat(rows.get(1)).containsExactly("Maria", "Rossi", "m@example.com", "true", "2024-01-15");
@@ -141,7 +148,7 @@ class CsvServiceTest {
         l2.setStatus(LoanStatus.RETURNED);
         when(loanRepository.findAll()).thenReturn(List.of(l, l2));
 
-        List<List<String>> rows = CsvService.parse(service.exportLoans().substring(1));
+        List<List<String>> rows = CsvService.parse(service.exportLoans().substring(1), ",");
 
         assertThat(rows.get(0)).isEqualTo(CsvService.LOAN_COLUMNS);
         assertThat(rows.get(1)).containsExactly("3", "4", "2026-11-01", "2026-11-15", "", "PENDING");
@@ -369,11 +376,89 @@ class CsvServiceTest {
 
     @Test
     void parse_gestisceCitazioniVirgoletteEaCapoNeiCampi() {
-        List<List<String>> rows = CsvService.parse("a,b\n\"c,d\",\"e\"\"f\"\ng");
+        List<List<String>> rows = CsvService.parse("a,b\n\"c,d\",\"e\"\"f\"\ng", ",");
 
         assertThat(rows).hasSize(3);
         assertThat(rows.get(1)).containsExactly("c,d", "e\"f");
         assertThat(rows.get(2)).containsExactly("g");
-        assertThat(CsvService.parse("")).isEmpty();
+        assertThat(CsvService.parse("", ",")).isEmpty();
+    }
+
+    // --- AM12: separatore configurabile ---
+
+    @Test
+    void exportBooks_conPuntoEVirgola_usaIlSeparatoreConfigurato() {
+        Book b1 = new Book("Il Nome della Rosa", "Umberto Eco", "978-88-04",
+                LocalDate.of(1980, 10, 4), "Romanzo", BookStatus.AVAILABLE);
+        b1.setId(1L);
+        when(bookRepository.findAll()).thenReturn(List.of(b1));
+
+        String csv = serviceWith(";").exportBooks();
+
+        String body = csv.substring(1);
+        assertThat(body).startsWith("title;author;isbn;publishedDate;genre;language;copies;status;description;location\n");
+        assertThat(body).contains("Il Nome della Rosa;Umberto Eco;978-88-04;1980-10-04;Romanzo;;1;AVAILABLE;;");
+    }
+
+    @Test
+    void exportBooks_conPuntoEVirgola_racchiudeICampiCheLoContengono() {
+        Book b1 = new Book("Vol. 1; Vol. 2", "Eco, U.", null, null, "Romanzo", BookStatus.AVAILABLE);
+        b1.setId(1L);
+        when(bookRepository.findAll()).thenReturn(List.of(b1));
+
+        String csv = serviceWith(";").exportBooks();
+
+        // Il campo col separatore va tra virgolette; con separatore `;` la virgola da sola NON è più trigger
+        assertThat(csv).contains("\"Vol. 1; Vol. 2\"");
+        assertThat(csv).contains("\"Vol. 1; Vol. 2\";Eco, U.;");
+    }
+
+    @Test
+    void importBooks_conPuntoEVirgola_importa() {
+        CsvService semi = serviceWith(";");
+        String content = "title;author;isbn;publishedDate;genre;language;copies;status;description;location\n"
+                + "Dune;Herbert;978-3;;Sci-fi;English;2;AVAILABLE;;\n";
+
+        CsvImportResponse r = semi.importBooks(csv(content));
+
+        assertThat(r.imported()).isEqualTo(1);
+        ArgumentCaptor<Book> captor = ArgumentCaptor.forClass(Book.class);
+        verify(bookRepository).save(captor.capture());
+        Book b = captor.getValue();
+        assertThat(b.getAuthor()).isEqualTo("Herbert");
+        assertThat(b.getGenre()).isEqualTo("Sci-fi");
+        assertThat(b.getCopies()).isEqualTo(2);
+        assertThat(b.getStatus()).isEqualTo(BookStatus.AVAILABLE);
+    }
+
+    @Test
+    void exportImport_roundTripConPuntoEVirgola() {
+        Book original = new Book("Oroverde", "Adichie; Nnedi", null, LocalDate.of(2022, 5, 12),
+                "Fantascienza", BookStatus.CHECKED_OUT);
+        original.setCopies(2);
+        original.setDescription("Un monastero; \"misteri\" e un omicidio\ncon molti complotti");
+        when(bookRepository.findAll()).thenReturn(List.of(original));
+        when(locationRepository.findAll()).thenReturn(List.of());
+
+        CsvService semi = serviceWith(";");
+        CsvImportResponse r = semi.importBooks(csv(semi.exportBooks().substring(1)));
+
+        assertThat(r.imported()).isEqualTo(1);
+        ArgumentCaptor<Book> captor = ArgumentCaptor.forClass(Book.class);
+        verify(bookRepository).save(captor.capture());
+        Book imported = captor.getValue();
+        assertThat(imported.getAuthor()).isEqualTo("Adichie; Nnedi");
+        assertThat(imported.getDescription()).isEqualTo(original.getDescription());
+        assertThat(imported.getCopies()).isEqualTo(2);
+        assertThat(imported.getStatus()).isEqualTo(BookStatus.CHECKED_OUT);
+    }
+
+    @Test
+    void parse_conPuntoEVirgola_sparaLeColonne() {
+        List<List<String>> rows = CsvService.parse("a;b\n\"c;d\";\"e\"\"f\"\ng", ";");
+
+        assertThat(rows).hasSize(3);
+        assertThat(rows.get(1)).containsExactly("c;d", "e\"f");
+        assertThat(rows.get(2)).containsExactly("g");
     }
 }

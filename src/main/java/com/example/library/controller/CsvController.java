@@ -44,7 +44,7 @@ public class CsvController {
             description = "CSV UTF-8 con BOM, tutte le righe (no paginazione), ordinate per ID. "
                     + "Colonne: title, author, isbn, publishedDate, genre, language, copies, status, "
                     + "description, location — `location` è il display composto della posizione "
-                    + "(vuoto se il libro non ce l'ha).")
+                    + "(vuoto se il libro non ce l'ha). Separatore di colonne configurabile nelle impostazioni avanzate (default virgola).")
     @ApiResponse(responseCode = "200", description = "CSV",
             content = @Content(mediaType = "text/csv", schema = @Schema(type = "string")))
     public ResponseEntity<String> exportBooks() {
@@ -54,7 +54,8 @@ public class CsvController {
     @GetMapping("/export/members")
     @Operation(summary = "Esporta tutti gli iscritti in CSV",
             description = "CSV UTF-8 con BOM, tutte le righe (no paginazione), ordinate per ID. "
-                    + "Colonne: firstName, lastName, email, active, registrationDate.")
+                    + "Colonne: firstName, lastName, email, active, registrationDate. "
+                    + "Separatore di colonne configurabile nelle impostazioni avanzate (default virgola).")
     @ApiResponse(responseCode = "200", description = "CSV",
             content = @Content(mediaType = "text/csv", schema = @Schema(type = "string")))
     public ResponseEntity<String> exportMembers() {
