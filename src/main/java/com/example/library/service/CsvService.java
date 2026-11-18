@@ -32,6 +32,9 @@ import java.util.stream.Collectors;
 
 /**
  * AM10 (TAM10.1): export/import CSV delle tabelle libri/iscritti/prestiti.
+ * AM12 (TAM12.1): il carattere separatore di colonne è configurabile nelle
+ * impostazioni avanzate (default virgola) — export e import lo usano
+ * entrambi, così il round-trip export→import resta coerente.
  *
  * <p>Export: CSV UTF-8 <b>con BOM</b> (compatibilità Excel con gli accenti),
  * tutte le righe (no paginazione), ordinate per ID. Le colonne usano nomi
@@ -78,13 +81,16 @@ public class CsvService {
     private final MemberRepository memberRepository;
     private final LoanRepository loanRepository;
     private final LocationRepository locationRepository;
+    private final CsvConfigProvider csvConfig;
 
     public CsvService(BookRepository bookRepository, MemberRepository memberRepository,
-                      LoanRepository loanRepository, LocationRepository locationRepository) {
+                      LoanRepository loanRepository, LocationRepository locationRepository,
+                      CsvConfigProvider csvConfig) {
         this.bookRepository = bookRepository;
         this.memberRepository = memberRepository;
         this.loanRepository = loanRepository;
         this.locationRepository = locationRepository;
+        this.csvConfig = csvConfig;
     }
 
     // --- Export ---
@@ -97,16 +103,17 @@ public class CsvService {
         Map<Long, String> locations = locationDisplayNames(books.stream()
                 .map(Book::getLocationId).filter(Objects::nonNull).distinct().toList());
 
+        String separator = csvConfig.csvDelimiter();
         List<String> lines = new ArrayList<>();
-        lines.add(header(BOOK_COLUMNS));
+        lines.add(header(BOOK_COLUMNS, separator));
         for (Book b : books) {
-            lines.add(String.join(",", new String[]{
-                    escape(b.getTitle()), escape(b.getAuthor()), escape(b.getIsbn()),
-                    date(b.getPublishedDate()), escape(b.getGenre()), escape(b.getLanguage()),
+            lines.add(String.join(separator, new String[]{
+                    escape(b.getTitle(), separator), escape(b.getAuthor(), separator), escape(b.getIsbn(), separator),
+                    date(b.getPublishedDate()), escape(b.getGenre(), separator), escape(b.getLanguage(), separator),
                     String.valueOf(b.copiesOrOne()),
-                    escape(b.getStatus() == null ? null : b.getStatus().name()),
-                    escape(b.getDescription()),
-                    escape(b.getLocationId() == null ? null : locations.get(b.getLocationId()))
+                    escape(b.getStatus() == null ? null : b.getStatus().name(), separator),
+                    escape(b.getDescription(), separator),
+                    escape(b.getLocationId() == null ? null : locations.get(b.getLocationId()), separator)
             }));
         }
         return BOM + String.join("\n", lines);
@@ -118,11 +125,12 @@ public class CsvService {
                 .sorted(Comparator.comparing(Member::getId))
                 .toList();
 
+        String separator = csvConfig.csvDelimiter();
         List<String> lines = new ArrayList<>();
-        lines.add(header(MEMBER_COLUMNS));
+        lines.add(header(MEMBER_COLUMNS, separator));
         for (Member m : members) {
-            lines.add(String.join(",", new String[]{
-                    escape(m.getFirstName()), escape(m.getLastName()), escape(m.getEmail()),
+            lines.add(String.join(separator, new String[]{
+                    escape(m.getFirstName(), separator), escape(m.getLastName(), separator), escape(m.getEmail(), separator),
                     String.valueOf(m.isActive()), date(m.getRegistrationDate())
             }));
         }
@@ -135,13 +143,14 @@ public class CsvService {
                 .sorted(Comparator.comparing(Loan::getId))
                 .toList();
 
+        String separator = csvConfig.csvDelimiter();
         List<String> lines = new ArrayList<>();
-        lines.add(header(LOAN_COLUMNS));
+        lines.add(header(LOAN_COLUMNS, separator));
         for (Loan l : loans) {
-            lines.add(String.join(",", new String[]{
+            lines.add(String.join(separator, new String[]{
                     String.valueOf(l.getBookId()), String.valueOf(l.getMemberId()),
                     date(l.getCheckoutDate()), date(l.getDueDate()), date(l.getReturnDate()),
-                    escape(l.getStatus() == null ? null : l.getStatus().name())
+                    escape(l.getStatus() == null ? null : l.getStatus().name(), separator)
             }));
         }
         return BOM + String.join("\n", lines);
@@ -361,15 +370,16 @@ public class CsvService {
         if (text.startsWith(BOM)) {
             text = text.substring(1);
         }
-        return parse(text);
+        return parse(text, csvConfig.csvDelimiter());
     }
 
     /**
-     * Parsing RFC-4180 (sottosetto): campi separati da virgola, i campi tra
-     * virgolette possono contenere virgole/virgolette (raddoppiate) e
-     * a capo; le terminazioni CRLF e LF sono equivalenti.
+     * Parsing RFC-4180 (sottosetto): campi separati dal separatore
+     * configurato (default virgola), i campi tra virgolette possono
+     * contenere separatore/virgolette (raddoppiate) e a capo; le terminazioni
+     * CRLF e LF sono equivalenti.
      */
-    static List<List<String>> parse(String text) {
+    static List<List<String>> parse(String text, String separator) {
         List<List<String>> rows = new ArrayList<>();
         List<String> current = new ArrayList<>();
         StringBuilder field = new StringBuilder();
@@ -389,7 +399,7 @@ public class CsvService {
                 }
             } else if (c == '"' && field.length() == 0) {
                 inQuotes = true;
-            } else if (c == ',') {
+            } else if (c == separator.charAt(0)) {
                 current.add(field.toString());
                 field.setLength(0);
             } else if (c == '\n' || c == '\r') {
@@ -420,12 +430,12 @@ public class CsvService {
                 .collect(Collectors.toMap(Location::getId, Location::displayName));
     }
 
-    /** Escaping CSV: il campo viene racchiuso tra virgolette se contiene virgola, virgoletta o a capo. */
-    static String escape(String value) {
+    /** Escaping CSV: il campo viene racchiuso tra virgolette se contiene il separatore, virgoletta o a capo. */
+    static String escape(String value, String separator) {
         if (value == null) {
             return "";
         }
-        if (value.indexOf(',') >= 0 || value.indexOf('"') >= 0
+        if (value.indexOf(separator) >= 0 || value.indexOf('"') >= 0
                 || value.indexOf('\n') >= 0 || value.indexOf('\r') >= 0) {
             return '"' + value.replace("\"", "\"\"") + '"';
         }
@@ -453,8 +463,8 @@ public class CsvService {
     }
 
     /** Intestazione (già escape, i nomi canonici non hanno caratteri speciali). */
-    private static String header(List<String> columns) {
-        return String.join(",", columns);
+    private static String header(List<String> columns, String separator) {
+        return String.join(separator, columns);
     }
 
     /** Campo della riga: indice dall'intestazione; vuoto/assente → null (già trimmato). */

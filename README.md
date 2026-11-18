@@ -135,8 +135,8 @@ CRUD delle posizioni dei libri (scaffali/corridoi); disponibile a entrambi i ruo
 
 | Metodo | Path | Note |
 |---|---|---|
-| GET | `/api/admin/advanced` | impostazioni avanzate correnti: `loanDays` (durata predefinita del prestito in giorni, default 14) |
-| PUT | `/api/admin/advanced` | body `loanDays` (≥ 1); il nuovo valore è attivo per i check-out **senza `dueDate` esplicita**; salvato in `data/amelilib-advanced.json` (fuori dal DB di business) |
+| GET | `/api/admin/advanced` | impostazioni avanzate correnti: `loanDays` (durata predefinita del prestito in giorni, default 14), `csvDelimiter` (separatore di colonne dei CSV, default `,`) |
+| PUT | `/api/admin/advanced` | body `loanDays` (≥ 1) + `csvDelimiter` opzionale (carattere singolo, diverso da `"` e da spazi/a capo; assente → invariato); i nuovi valori sono attivi per i check-out **senza `dueDate` esplicita** e per l'export/import CSV; salvato in `data/amelilib-advanced.json` (fuori dal DB di business) |
 
 ### Backup (AM5, solo Administrator)
 
@@ -159,10 +159,13 @@ Flusso di migrazione tra database (con AM3): esporta il backup → cambia l'engi
 | POST | `/api/import/members` | import CSV degli iscritti — stesse regole atomiche. `firstName`, `lastName` e `email` obbligatorie (email validata); `active` true/false case-insensitive (vuoto → true); `registrationDate` ISO-8601 (vuoto → oggi); le colonne extra sono ignorate |
 
 I nomi delle colonne sono **canonici in inglese, stabili e non tradotti** (il round-trip
-export → import è identico indipendentemente dalla lingua dell'interfaccia). La
-SPA mostra i pulsanti **Esporta CSV** (tutte e 3 le pagine Libri/Iscritti/Prestiti)
-e **Importa CSV** (solo Libri e Iscritti) con download client-side e dialog di
-conferma con il conteggio delle righe.
+export → import è identico indipendentemente dalla lingua dell'interfaccia). Il
+**separatore di colonne** è configurabile nelle impostazioni avanzate
+(`csvDelimiter` via `/api/admin/advanced`, default virgola): export e import lo
+usano entrambi, così il round-trip resta coerente (utili per file Excel con
+separatore `;`). La SPA mostra i pulsanti **Esporta CSV** (tutte e 3 le pagine
+Libri/Iscritti/Prestiti) e **Importa CSV** (solo Libri e Iscritti) con download
+client-side e dialog di conferma con il conteggio delle righe.
 
 **Tutti i `/api/**` tranne `POST /api/auth/login` richiedono l'header**
 `Authorization: Bearer <token>` — token assente o non valido → 401 JSON standard.
@@ -319,10 +322,11 @@ curl -X PUT localhost:8080/api/admin/settings -H "Authorization: Bearer <token>"
   -d '{"dbType":"postgres","host":"db.lab","port":5433,"name":"lib","username":"u1","password":"pw1"}'
 
 # Impostazioni avanzate (AM4, solo ADMIN): durata predefinita del prestito
+# + separatore CSV (AM12, opzionale: virgola di default)
 curl 'localhost:8080/api/admin/advanced' -H "Authorization: Bearer <token>"
 curl -X PUT localhost:8080/api/admin/advanced -H "Authorization: Bearer <token>" \
   -H 'Content-Type: application/json' \
-  -d '{"loanDays":21}'
+  -d '{"loanDays":21,"csvDelimiter":";"}'
 
 # Backup (AM5, solo ADMIN): esporta tutti i dati in un file JSON
 curl 'localhost:8080/api/admin/backup/export' -H "Authorization: Bearer <token>" -o backup.json

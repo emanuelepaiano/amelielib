@@ -154,12 +154,12 @@ export interface paths {
         };
         /**
          * Impostazioni avanzate correnti
-         * @description Durata predefinita del prestito in giorni (default 14). Solo Administrator.
+         * @description Durata predefinita del prestito in giorni (default 14) e separatore di colonne CSV (default `,`). Solo Administrator.
          */
         get: operations["get"];
         /**
          * Aggiorna le impostazioni avanzate
-         * @description body: loanDays (≥ 1). Solo Administrator; il nuovo valore è attivo per i check-out senza scadenza esplicita.
+         * @description body: loanDays (≥ 1) e csvDelimiter opzionale (carattere singolo, diverso da " e dai spazi/a capo; assente → invariato). Solo Administrator; il nuovo valore è attivo per i check-out senza scadenza esplicita e per l'export/import CSV.
          */
         put: operations["put"];
         post?: never;
@@ -498,7 +498,7 @@ export interface paths {
         };
         /**
          * Esporta tutti gli iscritti in CSV
-         * @description CSV UTF-8 con BOM, tutte le righe (no paginazione), ordinate per ID. Colonne: firstName, lastName, email, active, registrationDate.
+         * @description CSV UTF-8 con BOM, tutte le righe (no paginazione), ordinate per ID. Colonne: firstName, lastName, email, active, registrationDate. Separatore di colonne configurabile nelle impostazioni avanzate (default virgola).
          */
         get: operations["exportMembers"];
         put?: never;
@@ -538,7 +538,7 @@ export interface paths {
         };
         /**
          * Esporta tutti i libri in CSV
-         * @description CSV UTF-8 con BOM, tutte le righe (no paginazione), ordinate per ID. Colonne: title, author, isbn, publishedDate, genre, language, copies, status, description, location — `location` è il display composto della posizione (vuoto se il libro non ce l'ha).
+         * @description CSV UTF-8 con BOM, tutte le righe (no paginazione), ordinate per ID. Colonne: title, author, isbn, publishedDate, genre, language, copies, status, description, location — `location` è il display composto della posizione (vuoto se il libro non ce l'ha). Separatore di colonne configurabile nelle impostazioni avanzate (default virgola).
          */
         get: operations["exportBooks"];
         put?: never;
@@ -711,10 +711,12 @@ export interface components {
         AdvancedSettingsRequest: {
             /** Format: int32 */
             loanDays: number;
+            csvDelimiter?: string;
         };
         AdvancedSettingsResponse: {
             /** Format: int32 */
             loanDays?: number;
+            csvDelimiter?: string;
         };
         LoanRequest: {
             /** Format: int64 */
@@ -846,15 +848,15 @@ export interface components {
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
-            numberOfElements?: number;
-            /** Format: int32 */
-            number?: number;
-            first?: boolean;
-            last?: boolean;
-            /** Format: int32 */
             size?: number;
             content?: components["schemas"]["MemberResponse"][];
+            /** Format: int32 */
+            number?: number;
+            /** Format: int32 */
+            numberOfElements?: number;
             sort?: components["schemas"]["SortObject"][];
+            first?: boolean;
+            last?: boolean;
             pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
@@ -882,15 +884,15 @@ export interface components {
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
-            numberOfElements?: number;
-            /** Format: int32 */
-            number?: number;
-            first?: boolean;
-            last?: boolean;
-            /** Format: int32 */
             size?: number;
             content?: components["schemas"]["LocationResponse"][];
+            /** Format: int32 */
+            number?: number;
+            /** Format: int32 */
+            numberOfElements?: number;
             sort?: components["schemas"]["SortObject"][];
+            first?: boolean;
+            last?: boolean;
             pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
@@ -900,15 +902,15 @@ export interface components {
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
-            numberOfElements?: number;
-            /** Format: int32 */
-            number?: number;
-            first?: boolean;
-            last?: boolean;
-            /** Format: int32 */
             size?: number;
             content?: components["schemas"]["LoanResponse"][];
+            /** Format: int32 */
+            number?: number;
+            /** Format: int32 */
+            numberOfElements?: number;
             sort?: components["schemas"]["SortObject"][];
+            first?: boolean;
+            last?: boolean;
             pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
@@ -918,15 +920,15 @@ export interface components {
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
-            numberOfElements?: number;
-            /** Format: int32 */
-            number?: number;
-            first?: boolean;
-            last?: boolean;
-            /** Format: int32 */
             size?: number;
             content?: components["schemas"]["BookResponse"][];
+            /** Format: int32 */
+            number?: number;
+            /** Format: int32 */
+            numberOfElements?: number;
             sort?: components["schemas"]["SortObject"][];
+            first?: boolean;
+            last?: boolean;
             pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
@@ -942,15 +944,15 @@ export interface components {
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
-            numberOfElements?: number;
-            /** Format: int32 */
-            number?: number;
-            first?: boolean;
-            last?: boolean;
-            /** Format: int32 */
             size?: number;
             content?: components["schemas"]["UserResponse"][];
+            /** Format: int32 */
+            number?: number;
+            /** Format: int32 */
+            numberOfElements?: number;
             sort?: components["schemas"]["SortObject"][];
+            first?: boolean;
+            last?: boolean;
             pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };

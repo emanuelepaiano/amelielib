@@ -239,7 +239,41 @@ describe('SettingsPage (AM4, TAM4.3: tab Database e Avanzate)', () => {
       expect(calls.some(c => c.url === '/api/admin/advanced' && c.init?.method === 'PUT')).toBe(true)
     })
     const body = JSON.parse(calls.find(c => c.init?.method === 'PUT')!.init!.body as string)
-    expect(body).toEqual({ loanDays: 21 })
+    expect(body).toEqual({ loanDays: 21, csvDelimiter: ',' })
+    expect(await screen.findByText('Impostazioni avanzate aggiornate')).toBeInTheDocument()
+  })
+
+  it('RENDER il separatore CSV corrente nella tab Avanzate (AM12)', async () => {
+    mockFetch(settingsHandler((url, init) => {
+      if (url === '/api/admin/advanced' && init?.method !== 'PUT') {
+        return { status: 200, body: { loanDays: 14, csvDelimiter: ';' } }
+      }
+      return undefined
+    }))
+    renderSettings()
+
+    fireEvent.click(await screen.findByText('Avanzate'))
+
+    const select = (await screen.findByLabelText('Separatore colonne CSV')) as HTMLSelectElement
+    expect(select).toHaveValue(';')
+    expect(screen.getByText('Virgola ( , )')).toBeInTheDocument()
+  })
+
+  it('SALVA il separatore CSV cambiato (PUT /api/admin/advanced con csvDelimiter, AM12)', async () => {
+    const { calls } = mockFetch(settingsHandler())
+    renderSettings()
+
+    fireEvent.click(await screen.findByText('Avanzate'))
+    const select = (await screen.findByLabelText('Separatore colonne CSV')) as HTMLSelectElement
+    await waitFor(() => expect(select).toHaveValue(','))
+    fireEvent.change(select, { target: { value: ';' } })
+    fireEvent.click(screen.getByText('Salva'))
+
+    await waitFor(() => {
+      expect(calls.some(c => c.url === '/api/admin/advanced' && c.init?.method === 'PUT')).toBe(true)
+    })
+    const body = JSON.parse(calls.find(c => c.init?.method === 'PUT')!.init!.body as string)
+    expect(body).toEqual({ loanDays: 14, csvDelimiter: ';' })
     expect(await screen.findByText('Impostazioni avanzate aggiornate')).toBeInTheDocument()
   })
 })
