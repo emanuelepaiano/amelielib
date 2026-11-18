@@ -24,6 +24,7 @@ import { Select } from '../components/ui/select'
 import { Textarea } from '../components/ui/textarea'
 import { Combobox } from '../components/ui/combobox'
 import { IconPencil, IconPlus, IconSearch, IconTrash } from '../components/icons'
+import { CsvToolbar } from '../components/csv-toolbar'
 
 type StatusFilter = 'ALL' | 'AVAILABLE' | 'CHECKED_OUT'
 
@@ -214,6 +215,8 @@ export function BooksPage() {
             <option value="CHECKED_OUT">{t('common.status.checkedOut')}</option>
           </Select>
         </div>
+        {/* AM10: export/import CSV della tabella */}
+        <CsvToolbar table="books" importable />
         <Button onClick={() => setEditor({ mode: 'create' })}>
           <IconPlus size={14} /> {t('books.newBook')}
         </Button>

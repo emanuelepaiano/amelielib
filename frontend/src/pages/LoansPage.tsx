@@ -19,6 +19,7 @@ import { Combobox } from '../components/ui/combobox'
 import { Input } from '../components/ui/input'
 import { Popover } from '../components/ui/popover'
 import { IconCheck, IconMapPin, IconPlus, IconSearch } from '../components/icons'
+import { CsvToolbar } from '../components/csv-toolbar'
 
 type StatusFilter = 'ALL' | 'PENDING' | 'RETURNED'
 type OverdueFilter = 'ALL' | 'yes'
@@ -160,6 +161,8 @@ export function LoansPage() {
             <option value="yes">{t('loans.overdueOnly')}</option>
           </Select>
         </div>
+        {/* AM10: export CSV (solo export: l'import dei prestiti non è previsto) */}
+        <CsvToolbar table="loans" />
         <Button onClick={() => setShowNew(true)}>
           <IconPlus size={14} /> {t('loans.newLoan')}
         </Button>

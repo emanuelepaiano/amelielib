@@ -485,7 +485,7 @@ AM6 descrizione+genere ──► AM7 posizioni ──► AM8 notifica posizione 
 
 ## Fase v2.1 — Nuove funzionalità (richieste a S42, 2026-11-17)
 
-> Stato: **in corso** (pianificata S42, dopo la chiusura di AM5 — tag `v2.0.0`): **AM6 chiusa (S44), AM7 chiusa (S45), AM8 chiusa (S46), AM9 chiusa (S47)**; restano AM10, AM11. Regime identico alle fasi precedenti: branch `features/implementazione_amX` staccato da `develop`, commit solo lì, merge in `develop` solo a criteri di accettazione verificati, `PROGRESS.md` aggiornato a fine sessione. Ordine proposto: **AM5 → AM6 → AM7 → AM8 → AM9 → AM10 → AM11** (AM8 dipende da AM7; AM10 dopo AM6/AM7 perché il CSV deve includere i nuovi campi; AM11 per ultima, essendo l'operazione più distruttiva). A chiusura della fase si propone il tag **`v2.1.0`**.
+> Stato: **in corso** (pianificata S42, dopo la chiusura di AM5 — tag `v2.0.0`): **AM6 chiusa (S44), AM7 chiusa (S45), AM8 chiusa (S46), AM9 chiusa (S47), AM10 chiusa (S50)**; resta AM11. Regime identico alle fasi precedenti: branch `features/implementazione_amX` staccato da `develop`, commit solo lì, merge in `develop` solo a criteri di accettazione verificati, `PROGRESS.md` aggiornato a fine sessione. Ordine proposto: **AM5 → AM6 → AM7 → AM8 → AM9 → AM10 → AM11** (AM8 dipende da AM7; AM10 dopo AM6/AM7 perché il CSV deve includere i nuovi campi; AM11 per ultima, essendo l'operazione più distruttiva). A chiusura della fase si propone il tag **`v2.1.0`**.
 >
 > **Decisioni di design per i punti 6 e 7 — CHIUSE in S42 con l'utente**: posizione **nullable senza record di default** (AM7); notifica al checkout via **pulsante "Localizza"** sulla riga del prestito (AM8). Ruoli CSV (AM10): export/import disponibili a tutti i ruoli autenticati.
 
@@ -603,16 +603,18 @@ Nota di contesto: `Book.genre` esiste già (entità, DTO, colonna e campo form i
   - loans (solo export): `bookId, memberId, checkoutDate, dueDate, returnDate, status`
 - **UI**: toolbar in Libri/Iscritti/Prestiti — pulsante **Esporta CSV** (download blob client-side) su tutte e 3 le pagine; pulsante **Importa CSV** (file input + dialog di conferma con conteggio righe, toast di successo/errore) **solo su Libri e Iscritti**. i18n it/en.
 
-- [ ] **TAM10.1** (backend): endpoint export (3) + import (2) con parsing e validazione riga-per-riga, risposta CSV in streaming; `@Operation` springdoc + README
-- [ ] **TAM10.2** (frontend): pulsanti Esporta/Importa, download client-side, dialog import con conferma, toast; i18n it/en
-- [ ] **TAM10.3**: test (export: header + righe + BOM; import: file valido, riga invalida → 400 con la riga indicata e nessun dato importato, file vuoto → 400, round-trip books; frontend: export genera il download, import con/esito errore) + doc
+- [x] **TAM10.1** (backend): endpoint export (3) + import (2) con parsing e validazione riga-per-riga, risposta CSV in streaming; `@Operation` springdoc + README ✅ S50
+- [x] **TAM10.2** (frontend): pulsanti Esporta/Importa, download client-side, dialog import con conferma, toast; i18n it/en ✅ S50
+- [x] **TAM10.3**: test (export: header + righe + BOM; import: file valido, riga invalida → 400 con la riga indicata e nessun dato importato, file vuoto → 400, round-trip books; frontend: export genera il download, import con/esito errore) + doc ✅ S50
 
 **Criteri di accettazione**
-- [ ] I 3 export restituiscono CSV UTF-8 con header e tutte le righe, apribili in Excel senza problemi di encoding
-- [ ] Import CSV libri/iscritti funzionante; riga invalida → nessun dato importato + messaggio che indica la riga
-- [ ] `mvn verify` + `npm test` + build verdi
+- [x] I 3 export restituiscono CSV UTF-8 con header e tutte le righe, apribili in Excel senza problemi di encoding (S50: BOM `\uFEFF` + `text/csv;charset=UTF-8` + escaping RFC-4180 verificati dai test)
+- [x] Import CSV libri/iscritti funzionante; riga invalida → nessun dato importato + messaggio che indica la riga (S50: import atomico `@Transactional`, 400 con "Riga N: motivo" e max 10 errori nel messaggio)
+- [x] `mvn verify` + `npm test` + build verdi (S50: `mvn verify` **284 test** gate JaCoCo OK, `npm test` **124/124**, build verde)
 
 **Dipendenze**: AM6, AM7 (le colonne CSV includono i nuovi campi `description` e `location`). **Stima**: 2 sessioni.
+
+> **Milestone AM10: CHIUSA** (S50, 2026-11-18: ripresa della sessione interrotta — backend `CsvService`/`CsvController` già scritto, aggiunti il fix dei test e i mancanti: export CSV UTF-8 con BOM (tutte le righe, ordinate per ID, escaping RFC-4180, allegato `books/members/loans-<data>.csv`) su `GET /api/export/books|members|loans`; import atomico multipart su `POST /api/import/books|members` (validazione riga-per-riga, 400 "Riga N: motivo" max 10 errori, `location` = match esatto sul display, colonne extra ignorate, multipart 10 MB); handler `MissingServletRequestPartException` → 400; frontend: `CsvToolbar` (pulsanti Esporta/Importa CSV, download client-side, dialog import con conteggio righe, toasts) su Libri/Iscritti/Prestiti (import solo Libri e Iscritti), `countCsvRows` + `apiText`/FormData nel wrapper `api.ts`, i18n it/en; tipi rigenerati da `/v3/api-docs` live; `mvn verify` verde — **284 test** (gate JaCoCo OK), `npm test` **124/124** + build verdi).
 
 ### AM11 — Reset del database (Impostazioni → Database)
 
@@ -673,7 +675,7 @@ Nota di contesto: `Book.genre` esiste già (entità, DTO, colonna e campo form i
 
 **Totale: 6-9 sessioni (M0–M5, chiuse) + 5 sessioni per la fase Frontend (S13–S17, completata) + ~8-9 sessioni per la fase v1.1 (FE6–FE10, pianificata in S18) → chiusura con tag `v1.1.0`.**
 
-**Fase v2.0: COMPLETATA (tag `v2.0.0` su `develop`). Fase v2.1 (AM6–AM11, pianificata S42): in corso — AM6 (S44), AM7 (S45), AM8 (S46) e AM9 (S47) chiuse; restano AM10, AM11 → chiusura con il tag proposto `v2.1.0`.**
+**Fase v2.0: COMPLETATA (tag `v2.0.0` su `develop`). Fase v2.1 (AM6–AM11, pianificata S42): in corso — AM6 (S44), AM7 (S45), AM8 (S46), AM9 (S47) e AM10 (S50) chiuse; resta AM11 → chiusura con il tag proposto `v2.1.0`.**
 
 ### Regole operative
 - Una sessione = un massimo di 2 task; mai saltare milestone (le dipendenze sono reali: il test di M3 presuppone gli enum di M1).

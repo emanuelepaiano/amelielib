@@ -148,6 +148,22 @@ CRUD delle posizioni dei libri (scaffali/corridoi); disponibile a entrambi i ruo
 Flusso di migrazione tra database (con AM3): esporta il backup → cambia l'engine
 (`PUT /api/admin/settings` + restart) → importa il backup.
 
+### CSV (AM10, tutti i ruoli autenticati)
+
+| Metodo | Path | Note |
+|---|---|---|
+| GET | `/api/export/books` | export CSV di **tutti i libri** (no paginazione, ordinate per ID) — `Content-Type: text/csv`, **UTF-8 con BOM** (compatibilità Excel con gli accenti), allegato `books-<data>.csv`. Colonne: `title, author, isbn, publishedDate, genre, language, copies, status, description, location` (`location` = display composto della posizione, vuoto se assente) |
+| GET | `/api/export/members` | export CSV di **tutti gli iscritti** — colonne: `firstName, lastName, email, active, registrationDate` |
+| GET | `/api/export/loans` | export CSV di **tutti i prestiti** (solo export) — colonne: `bookId, memberId, checkoutDate, dueDate, returnDate, status` |
+| POST | `/api/import/books` | import CSV dei libri (multipart, parte `file`) — **atomico**: se anche una riga è invalida → **400** con il dettaglio per riga ("Riga N: motivo", la riga 1 è l'intestazione) e nessun dato viene importato. `title` e `author` obbligatorie; `publishedDate`/date ISO-8601; `copies` intero ≥ 1 (vuoto → 1); `status` AVAILABLE/CHECKED_OUT/RETURNED case-insensitive (vuoto → AVAILABLE); `description` max 4000 caratteri; `location` = display esatto di una posizione esistente (vuoto → nessuna); le colonne extra (es. `id`) sono ignorate |
+| POST | `/api/import/members` | import CSV degli iscritti — stesse regole atomiche. `firstName`, `lastName` e `email` obbligatorie (email validata); `active` true/false case-insensitive (vuoto → true); `registrationDate` ISO-8601 (vuoto → oggi); le colonne extra sono ignorate |
+
+I nomi delle colonne sono **canonici in inglese, stabili e non tradotti** (il round-trip
+export → import è identico indipendentemente dalla lingua dell'interfaccia). La
+SPA mostra i pulsanti **Esporta CSV** (tutte e 3 le pagine Libri/Iscritti/Prestiti)
+e **Importa CSV** (solo Libri e Iscritti) con download client-side e dialog di
+conferma con il conteggio delle righe.
+
 **Tutti i `/api/**` tranne `POST /api/auth/login` richiedono l'header**
 `Authorization: Bearer <token>` — token assente o non valido → 401 JSON standard.
 Gli endpoint `/api/admin/**` richiedono il ruolo **`ADMIN`** — gli altri ruoli
@@ -314,6 +330,12 @@ curl 'localhost:8080/api/admin/backup/export' -H "Authorization: Bearer <token>"
 curl -X POST localhost:8080/api/admin/backup/import -H "Authorization: Bearer <token>" \
   -H 'Content-Type: application/json' \
   --data-binary @backup.json
+
+# Export CSV (AM10): tutte le righe, UTF-8 con BOM
+curl 'localhost:8080/api/export/books' -H "Authorization: Bearer <token>" -o books.csv
+# Import CSV (AM10): atomico, una riga invalida → 400 senza dati importati
+curl -X POST localhost:8080/api/import/books -H "Authorization: Bearer <token>" \
+  -F 'file=@books.csv'
 ```
 
 ## Test

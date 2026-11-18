@@ -281,6 +281,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/import/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Importa iscritti da un CSV
+         * @description Multipart con la parte `file` (CSV UTF-8, con o senza BOM). Atomico: se anche una riga è invalida → 400 con il dettaglio per riga ("Riga N: motivo", la riga 1 è l'intestazione) e nessun dato viene importato. Colonne: `firstName`, `lastName` e `email` obbligatorie; `active` (true/false, case-insensitive; vuoto → true), `registrationDate` (ISO-8601; vuoto → oggi). Le colonne extra (es. `id`) sono ignorate.
+         */
+        post: operations["importMembers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/import/books": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Importa libri da un CSV
+         * @description Multipart con la parte `file` (CSV UTF-8, con o senza BOM). Atomico: se anche una riga è invalida → 400 con il dettaglio per riga ("Riga N: motivo", la riga 1 è l'intestazione) e nessun dato viene importato. Colonne: `title` e `author` obbligatorie; `isbn`, `publishedDate` (ISO-8601), `genre`, `language`, `copies` (intero ≥ 1), `status` (AVAILABLE/CHECKED_OUT/RETURNED, case-insensitive; vuoto → AVAILABLE), `description` (max 4000 caratteri), `location` (display esatto di una posizione esistente; vuoto → nessuna). Le colonne extra (es. `id`) sono ignorate.
+         */
+        post: operations["importBooks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/books": {
         parameters: {
             query?: never;
@@ -441,6 +481,66 @@ export interface paths {
          * @description Arricchito con titolo del libro, nome dell'iscritto, posizione del libro (`locationName`, null se assente) e flag overdue.
          */
         get: operations["getLoanById"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/export/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Esporta tutti gli iscritti in CSV
+         * @description CSV UTF-8 con BOM, tutte le righe (no paginazione), ordinate per ID. Colonne: firstName, lastName, email, active, registrationDate.
+         */
+        get: operations["exportMembers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/export/loans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Esporta tutti i prestiti in CSV
+         * @description CSV UTF-8 con BOM, tutte le righe (no paginazione), ordinate per ID. Colonne: bookId, memberId, checkoutDate, dueDate, returnDate, status. (Solo export: l'import dei prestiti non è previsto.)
+         */
+        get: operations["exportLoans"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/export/books": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Esporta tutti i libri in CSV
+         * @description CSV UTF-8 con BOM, tutte le righe (no paginazione), ordinate per ID. Colonne: title, author, isbn, publishedDate, genre, language, copies, status, description, location — `location` è il display composto della posizione (vuoto se il libro non ce l'ha).
+         */
+        get: operations["exportBooks"];
         put?: never;
         post?: never;
         delete?: never;
@@ -648,6 +748,10 @@ export interface components {
             /** Format: date */
             dueDate: string;
         };
+        CsvImportResponse: {
+            /** Format: int32 */
+            imported?: number;
+        };
         ChangePasswordRequest: {
             oldPassword: string;
             newPassword: string;
@@ -758,12 +862,12 @@ export interface components {
             /** Format: int64 */
             offset?: number;
             sort?: components["schemas"]["SortObject"][];
-            paged?: boolean;
-            unpaged?: boolean;
             /** Format: int32 */
             pageNumber?: number;
             /** Format: int32 */
             pageSize?: number;
+            paged?: boolean;
+            unpaged?: boolean;
         };
         SortObject: {
             direction?: string;
@@ -1508,6 +1612,60 @@ export interface operations {
             };
         };
     };
+    importMembers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CsvImportResponse"];
+                };
+            };
+        };
+    };
+    importBooks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CsvImportResponse"];
+                };
+            };
+        };
+    };
     getAllBooks: {
         parameters: {
             query?: {
@@ -1741,6 +1899,66 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["LoanResponse"];
+                };
+            };
+        };
+    };
+    exportMembers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description CSV */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+        };
+    };
+    exportLoans: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description CSV */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+        };
+    };
+    exportBooks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description CSV */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
                 };
             };
         };

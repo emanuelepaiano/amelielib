@@ -57,6 +57,9 @@ describe('MembersPage', () => {
     expect(screen.getByText('Via Roma 1, 00100 Roma (RM)')).toBeInTheDocument()
     expect(screen.getByText('Attivo')).toBeInTheDocument()
     expect(screen.getByText('Inattivo')).toBeInTheDocument()
+    // AM10: toolbar export/import CSV
+    expect(screen.getByRole('button', { name: 'Esporta CSV' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Importa CSV' })).toBeInTheDocument()
   })
 
   it('FILTRA per attivi (parametro active=true)', async () => {
