@@ -18,6 +18,7 @@ import { SortableTh, type SortState } from '../components/ui/sortable-th'
 import { Pagination } from '../components/ui/pagination'
 import { Input } from '../components/ui/input'
 import { Select } from '../components/ui/select'
+import { Textarea } from '../components/ui/textarea'
 import { IconPencil, IconPlus, IconSearch, IconTrash } from '../components/icons'
 
 type StatusFilter = 'ALL' | 'AVAILABLE' | 'CHECKED_OUT'
@@ -42,6 +43,9 @@ export function BooksPage() {
   // FE8: filtro lingua (debounced come la ricerca titolo)
   const [languageInput, setLanguageInput] = useState('')
   const [language, setLanguage] = useState('')
+  // AM6: filtro genere (debounced come la ricerca titolo)
+  const [genreInput, setGenreInput] = useState('')
+  const [genre, setGenre] = useState('')
   const [status, setStatus] = useState<StatusFilter>('ALL')
   const [sort, setSort] = useState<SortState | null>(null)
   const [page, setPage] = useState(0)
@@ -67,6 +71,15 @@ export function BooksPage() {
     return () => clearTimeout(timer)
   }, [languageInput])
 
+  // AM6: debounce del filtro genere (300 ms), azzera la pagina
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setGenre(genreInput.trim())
+      setPage(0)
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [genreInput])
+
   // FE6: ciclo asc → desc → nessuno; al cambio di ordine azzera la pagina
   const cycleSort = (field: string) => {
     setPage(0)
@@ -80,6 +93,7 @@ export function BooksPage() {
   const { data, isPending, isError, error } = useBooks({
     title: title || undefined,
     language: language || undefined,
+    genre: genre || undefined,
     status: status === 'ALL' ? undefined : status,
     sort: sort ? `${sort.field},${sort.dir}` : undefined,
     page,
@@ -135,6 +149,13 @@ export function BooksPage() {
             className="w-[130px]"
             aria-label={t('books.languageAria')}
           />
+          <Input
+            value={genreInput}
+            onChange={e => setGenreInput(e.target.value)}
+            placeholder={t('books.genrePlaceholder')}
+            className="w-[130px]"
+            aria-label={t('books.genreAria')}
+          />
           <Select
             value={status}
             onChange={e => {
@@ -163,6 +184,7 @@ export function BooksPage() {
               <SortableTh label={t('books.thAuthor')} field="author" sort={sort} onSort={cycleSort} />
               <Th className="hidden mob:table-cell">{t('books.thIsbn')}</Th>
               <Th className="hidden mob:table-cell">{t('books.thGenre')}</Th>
+              <Th className="hidden mob:table-cell">{t('books.thDescription')}</Th>
               <Th className="hidden mob:table-cell">{t('books.thLanguage')}</Th>
               <SortableTh label={t('books.thPublished')} field="publishedDate" sort={sort} onSort={cycleSort} className="hidden mob:table-cell" />
               <Th className="hidden mob:table-cell">{t('books.thCopies')}</Th>
@@ -183,6 +205,12 @@ export function BooksPage() {
                   <Td>{book.author ?? '—'}</Td>
                   <Td className="mono hidden mob:table-cell">{book.isbn ?? '—'}</Td>
                   <Td className="hidden mob:table-cell">{book.genre ?? '—'}</Td>
+                  <Td
+                    className="max-w-[220px] hidden mob:table-cell"
+                    title={book.description ?? undefined}
+                  >
+                    <span className="block truncate">{book.description ?? '—'}</span>
+                  </Td>
                   <Td className="hidden mob:table-cell">{book.language ?? '—'}</Td>
                   <Td className="mono hidden mob:table-cell">{fmtDate(book.publishedDate, lang)}</Td>
                   <Td className="mono hidden mob:table-cell">{book.availableCopies}/{book.copies}</Td>
@@ -324,6 +352,8 @@ const BookForm = forwardRef<BookFormHandle, { initial?: Book; onSubmit: (payload
     const [copies, setCopies] = useState(initial?.copies ? String(initial.copies) : '')
     // FE8: lingua (es. "Italiano", "English"); vuoto → nessuna lingua
     const [language, setLanguage] = useState(initial?.language ?? '')
+    // AM6: descrizione (riassunto/recensione); vuoto → nessuna descrizione
+    const [description, setDescription] = useState(initial?.description ?? '')
 
     useImperativeHandle(ref, () => ({
       submit() {
@@ -344,6 +374,7 @@ const BookForm = forwardRef<BookFormHandle, { initial?: Book; onSubmit: (payload
           isbn: isbn.trim() || undefined,
           genre: genre.trim() || undefined,
           language: language.trim() || undefined,
+          description: description.trim() || undefined,
           publishedDate: publishedDate || undefined,
           copies: c,
           // l'API imposta lo stato dal request: al create nasce AVAILABLE,
@@ -379,6 +410,16 @@ const BookForm = forwardRef<BookFormHandle, { initial?: Book; onSubmit: (payload
         </FieldRow>
         <Field label={t('books.fLanguage')} hint={t('books.fLanguageHint')}>
           <Input value={language} onChange={e => setLanguage(e.target.value)} placeholder={t('books.fLanguagePh')} />
+        </Field>
+        {/* AM6: descrizione (riassunto/recensione, max 4000 caratteri lato API) */}
+        <Field label={t('books.fDescription')}>
+          <Textarea
+            value={description}
+            onChange={e => setDescription(e.target.value)}
+            placeholder={t('books.fDescriptionPh')}
+            rows={3}
+            maxLength={4000}
+          />
         </Field>
         {initial ? (
           <p className="text-[11.5px] text-muted">{t('books.statusNote')}</p>

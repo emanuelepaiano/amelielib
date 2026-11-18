@@ -36,14 +36,16 @@ public class BookService {
     }
 
     // FE6 (TFE6.1): campi ordinabili lato API (whitelist; campo non ordinabile → 400)
-    private static final Set<String> SORTABLE = Set.of("title", "author", "publishedDate", "status");
+    // AM6: `genre` aggiunto alla whitelist
+    private static final Set<String> SORTABLE = Set.of("title", "author", "publishedDate", "genre", "status");
 
     // T2.6: ricerca con filtri (title contiene, status) e paginazione; FE6: ordine via `sort`
     // FE7: availableCopies calcolata in batch (una sola query per la pagina)
     // FE8: filtro language (sottoset case-insensitive, stesso pattern di title)
-    public Page<BookResponse> findAll(String title, String language, BookStatus status,
+    // AM6: filtro genre (sottoset case-insensitive, stesso pattern di title/language)
+    public Page<BookResponse> findAll(String title, String language, String genre, BookStatus status,
                                       int page, int size, String sort) {
-        Specification<Book> spec = buildSpecification(title, language, status);
+        Specification<Book> spec = buildSpecification(title, language, genre, status);
         Page<Book> books = bookRepository.findAll(spec,
                 PageRequest.of(page, size, SortSpec.parse(sort, SORTABLE)));
         Map<Long, Long> activeByBook = countActiveLoans(
@@ -60,7 +62,7 @@ public class BookService {
                 .collect(Collectors.groupingBy(Loan::getBookId, Collectors.counting()));
     }
 
-    private Specification<Book> buildSpecification(String title, String language, BookStatus status) {
+    private Specification<Book> buildSpecification(String title, String language, String genre, BookStatus status) {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             if (title != null && !title.isBlank()) {
@@ -71,6 +73,11 @@ public class BookService {
             if (language != null && !language.isBlank()) {
                 predicates.add(cb.like(cb.lower(root.get("language")),
                         "%" + language.trim().toLowerCase() + "%"));
+            }
+            // AM6: sottoset case-insensitive, stesso pattern del filtro title
+            if (genre != null && !genre.isBlank()) {
+                predicates.add(cb.like(cb.lower(root.get("genre")),
+                        "%" + genre.trim().toLowerCase() + "%"));
             }
             if (status != null) {
                 predicates.add(cb.equal(root.get("status"), status));
@@ -95,6 +102,8 @@ public class BookService {
         book.setCopies(request.copies() != null ? request.copies() : 1);
         // FE8: language opzionale (assente → null)
         book.setLanguage(request.language());
+        // AM6: description opzionale (assente → null)
+        book.setDescription(request.description());
         Book saved = bookRepository.save(book);
         return toResponse(saved, 0);
     }
@@ -112,6 +121,8 @@ public class BookService {
         book.setStatus(request.status());
         // FE8: language aggiornato dal DTO (assente → null)
         book.setLanguage(request.language());
+        // AM6: description aggiornata dal DTO (assente → null)
+        book.setDescription(request.description());
         // FE7: copies assente → invariata
         if (request.copies() != null) {
             book.setCopies(request.copies());
@@ -140,6 +151,6 @@ public class BookService {
         int available = Math.max(0, copies - (int) activeLoans);
         return new BookResponse(book.getId(), book.getTitle(), book.getAuthor(), book.getIsbn(),
                                 book.getPublishedDate(), book.getGenre(), book.getStatus(),
-                                copies, available, book.getLanguage());
+                                copies, available, book.getLanguage(), book.getDescription());
     }
 }

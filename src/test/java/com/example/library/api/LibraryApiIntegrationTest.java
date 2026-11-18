@@ -59,6 +59,19 @@ class LibraryApiIntegrationTest {
         return objectMapperId(result);
     }
 
+    // AM6: variante con genere e/o descrizione (status sempre AVAILABLE)
+    private long createBookWithGenre(String title, String genre, String description) throws Exception {
+        String body = "{\"title\":\"" + title + "\",\"author\":\"Autori Vari\",\"status\":\"AVAILABLE\""
+                + (genre != null ? ",\"genre\":\"" + genre + "\"" : "")
+                + (description != null ? ",\"description\":\"" + description + "\"" : "")
+                + "}";
+        MvcResult result = mockMvc.perform(post("/api/books").contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isCreated())
+                .andReturn();
+        return objectMapperId(result);
+    }
+
     private long createMember(String firstName, String lastName, Boolean active) throws Exception {
         // email sempre valida: il nome può contenere spazi
         String email = "e" + UNIQUE.incrementAndGet() + "@example.com";
@@ -173,6 +186,74 @@ class LibraryApiIntegrationTest {
         JsonNode both = getJson("/api/books?title=" + u + "&language=eng");
         assertThat(both.get("totalElements").asInt()).isEqualTo(1);
         assertThat(both.get("content").get(0).get("title").asText()).isEqualTo(u + " LibroB");
+    }
+
+    // AM6 (TAM6.3): filtro genre su GET /api/books (sottoset case-insensitive)
+    @Test
+    void booksFilterByGenre_filtraPerSottosetInsensibileAlCase() throws Exception {
+        String u = unique("G");
+        createBookWithGenre(u + " LibroA", "Fantasy", null);
+        createBookWithGenre(u + " LibroB", "Fantascienza", null);
+        createBookWithGenre(u + " LibroC", "Romanzo", null);
+
+        // sottoset case-insensitive: "fanta" → Fantasy + Fantascienza
+        JsonNode fanta = getJson("/api/books?genre=fanta");
+        assertThat(fanta.get("totalElements").asInt()).isEqualTo(2);
+
+        // case-insensitive: "FANTASY" → solo Fantasy
+        JsonNode upper = getJson("/api/books?genre=FANTASY");
+        assertThat(upper.get("totalElements").asInt()).isEqualTo(1);
+        assertThat(upper.get("content").get(0).get("title").asText()).isEqualTo(u + " LibroA");
+
+        // nessun match → pagina vuota
+        JsonNode none = getJson("/api/books?genre=poesia");
+        assertThat(none.get("totalElements").asInt()).isZero();
+
+        // combinato con il filtro title
+        JsonNode both = getJson("/api/books?title=" + u + "&genre=rom");
+        assertThat(both.get("totalElements").asInt()).isEqualTo(1);
+        assertThat(both.get("content").get(0).get("title").asText()).isEqualTo(u + " LibroC");
+    }
+
+    // AM6 (TAM6.3): descrizione nel CRUD (create → read → update)
+    @Test
+    void booksCrudFlowConDescrizione() throws Exception {
+        long id = createBookWithGenre("Romanzo con descrizione", null, "Un riassunto del libro.");
+
+        mockMvc.perform(get("/api/books/" + id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.description").value("Un riassunto del libro."));
+
+        mockMvc.perform(put("/api/books/" + id).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"Romanzo con descrizione (edit)\",\"author\":\"Autori Vari\",\"status\":\"AVAILABLE\",\"description\":\"Descrizione aggiornata.\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.description").value("Descrizione aggiornata."));
+
+        mockMvc.perform(delete("/api/books/" + id)).andExpect(status().isNoContent());
+    }
+
+    // AM6 (TAM6.3): description oltre il limite (4000 caratteri) → 400 Bean Validation
+    @Test
+    void bookPostDescriptionOltreLimite_400() throws Exception {
+        String longDesc = "a".repeat(4001);
+        mockMvc.perform(post("/api/books").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"X\",\"author\":\"Y\",\"status\":\"AVAILABLE\",\"description\":\"" + longDesc + "\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("description")));
+    }
+
+    // AM6 (TAM6.3): ordinamento per genere (sort=genre,asc)
+    @Test
+    void booksSortByGenre_ritornaPagineOrdinate() throws Exception {
+        String u = unique("S");
+        createBookWithGenre(u + " Zeta", "Zanzibar", null);
+        createBookWithGenre(u + " Alfa", "Avventura", null);
+
+        JsonNode page = getJson("/api/books?title=" + u + "&sort=genre,asc");
+        assertThat(page.get("totalElements").asInt()).isEqualTo(2);
+        assertThat(page.get("content").get(0).get("title").asText()).isEqualTo(u + " Alfa");
+        assertThat(page.get("content").get(1).get("title").asText()).isEqualTo(u + " Zeta");
     }
 
     @Test

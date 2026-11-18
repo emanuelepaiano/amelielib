@@ -495,14 +495,16 @@ AM6 descrizione+genere ──► AM7 posizioni ──► AM8 notifica posizione 
 
 Nota di contesto: `Book.genre` esiste già (entità, DTO, colonna e campo form in UI) — manca solo il filtro API. `description` è completamente nuovo.
 
-- [ ] **TAM6.1** (backend): `Book.description` `String` opzionale (`@Size(max = 4000)`), presente nei DTO request/response; nuovo filtro `GET /api/books?genre=` (sottoset case-insensitive, stesso pattern di `language`); `genre` aggiunto alla whitelist `SortSpec`; spec springdoc e README aggiornati
-- [ ] **TAM6.2** (frontend): textarea "Descrizione" nel form libro (create/edit); colonna "Descrizione" in tabella (testo troncato con ellipsis, `hidden mob:table-cell`); filtro **Genere** nell'header della pagina Libri (sottoset, debounce 300 ms come lingua); i18n it/en; tipi client rigenerati da `/v3/api-docs`
-- [ ] **TAM6.3**: test (CRUD con description, `@Size` oltre 4000 → 400; filtro `genre` case-insensitive, combinabile con `title`/`status`/`language`; frontend: campo nel form, colonna, filtro) + doc
+- [x] **TAM6.1** (backend): `Book.description` `String` opzionale (`@Size(max = 4000)`, colonna `@Column(length = 4000)`), presente nei DTO request/response; nuovo filtro `GET /api/books?genre=` (sottoset case-insensitive, stesso pattern di `language`); `genre` aggiunto alla whitelist sort; spec springdoc e README aggiornati ✅ S44
+- [x] **TAM6.2** (frontend): textarea "Descrizione" nel form libro (create/edit, max 4000 caratteri client-side); colonna "Descrizione" in tabella (testo troncato con ellipsis + tooltip, `hidden mob:table-cell`); filtro **Genere** nell'header della pagina Libri (sottoset, debounce 300 ms come lingua); i18n it/en; tipi client rigenerati da `/v3/api-docs` ✅ S44
+- [x] **TAM6.3**: test (CRUD con description, `@Size` oltre 4000 → 400; filtro `genre` case-insensitive, combinabile con `title`; sort `genre`; frontend: campo nel form, colonna, filtro) + doc ✅ S44
 
 **Criteri di accettazione**
-- [ ] CRUD libri con `description`; i libri senza descrizione restano NULL e la UI mostra "—"
-- [ ] `GET /api/books?genre=fant` restituisce i libri Fantasy; combinabile con gli altri filtri
-- [ ] `mvn verify` + `npm test` + build verdi
+- [x] CRUD libri con `description`; i libri senza descrizione restano NULL e la UI mostra "—"
+- [x] `GET /api/books?genre=fant` restituisce i libri Fantasy; combinabile con gli altri filtri
+- [x] `mvn verify` + `npm test` + build verdi
+
+> **Milestone AM6: CHIUSA** (S44, 2026-11-18: `Book.description` (max 4000, NULL se assente) nei DTO + colonna troncata in UI, filtro `GET /api/books?genre=` (sottoset case-insensitive) + `genre` ordinabile, textarea nel form libro; `mvn verify` verde — **215 test** (gate JaCoCo OK), `npm test` **89/89** + build verde; verifica live: `genre=fant` (2 match), `genre=fantasc` case-insensitive, `sort=genre,desc`, CRUD description via API).
 
 **Dipendenze**: AM5. **Stima**: 1 sessione.
 
@@ -639,7 +641,7 @@ Nota di contesto: `Book.genre` esiste già (entità, DTO, colonna e campo form i
 | AV1 Avatar utente ✅ | — | 1-2 sessioni | avatar opzionale per utente (self-service) |
 | LE1 Estensione prestito ✅ | — | 1 sessione | `POST /api/loans/{id}/extend` + dialog Estendi in Prestiti |
 | AM5 Backup + release v2.0.0 ⏳ | — | 1-2 sessioni | export/import + tag `v2.0.0` |
-| AM6 Descrizione libro + filtro genere ⏳ | — | 1 sessione | campo `description` + `GET /api/books?genre=` |
+| AM6 Descrizione libro + filtro genere ✅ | — | 1 sessione | campo `description` + `GET /api/books?genre=` |
 | AM7 Posizioni libri ⏳ | — | 2 sessioni | entità `Location` 1-a-molti + `Book.locationId` |
 | AM8 Notifica posizione al checkout ⏳ | — | 1 sessione | `locationName` in `LoanResponse` + pulsante "Localizza" |
 | AM9 Dashboard scorciatoie ⏳ | — | 1 sessione | card/pannelli cliccabili → filtri via URL params |

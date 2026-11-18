@@ -23,8 +23,8 @@ function mockFetch(
 }
 
 const books = [
-  { id: 1, title: 'Il nome della rosa', author: 'Umberto Eco', isbn: '978-88-04-33993-4', publishedDate: '1980-04-01', genre: 'Romanzo', status: 'AVAILABLE', copies: 2, availableCopies: 1, language: 'Italiano' },
-  { id: 2, title: '1984', author: 'George Orwell', isbn: '978-88-04-54802-6', publishedDate: '1949-06-08', genre: 'Distopia', status: 'CHECKED_OUT', copies: 1, availableCopies: 0, language: 'English' }
+  { id: 1, title: 'Il nome della rosa', author: 'Umberto Eco', isbn: '978-88-04-33993-4', publishedDate: '1980-04-01', genre: 'Romanzo', status: 'AVAILABLE', copies: 2, availableCopies: 1, language: 'Italiano', description: 'Un thriller in un monastero medioevale.' },
+  { id: 2, title: '1984', author: 'George Orwell', isbn: '978-88-04-54802-6', publishedDate: '1949-06-08', genre: 'Distopia', status: 'CHECKED_OUT', copies: 1, availableCopies: 0, language: 'English', description: null }
 ]
 
 function booksHandler(overrides?: (url: string, init?: RequestInit) => { status: number; body?: unknown } | undefined) {
@@ -58,6 +58,8 @@ describe('BooksPage', () => {
     // FE7: colonna Copie mostra disponibile/totale
     expect(inTable('1/2')).toBeInTheDocument()
     expect(inTable('0/1')).toBeInTheDocument()
+    // AM6: colonna Descrizione (il secondo libro la mostra come "—")
+    expect(inTable('Un thriller in un monastero medioevale.')).toBeInTheDocument()
     // FE8: colonna Lingua
     expect(inTable('Italiano')).toBeInTheDocument()
     expect(inTable('English')).toBeInTheDocument()
@@ -83,6 +85,17 @@ describe('BooksPage', () => {
     fireEvent.change(input, { target: { value: 'ita' } })
     await waitFor(() => {
       expect(calls.some(c => c.url.includes('language=ita'))).toBe(true)
+    })
+  })
+
+  it('FILTRA per genere (parametro genre, debounce 300 ms)', async () => {
+    const { calls } = mockFetch(booksHandler())
+    renderWithProviders(<BooksPage />)
+
+    const input = await screen.findByLabelText('Filtra per genere')
+    fireEvent.change(input, { target: { value: 'rom' } })
+    await waitFor(() => {
+      expect(calls.some(c => c.url.includes('genre=rom'))).toBe(true)
     })
   })
 
@@ -113,6 +126,8 @@ describe('BooksPage', () => {
     fireEvent.change(inputs[1]!, { target: { value: 'Autore X' } })
     // FE8: campo Lingua (ultimo input del form)
     fireEvent.change(inputs[6]!, { target: { value: 'Italiano' } })
+    // AM6: campo Descrizione (textarea)
+    fireEvent.change(dialog.querySelector('textarea')!, { target: { value: 'Descrizione di prova' } })
     fireEvent.click(screen.getByText('Aggiungi'))
 
     await waitFor(() => {
@@ -123,6 +138,7 @@ describe('BooksPage', () => {
     expect(body.title).toBe('Novo titolo')
     expect(body.author).toBe('Autore X')
     expect(body.language).toBe('Italiano')
+    expect(body.description).toBe('Descrizione di prova')
     expect(body.status).toBe('AVAILABLE')
     expect(await screen.findByText('Libro aggiunto')).toBeInTheDocument()
   })

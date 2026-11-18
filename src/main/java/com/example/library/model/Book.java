@@ -24,6 +24,10 @@ public class Book {
     // FE8: lingua del libro (es. "Italiano", "English"); opzionale
     private String language;
 
+    // AM6: descrizione del libro (riassunto/recensione); opzionale, max 4000 caratteri
+    @Column(length = 4000)
+    private String description;
+
     public Book() {
         this.copies = 1;
     }
@@ -71,4 +75,7 @@ public class Book {
 
     public String getLanguage() { return language; }
     public void setLanguage(String language) { this.language = language; }
+
+    public String getDescription() { return description; }
+    public void setDescription(String description) { this.description = description; }
 }

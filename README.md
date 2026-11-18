@@ -58,9 +58,9 @@ campo o direzione non valida → 400.
 
 | Metodo | Path | Note |
 |---|---|---|
-| GET | `/api/books` | filtri: `title`, `language` (sottoset, case-insensitive), `status`; ordine: `sort` (campi `title, author, publishedDate, status`); paginato |
+| GET | `/api/books` | filtri: `title`, `language`, `genre` (sottoset, case-insensitive), `status`; ordine: `sort` (campi `title, author, publishedDate, genre, status`); paginato |
 | GET | `/api/books/{id}` | 404 se assente |
-| POST | `/api/books` | 201; `title`/`author` obbligatori; `copies` opzionale (≥ 1, default 1, FE7); `language` opzionale (es. "Italiano", FE8) |
+| POST | `/api/books` | 201; `title`/`author` obbligatori; `copies` opzionale (≥ 1, default 1, FE7); `language` opzionale (es. "Italiano", FE8); `description` opzionale (riassunto/recensione, max 4000 caratteri, AM6) |
 | PUT | `/api/books/{id}` | 404 se assente |
 | DELETE | `/api/books/{id}` | 204; 404 se assente; **400 se ha prestiti PENDING** |
 
@@ -232,6 +232,9 @@ curl 'localhost:8080/api/books?sort=title,desc'
 # Libri in una determinata lingua (sottoset, case-insensitive) — FE8
 curl 'localhost:8080/api/books?language=ita'
 
+# Libri di un genere (sottoset, case-insensitive) — AM6
+curl 'localhost:8080/api/books?genre=fant'
+
 # Crea un libro con 3 copie (FE7)
 curl -X POST localhost:8080/api/books -H 'Content-Type: application/json' \
   -d '{"title":"Dune","author":"Frank Herbert","copies":3}'
@@ -289,7 +292,7 @@ curl -X POST localhost:8080/api/admin/backup/import -H "Authorization: Bearer <t
 ## Test
 
 ```bash
-mvn test        # 205 test: unit (Mockito), slice (@DataJpaTest), integrazione (@SpringBootTest + MockMvc)
+mvn test        # 215 test: unit (Mockito), slice (@DataJpaTest), integrazione (@SpringBootTest + MockMvc)
 mvn verify      # aggiunge il report JaCoCo e il check ≥ 80% line coverage sui service
 ```
 

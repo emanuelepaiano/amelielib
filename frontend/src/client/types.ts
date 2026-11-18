@@ -241,13 +241,13 @@ export interface paths {
         };
         /**
          * Elenco libri (paginato)
-         * @description Filtri: title e language (sottoset, case-insensitive), status. Ordine: sort=campo oppure sort=campo,asc|desc (campi: title, author, publishedDate, status; campo non ordinabile → 400). Parametri di pagina: page (default 0), size (default 10).
+         * @description Filtri: title, language e genre (sottoset, case-insensitive), status. Ordine: sort=campo oppure sort=campo,asc|desc (campi: title, author, publishedDate, genre, status; campo non ordinabile → 400). Parametri di pagina: page (default 0), size (default 10).
          */
         get: operations["getAllBooks"];
         put?: never;
         /**
          * Crea un libro
-         * @description title e author sono obbligatori; status di default AVAILABLE; publishedDate in formato ISO-8601 (yyyy-MM-dd); FE7: copies opzionale (≥ 1, default 1); FE8: language opzionale (es. "Italiano", "English").
+         * @description title e author sono obbligatori; status di default AVAILABLE; publishedDate in formato ISO-8601 (yyyy-MM-dd); FE7: copies opzionale (≥ 1, default 1); FE8: language opzionale (es. "Italiano", "English"); AM6: description opzionale (riassunto/recensione, max 4000 caratteri).
          */
         post: operations["createBook"];
         delete?: never;
@@ -351,7 +351,7 @@ export interface paths {
         put?: never;
         /**
          * Importa un backup JSON
-         * @description Atomico: se anche una sola riga è invalida → 400 con il dettaglio per riga e nessun dato viene importato. Le entità vengono create con gli ID assegnati dal database; i riferimenti dei prestiti (bookId/memberId) sono rimappati sugli ID importati, quindi l'import può avvenire anche su un database non vuoto (le entità vengono aggiunte, mai sovrascritte).
+         * @description Atomico: se anche una sola riga è invalida → 400 con il dettaglio per riga e nessun dato viene importato. Le entità vengono create con gli ID assegnati dal database; i riferimenti dei prestiti (bookId/memberId) sono rimappati sugli ID importati, quindi l'import può avvenire anche su un database non vuoto (i libri/iscritti/prestiti vengono aggiunti, mai sovrascritti). Gli utenti sono identificati dall'username: se esiste già nel database viene aggiornato (salt/hash/ruolo/attivo/avatar/createdAt) — necessario per la migrazione tra engine.
          */
         post: operations["importData"];
         delete?: never;
@@ -476,6 +476,7 @@ export interface components {
             /** Format: int32 */
             copies?: number;
             language?: string;
+            description?: string;
         };
         BookResponse: {
             /** Format: int64 */
@@ -493,6 +494,7 @@ export interface components {
             /** Format: int32 */
             availableCopies?: number;
             language?: string;
+            description?: string;
         };
         AvatarRequest: {
             avatar: string;
@@ -662,28 +664,28 @@ export interface components {
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
-            number?: number;
-            first?: boolean;
-            last?: boolean;
-            /** Format: int32 */
-            numberOfElements?: number;
-            /** Format: int32 */
             size?: number;
             content?: components["schemas"]["MemberResponse"][];
-            sort?: components["schemas"]["SortObject"][];
+            /** Format: int32 */
+            number?: number;
+            /** Format: int32 */
+            numberOfElements?: number;
+            first?: boolean;
+            last?: boolean;
             pageable?: components["schemas"]["PageableObject"];
+            sort?: components["schemas"]["SortObject"][];
             empty?: boolean;
         };
         PageableObject: {
             /** Format: int64 */
             offset?: number;
-            paged?: boolean;
-            unpaged?: boolean;
-            sort?: components["schemas"]["SortObject"][];
             /** Format: int32 */
             pageNumber?: number;
             /** Format: int32 */
             pageSize?: number;
+            sort?: components["schemas"]["SortObject"][];
+            unpaged?: boolean;
+            paged?: boolean;
         };
         SortObject: {
             direction?: string;
@@ -698,16 +700,16 @@ export interface components {
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
-            number?: number;
-            first?: boolean;
-            last?: boolean;
-            /** Format: int32 */
-            numberOfElements?: number;
-            /** Format: int32 */
             size?: number;
             content?: components["schemas"]["LoanResponse"][];
-            sort?: components["schemas"]["SortObject"][];
+            /** Format: int32 */
+            number?: number;
+            /** Format: int32 */
+            numberOfElements?: number;
+            first?: boolean;
+            last?: boolean;
             pageable?: components["schemas"]["PageableObject"];
+            sort?: components["schemas"]["SortObject"][];
             empty?: boolean;
         };
         PageBookResponse: {
@@ -716,16 +718,16 @@ export interface components {
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
-            number?: number;
-            first?: boolean;
-            last?: boolean;
-            /** Format: int32 */
-            numberOfElements?: number;
-            /** Format: int32 */
             size?: number;
             content?: components["schemas"]["BookResponse"][];
-            sort?: components["schemas"]["SortObject"][];
+            /** Format: int32 */
+            number?: number;
+            /** Format: int32 */
+            numberOfElements?: number;
+            first?: boolean;
+            last?: boolean;
             pageable?: components["schemas"]["PageableObject"];
+            sort?: components["schemas"]["SortObject"][];
             empty?: boolean;
         };
         MeResponse: {
@@ -740,16 +742,16 @@ export interface components {
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
-            number?: number;
-            first?: boolean;
-            last?: boolean;
-            /** Format: int32 */
-            numberOfElements?: number;
-            /** Format: int32 */
             size?: number;
             content?: components["schemas"]["UserResponse"][];
-            sort?: components["schemas"]["SortObject"][];
+            /** Format: int32 */
+            number?: number;
+            /** Format: int32 */
+            numberOfElements?: number;
+            first?: boolean;
+            last?: boolean;
             pageable?: components["schemas"]["PageableObject"];
+            sort?: components["schemas"]["SortObject"][];
             empty?: boolean;
         };
         BackupExportResponse: {
@@ -1295,6 +1297,7 @@ export interface operations {
             query?: {
                 title?: string;
                 language?: string;
+                genre?: string;
                 status?: "AVAILABLE" | "CHECKED_OUT" | "RETURNED";
                 sort?: string;
                 page?: number;
