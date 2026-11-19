@@ -354,7 +354,7 @@ curl -X POST localhost:8080/api/import/books -H "Authorization: Bearer <token>" 
 ## Test
 
 ```bash
-mvn test        # 253 test: unit (Mockito), slice (@DataJpaTest), integrazione (@SpringBootTest + MockMvc)
+mvn test        # 300 test: unit (Mockito), slice (@DataJpaTest), integrazione (@SpringBootTest + MockMvc)
 mvn verify      # aggiunge il report JaCoCo e il check ≥ 80% line coverage sui service
 ```
 
