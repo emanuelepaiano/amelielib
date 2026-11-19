@@ -160,6 +160,14 @@ public class AuthService {
                 !e.getKey().equals(keepToken) && e.getValue().username().equals(username));
     }
 
+    /**
+     * AM11: invalida tutti i token in memoria (reset del database: tutti gli
+     * utenti di business vengono eliminati e ricreato solo {@code admin}).
+     */
+    public void clearTokens() {
+        tokens.clear();
+    }
+
     /** Restituisce l'utente del token se valido e non scaduto, altrimenti vuoto. */
     public Optional<AuthenticatedUser> validate(String token) {
         if (token == null || token.isBlank()) {
