@@ -173,11 +173,11 @@ describe('MembersPage', () => {
     expect(calls.some(c => c.init?.method === 'POST')).toBe(false)
   })
 
-  it('GESTISCE il 400 sul delete (prestiti in corso) con toast', async () => {
+  it('GESTISCE il 400 sul delete (prestiti associati) con toast', async () => {
     mockFetch(
       membersHandler((url, init) =>
         url === '/api/members/1' && init?.method === 'DELETE'
-          ? { status: 400, body: { message: 'Impossibile eliminare l' + "'iscritto con ID 1: ha prestiti in corso." } }
+          ? { status: 400, body: { message: 'Impossibile eliminare l' + "'iscritto con ID 1: ha prestiti associati." } }
           : undefined
       )
     )
@@ -190,7 +190,7 @@ describe('MembersPage', () => {
 
     expect(await screen.findByText('Impossibile eliminare')).toBeInTheDocument()
     expect(
-      screen.getByText('Impossibile eliminare l' + "'iscritto con ID 1: ha prestiti in corso.")
+      screen.getByText('Impossibile eliminare l' + "'iscritto con ID 1: ha prestiti associati.")
     ).toBeInTheDocument()
   })
 })

@@ -307,8 +307,10 @@ class LibraryApiIntegrationTest {
                 .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("Libro non trovato")));
     }
 
+    // Fix S58: il guard blocca il delete con ANY prestito (anche RETURNED),
+    // così il backup (AM5) non può mai contenere prestiti orfani
     @Test
-    void bookDeleteGuard400ConPrestitiInCorso() throws Exception {
+    void bookDeleteGuard400ConPrestiti() throws Exception {
         long bookId = createBook("Dune", "AVAILABLE");
         long memberId = createMember("Mario", "Rossi", null);
         createLoan(bookId, memberId, null, null);
@@ -316,15 +318,18 @@ class LibraryApiIntegrationTest {
         mockMvc.perform(delete("/api/books/" + bookId))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
-                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("prestiti in corso")));
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("prestiti associati")));
 
-        // dopo il return il delete passa (GET /api/members/{id}/loans restituisce un array JSON)
+        // anche dopo il return il delete resta bloccato: la storia del prestito
+        // non può essere orfana (GET /api/members/{id}/loans restituisce un array JSON)
         MvcResult loanResult = mockMvc.perform(get("/api/members/" + memberId + "/loans"))
                 .andExpect(status().isOk()).andReturn();
         long loanId = readJson(loanResult).get(0).get("id").asLong();
         mockMvc.perform(post("/api/loans/" + loanId + "/return")).andExpect(status().isOk());
 
-        mockMvc.perform(delete("/api/books/" + bookId)).andExpect(status().isNoContent());
+        mockMvc.perform(delete("/api/books/" + bookId))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("prestiti associati")));
     }
 
     // ---- Members -------------------------------------------------------------------
@@ -424,21 +429,27 @@ class LibraryApiIntegrationTest {
                 .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("email")));
     }
 
+    // Fix S58: il guard blocca il delete con ANY prestito (anche RETURNED),
+    // così il backup (AM5) non può mai contenere prestiti orfani
     @Test
-    void memberDeleteGuard400ConPrestitiInCorso() throws Exception {
+    void memberDeleteGuard400ConPrestiti() throws Exception {
         long bookId = createBook("Dune", "AVAILABLE");
         long memberId = createMember("Mario", "Rossi", null);
         createLoan(bookId, memberId, null, null);
 
         mockMvc.perform(delete("/api/members/" + memberId))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.status").value(400));
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("prestiti associati")));
 
-        // dopo il return il delete passa (GET /api/members/{id}/loans restituisce un array JSON)
+        // anche dopo il return il delete resta bloccato: la storia del prestito
+        // non può essere orfana
         JsonNode loans = getJson("/api/members/" + memberId + "/loans");
         long loanId = loans.get(0).get("id").asLong();
         mockMvc.perform(post("/api/loans/" + loanId + "/return")).andExpect(status().isOk());
-        mockMvc.perform(delete("/api/members/" + memberId)).andExpect(status().isNoContent());
+        mockMvc.perform(delete("/api/members/" + memberId))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("prestiti associati")));
     }
 
     @Test

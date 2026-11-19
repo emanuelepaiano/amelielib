@@ -4,8 +4,6 @@ import com.example.library.dto.MemberRequest;
 import com.example.library.dto.MemberResponse;
 import com.example.library.exception.BusinessException;
 import com.example.library.exception.ResourceNotFoundException;
-import com.example.library.model.Loan;
-import com.example.library.model.LoanStatus;
 import com.example.library.model.Member;
 import com.example.library.repository.LoanRepository;
 import com.example.library.repository.MemberRepository;
@@ -50,13 +48,6 @@ class MemberServiceTest {
         return member;
     }
 
-    private Loan loan(Long id, Long memberId, LoanStatus status) {
-        Loan loan = new Loan(1L, memberId, LocalDate.now(), LocalDate.now().plusDays(14));
-        loan.setId(id);
-        loan.setStatus(status);
-        return loan;
-    }
-
     @Test
     void save_senzaOpzioni_applicaDefaultAttivoERegistroOggi() {
         when(memberRepository.save(any(Member.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -96,24 +87,25 @@ class MemberServiceTest {
         assertThat(response.province()).isEqualTo("RM");
     }
 
+    // Fix S58: il guard blocca qualsiasi prestito (anche RETURNED), non solo PENDING
     @Test
     void delete_conPrestitiPending_lanciaBusiness() {
         when(memberRepository.existsById(1L)).thenReturn(true);
-        when(loanRepository.findAllByMemberId(1L)).thenReturn(List.of(loan(1L, 1L, LoanStatus.PENDING)));
+        when(loanRepository.countByMemberId(1L)).thenReturn(1L);
 
         assertThatThrownBy(() -> memberService.delete(1L))
                 .isInstanceOf(BusinessException.class)
-                .hasMessageContaining("prestiti in corso");
+                .hasMessageContaining("prestiti associati");
     }
 
     @Test
-    void delete_conSoloPrestitiRestituiti_permiteEliminazione() {
+    void delete_conSoloPrestitiRestituiti_lanciaBusiness() {
         when(memberRepository.existsById(1L)).thenReturn(true);
-        when(loanRepository.findAllByMemberId(1L)).thenReturn(List.of(loan(1L, 1L, LoanStatus.RETURNED)));
+        when(loanRepository.countByMemberId(1L)).thenReturn(2L);
 
-        memberService.delete(1L);
-
-        verify(memberRepository).deleteById(1L);
+        assertThatThrownBy(() -> memberService.delete(1L))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("prestiti associati");
     }
 
     @Test

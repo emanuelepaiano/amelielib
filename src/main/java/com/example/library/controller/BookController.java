@@ -68,8 +68,8 @@ public class BookController {
         return ResponseEntity.ok(updated);
     }
 
-    // DELETE /api/books/{id} - elimina un libro (400 se ha prestiti in corso, T2.5)
-    @Operation(summary = "Elimina un libro", description = "400 se il libro ha prestiti PENDING (in corso).")
+    // DELETE /api/books/{id} - elimina un libro (400 se ha prestiti, T2.5 + Fix S58)
+    @Operation(summary = "Elimina un libro", description = "400 se il libro ha prestiti associati (in qualunque stato: bloccare la deletion evita prestiti orfani che romperebbero l'import dei backup AM5).")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteBook(@PathVariable Long id) {
         bookService.delete(id);

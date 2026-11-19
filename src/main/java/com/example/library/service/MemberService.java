@@ -4,7 +4,6 @@ import com.example.library.dto.MemberRequest;
 import com.example.library.dto.MemberResponse;
 import com.example.library.exception.BusinessException;
 import com.example.library.exception.ResourceNotFoundException;
-import com.example.library.model.LoanStatus;
 import com.example.library.model.Member;
 import com.example.library.repository.LoanRepository;
 import com.example.library.repository.MemberRepository;
@@ -108,17 +107,18 @@ public class MemberService {
         return toResponse(memberRepository.save(member));
     }
 
-    // T2.5: un iscritto con prestiti attivi (PENDING) non può essere eliminato
+    // T2.5: un iscritto con prestiti attivi (PENDING) non può essere eliminato;
+    // Fix S58: blocco esteso a TUTTI i prestiti (anche RETURNED) — altrimenti la
+    // deletion lascia prestiti orfani (memberId assente) che rompono l'import
+    // dei backup (AM5).
     @Transactional
     public void delete(Long id) {
         if (!memberRepository.existsById(id)) {
             throw new ResourceNotFoundException("Iscritto non trovato con ID " + id);
         }
-        boolean hasActiveLoan = loanRepository.findAllByMemberId(id).stream()
-                .anyMatch(loan -> loan.getStatus() == LoanStatus.PENDING);
-        if (hasActiveLoan) {
+        if (loanRepository.countByMemberId(id) > 0) {
             throw new BusinessException(
-                    "Impossibile eliminare l'iscritto con ID " + id + ": ha prestiti in corso.");
+                    "Impossibile eliminare l'iscritto con ID " + id + ": ha prestiti associati.");
         }
         memberRepository.deleteById(id);
     }

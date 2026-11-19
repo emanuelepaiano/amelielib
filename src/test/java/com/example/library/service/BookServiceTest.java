@@ -7,7 +7,6 @@ import com.example.library.exception.ResourceNotFoundException;
 import com.example.library.model.Book;
 import com.example.library.model.BookStatus;
 import com.example.library.model.Location;
-import com.example.library.model.Loan;
 import com.example.library.model.LoanStatus;
 import com.example.library.repository.BookRepository;
 import com.example.library.repository.LocationRepository;
@@ -59,21 +58,25 @@ class BookServiceTest {
         return book;
     }
 
-    private Loan loan(Long id, Long bookId, LoanStatus status) {
-        Loan loan = new Loan(bookId, 1L, LocalDate.now(), LocalDate.now().plusDays(14));
-        loan.setId(id);
-        loan.setStatus(status);
-        return loan;
-    }
-
+    // Fix S58: il guard blocca qualsiasi prestito (anche RETURNED), non solo PENDING
     @Test
     void delete_conPrestitiPending_lanciaBusiness() {
         when(bookRepository.existsById(1L)).thenReturn(true);
-        when(loanRepository.findActiveByBookId(1L)).thenReturn(Optional.of(loan(1L, 1L, LoanStatus.PENDING)));
+        when(loanRepository.countByBookId(1L)).thenReturn(1L);
 
         assertThatThrownBy(() -> bookService.delete(1L))
                 .isInstanceOf(BusinessException.class)
-                .hasMessageContaining("prestiti in corso");
+                .hasMessageContaining("prestiti associati");
+    }
+
+    @Test
+    void delete_conPrestitiReturned_lanciaBusiness() {
+        when(bookRepository.existsById(1L)).thenReturn(true);
+        when(loanRepository.countByBookId(1L)).thenReturn(3L);
+
+        assertThatThrownBy(() -> bookService.delete(1L))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("prestiti associati");
     }
 
     @Test
@@ -85,9 +88,9 @@ class BookServiceTest {
     }
 
     @Test
-    void delete_senzaPrestitiAttivi_eliminaIlLibro() {
+    void delete_senzaPrestiti_eliminaIlLibro() {
         when(bookRepository.existsById(1L)).thenReturn(true);
-        when(loanRepository.findActiveByBookId(1L)).thenReturn(Optional.empty());
+        when(loanRepository.countByBookId(1L)).thenReturn(0L);
 
         bookService.delete(1L);
 
