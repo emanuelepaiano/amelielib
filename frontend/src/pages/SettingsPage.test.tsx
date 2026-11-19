@@ -407,3 +407,92 @@ describe('SettingsPage (AM5, TAM5.2: tab Backup)', () => {
     expect(await screen.findByText('File non valido')).toBeInTheDocument()
   })
 })
+
+describe('SettingsPage (AM11, TAM11.3: zona a rischio reset)', () => {
+  function resetHandler(
+    overrides?: (url: string, init?: RequestInit) => { status: number; body?: unknown } | undefined
+  ) {
+    return (url: string, init?: RequestInit) => {
+      if (overrides) {
+        const r = overrides(url, init)
+        if (r) return r
+      }
+      if (url === '/api/admin/settings' && init?.method !== 'PUT') {
+        return { status: 200, body: { dbType: 'h2', jdbcUrl: 'jdbc:h2:file:./data/librarydb' } }
+      }
+      if (url === '/api/admin/advanced') {
+        return { status: 200, body: { loanDays: 14, csvDelimiter: ',' } }
+      }
+      return { status: 404, body: { message: 'Risorsa non trovata' } }
+    }
+  }
+
+  it('RENDER la zona a rischio nella tab Database con il pulsante Reset database', async () => {
+    mockFetch(resetHandler())
+    renderSettings()
+
+    fireEvent.click(await screen.findByText('Database'))
+
+    expect(await screen.findByText('Zona a rischio')).toBeInTheDocument()
+    expect(screen.getByText('Reset database')).toBeInTheDocument()
+  })
+
+  it('CONFERMA il reset solo digitando RESET (doppia conferma) e chiama POST /api/admin/reset', async () => {
+    const { calls } = mockFetch(
+      resetHandler((url, init) =>
+        url === '/api/admin/reset' && init?.method === 'POST'
+          ? { status: 200, body: { loans: 1, books: 1, members: 1, users: 2 } }
+          : undefined
+      )
+    )
+    renderSettings()
+
+    fireEvent.click(await screen.findByText('Database'))
+    fireEvent.click(await screen.findByText('Reset database'))
+
+    // dialog di warning con la conferma da digitare
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toHaveTextContent('Azzerare il database?')
+
+    // il pulsante di conferma resta disabilitato finché non digiti RESET
+    const confirmBtn = screen.getByText('Reset')
+    expect(confirmBtn).toBeDisabled()
+    fireEvent.change(screen.getByLabelText('Conferma digitando RESET'), { target: { value: 'reset' } })
+    expect(confirmBtn).toBeDisabled()
+    fireEvent.change(screen.getByLabelText('Conferma digitando RESET'), { target: { value: 'RESET' } })
+    expect(confirmBtn).toBeEnabled()
+
+    fireEvent.click(confirmBtn)
+
+    await waitFor(() => {
+      expect(calls.some(c => c.url === '/api/admin/reset' && c.init?.method === 'POST')).toBe(true)
+    })
+    expect(await screen.findByText('Database azzerato')).toBeInTheDocument()
+    expect(screen.getByText('Tutti i dati sono stati eliminati. Accedi con admin/admin.')).toBeInTheDocument()
+    // il dialog si chiude al successo
+    expect(screen.queryByText('Azzerare il database?')).not.toBeInTheDocument()
+  })
+
+  it('MOSTRA il toast di errore se il reset fallisce (dialog rimasto aperto)', async () => {
+    mockFetch(
+      resetHandler((url, init) =>
+        url === '/api/admin/reset' && init?.method === 'POST'
+          ? { status: 400, body: { message: 'Simulazione di errore' } }
+          : undefined
+      )
+    )
+    renderSettings()
+
+    fireEvent.click(await screen.findByText('Database'))
+    fireEvent.click(await screen.findByText('Reset database'))
+
+    await screen.findByRole('dialog')
+    fireEvent.change(screen.getByLabelText('Conferma digitando RESET'), { target: { value: 'RESET' } })
+    fireEvent.click(screen.getByText('Reset'))
+
+    expect(await screen.findByText('Errore')).toBeInTheDocument()
+    expect(screen.getByText('Simulazione di errore')).toBeInTheDocument()
+    // il dialog resta aperto per permettere il riprova
+    expect(screen.getByText('Azzerare il database?')).toBeInTheDocument()
+  })
+})

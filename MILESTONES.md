@@ -485,7 +485,7 @@ AM6 descrizione+genere ──► AM7 posizioni ──► AM8 notifica posizione 
 
 ## Fase v2.1 — Nuove funzionalità (richieste a S42, 2026-11-17)
 
-> Stato: **in corso** (pianificata S42, dopo la chiusura di AM5 — tag `v2.0.0`): **AM6 chiusa (S44), AM7 chiusa (S45), AM8 chiusa (S46), AM9 chiusa (S47), AM10 chiusa (S50), AM12 chiusa (S53)**; resta AM11. Regime identico alle fasi precedenti: branch `features/implementazione_amX` staccato da `develop`, commit solo lì, merge in `develop` solo a criteri di accettazione verificati, `PROGRESS.md` aggiornato a fine sessione. Ordine proposto: **AM5 → AM6 → AM7 → AM8 → AM9 → AM10 → AM11 → AM12** (AM8 dipende da AM7; AM10 dopo AM6/AM7 perché il CSV deve includere i nuovi campi; AM11 prima di AM12, essendo l'operazione più distruttiva; AM12 dipende da AM10). A chiusura della fase si propone il tag **`v2.1.0`**.
+> Stato: **COMPLETATA** (pianificata S42, dopo la chiusura di AM5 — tag `v2.0.0`): **AM6 chiusa (S44), AM7 chiusa (S45), AM8 chiusa (S46), AM9 chiusa (S47), AM10 chiusa (S50), AM11 chiusa (S55–S56), AM12 chiusa (S53)**. Regime identico alle fasi precedenti: branch `features/implementazione_amX` staccato da `develop`, commit solo lì, merge in `develop` solo a criteri di accettazione verificati, `PROGRESS.md` aggiornato a fine sessione. Ordine proposto: **AM5 → AM6 → AM7 → AM8 → AM9 → AM10 → AM11 → AM12** (AM8 dipende da AM7; AM10 dopo AM6/AM7 perché il CSV deve includere i nuovi campi; AM11 prima di AM12, essendo l'operazione più distruttiva; AM12 dipende da AM10). A chiusura della fase si propone il tag **`v2.1.0`**.
 >
 > **Decisioni di design per i punti 6 e 7 — CHIUSE in S42 con l'utente**: posizione **nullable senza record di default** (AM7); notifica al checkout via **pulsante "Localizza"** sulla riga del prestito (AM8). Ruoli CSV (AM10): export/import disponibili a tutti i ruoli autenticati.
 
@@ -624,14 +624,16 @@ Nota di contesto: `Book.genre` esiste già (entità, DTO, colonna e campo form i
 - `POST /api/admin/reset` (**solo ADMIN**; 403 per gli altri ruoli, 401 senza token): `@Transactional` — elimina i dati di business in ordine `loans → books → members → users`, poi **ricrea l'utente `admin` con password `admin`** (nuovo salt/hash, stessa logica del `DataSeeder`) nella stessa transazione → subito loggabile. La configurazione (file `data/amelilib-settings.json` / `data/amelilib-advanced.json`) è **fuori** dal database di business e non viene toccata.
 - **UI**: tab Database, contenitore separato **"Zona a rischio"** (bordo rosso): tasto rosso **Reset database** → dialog di warning (elenca cosa viene cancellato, inclusi gli utenti) + **conferma digitando "RESET"** → toast di successo. i18n it/en.
 
-- [ ] **TAM11.1** (backend): `POST /api/admin/reset` + `@Operation` springdoc + README (403 Operator documentato)
-- [ ] **TAM11.2** (frontend): zona a rischio nella tab Database, dialog con digitazione di "RESET", toast; i18n it/en
-- [ ] **TAM11.3**: test (reset → 200 + tabelle business vuote + login `admin`/`admin` immediato; OPERATOR → 403; senza token → 401) + doc
+- [x] **TAM11.1** (backend): `POST /api/admin/reset` + `@Operation` springdoc + README (403 Operator documentato) ✅ S55
+- [x] **TAM11.2** (frontend): zona a rischio nella tab Database, dialog con digitazione di "RESET", toast; i18n it/en ✅ S55
+- [x] **TAM11.3**: test (reset → 200 + tabelle business vuote + login `admin`/`admin` immediato; OPERATOR → 403; senza token → 401) + doc ✅ S56 (backend: `ResetApiIntegrationTest` 3 test — 200 con conteggi + tabelle business vuote + unico utente `admin` + token pre-reset invalidi + login `admin`/`admin` immediato, OPERATOR → 403, senza token → 401; frontend: `SettingsPage.test.tsx` +3 — zona a rischio, doppia conferma (pulsante disabilitato finché non digiti "RESET"), 200 → toast + dialog chiuso, errore → toast + dialog aperto)
 
 **Criteri di accettazione**
-- [ ] Dopo il reset: nessun libro/iscritto/prestito/utente residuo; login `admin`/`admin` funziona subito
-- [ ] L'azione richiede doppia conferma (dialog + digitazione) e solo l'ADMIN può vederla e avviarla
-- [ ] `mvn verify` + `npm test` + build verdi
+- [x] Dopo il reset: nessun libro/iscritto/prestito/utente residuo; login `admin`/`admin` funziona subito (S56: `resetDaAdmin_200ETableBusinessVuoteEAdminSubitoLoggabile` — totalElements 0 su books/members/loans, unico utente `admin`, token pre-reset → 401, login immediato OK; utenti eliminati non si autenticano)
+- [x] L'azione richiede doppia conferma (dialog + digitazione) e solo l'ADMIN può vederla e avviarla (S56: frontend — pulsante conferma disabilitato finché non digiti "RESET", solo nella tab Database raggiungibile dagli ADMIN (guard `RequireAdmin` + 403 testati in S32/S34); backend — OPERATOR → 403, senza token → 401)
+- [x] `mvn verify` + `npm test` + build verdi (S56: `mvn verify` **300 test** gate JaCoCo OK, `npm test` **133/133**, build verde)
+
+> **Milestone AM11: CHIUSA** (S56, 2026-11-19: TAM11.3 — `ResetApiIntegrationTest` (3 test: 200 + conteggi + tabelle business vuote + unico utente `admin` subito loggabile + token pre-reset invalidati, OPERATOR → 403, senza token → 401) + test UI della zona a rischio (doppia conferma con digitazione "RESET", 200 → toast + dialog chiuso, errore → toast + dialog aperto). **Fase v2.1: tutti i task AM6–AM12 completati → tag `v2.1.0` proposto su `develop` (in attesa di conferma).**
 
 **Dipendenze**: AM5 (per ultima, a sistema stabile). **Stima**: 1 sessione.
 
@@ -695,12 +697,12 @@ Nota di contesto: `Book.genre` esiste già (entità, DTO, colonna e campo form i
 | AM8 Notifica posizione al checkout ✅ | — | 1 sessione | `locationName` in `LoanResponse` + pulsante "Localizza" |
 | AM9 Dashboard scorciatoie ✅ | — | 1 sessione | card/pannelli cliccabili → filtri via URL params |
 | AM10 Export/Import CSV ✅ | — | 2 sessioni | export 3 tabelle + import CSV libri/iscritti |
-| AM11 Reset database ⏳ | — | 1 sessione | `POST /api/admin/reset` + zona a rischio UI |
+| AM11 Reset database ✅ | — | 1 sessione | `POST /api/admin/reset` + zona a rischio UI |
 | AM12 Separatore CSV (avanzate) ✅ | — | 1 sessione | `csvDelimiter` via `/api/admin/advanced` (writer + parser) |
 
 **Totale: 6-9 sessioni (M0–M5, chiuse) + 5 sessioni per la fase Frontend (S13–S17, completata) + ~8-9 sessioni per la fase v1.1 (FE6–FE10, pianificata in S18) → chiusura con tag `v1.1.0`.**
 
-**Fase v2.0: COMPLETATA (tag `v2.0.0` su `develop`). Fase v2.1 (AM6–AM12, pianificata S42, AM12 aggiunta S53): in corso — AM6 (S44), AM7 (S45), AM8 (S46), AM9 (S47), AM10 (S50) e AM12 (S53) chiuse; resta AM11 → chiusura con il tag proposto `v2.1.0`.**
+**Fase v2.0: COMPLETATA (tag `v2.0.0` su `develop`). Fase v2.1 (AM6–AM12, pianificata S42, AM12 aggiunta S53): COMPLETATA — AM6 (S44), AM7 (S45), AM8 (S46), AM9 (S47), AM10 (S50), AM11 (S55–S56) e AM12 (S53) chiuse → chiusura con il tag proposto `v2.1.0` (in attesa di conferma, S56).**
 
 ### Regole operative
 - Una sessione = un massimo di 2 task; mai saltare milestone (le dipendenze sono reali: il test di M3 presuppone gli enum di M1).

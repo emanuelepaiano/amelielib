@@ -148,6 +148,12 @@ CRUD delle posizioni dei libri (scaffali/corridoi); disponibile a entrambi i ruo
 Flusso di migrazione tra database (con AM3): esporta il backup → cambia l'engine
 (`PUT /api/admin/settings` + restart) → importa il backup.
 
+### Reset del database (AM11, solo Administrator)
+
+| Metodo | Path | Note |
+|---|---|---|
+| POST | `/api/admin/reset` | azzera tutti i dati di business — elimina in ordine prestiti → libri → iscritti → utenti — e ricrea l'utente di default `admin`/`admin` (subito loggabile). La configurazione in file (`data/amelilib-settings.json`, `data/amelilib-advanced.json`) resta invariata. Tutti i token di sessione vengono invalidati. 200 con i conteggi dei record eliminati `{loans, books, members, users}`; solo ADMIN (403 per gli altri ruoli, 401 senza token) |
+
 ### CSV (AM10, tutti i ruoli autenticati)
 
 | Metodo | Path | Note |
@@ -335,6 +341,9 @@ curl -X POST localhost:8080/api/admin/backup/import -H "Authorization: Bearer <t
   -H 'Content-Type: application/json' \
   --data-binary @backup.json
 
+# Reset del database (AM11, solo ADMIN): azzera prestiti/libri/iscritti/utenti, ricrea admin/admin
+curl -X POST localhost:8080/api/admin/reset -H "Authorization: Bearer <token>"
+
 # Export CSV (AM10): tutte le righe, UTF-8 con BOM
 curl 'localhost:8080/api/export/books' -H "Authorization: Bearer <token>" -o books.csv
 # Import CSV (AM10): atomico, una riga invalida → 400 senza dati importati
@@ -345,7 +354,7 @@ curl -X POST localhost:8080/api/import/books -H "Authorization: Bearer <token>" 
 ## Test
 
 ```bash
-mvn test        # 253 test: unit (Mockito), slice (@DataJpaTest), integrazione (@SpringBootTest + MockMvc)
+mvn test        # 300 test: unit (Mockito), slice (@DataJpaTest), integrazione (@SpringBootTest + MockMvc)
 mvn verify      # aggiunge il report JaCoCo e il check ≥ 80% line coverage sui service
 ```
 

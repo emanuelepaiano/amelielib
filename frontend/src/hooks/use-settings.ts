@@ -12,6 +12,9 @@ export type AdvancedReq = components['schemas']['AdvancedSettingsRequest']
 export const DB_TYPES = ['h2', 'sqlite', 'postgres', 'mysql'] as const
 export type DbType = (typeof DB_TYPES)[number]
 
+/** AM11 (TAM11.1): risposta di POST /api/admin/reset — conteggi dei record eliminati. */
+export type ResetResp = components['schemas']['ResetResponse']
+
 /** La API maschera la password nella risposta: se non ne inserisci una nuova, resta invariata. */
 export const PASSWORD_MASK = '••••••'
 
@@ -48,5 +51,16 @@ export function useSaveAdvanced() {
     mutationFn: (req: AdvancedReq) =>
       api<Advanced>('/api/admin/advanced', { method: 'PUT', body: JSON.stringify(req) }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['advanced-settings'] })
+  })
+}
+
+/**
+ * AM11 (TAM11.1): POST /api/admin/reset — azzera i dati di business e ricrea
+ * admin/admin. Non invalida query: dopo il successo tutte le sessioni sono
+ * invalidate lato server e la UI torna alla schermata di login.
+ */
+export function useResetDb() {
+  return useMutation({
+    mutationFn: () => api<ResetResp>('/api/admin/reset', { method: 'POST' })
   })
 }

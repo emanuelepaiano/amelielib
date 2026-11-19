@@ -429,6 +429,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reset del database
+         * @description Elimina tutti i dati di business (prestiti, libri, iscritti, utenti) e ricrea l'utente di default `admin`/`admin`, subito loggabile. La configurazione in file (data/amelilib-settings.json, data/amelilib-advanced.json) resta invariata. Tutti i token di sessione vengono invalidati. Solo Administrator: 403 per gli altri ruoli, 401 senza token valido. Ritorna i conteggi dei record eliminati.
+         */
+        post: operations["reset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/backup/import": {
         parameters: {
             query?: never;
@@ -776,6 +796,16 @@ export interface components {
             /** @enum {string} */
             role: "ADMIN" | "OPERATOR";
         };
+        ResetResponse: {
+            /** Format: int64 */
+            loans?: number;
+            /** Format: int64 */
+            books?: number;
+            /** Format: int64 */
+            members?: number;
+            /** Format: int64 */
+            users?: number;
+        };
         BackupImportRequest: {
             books?: components["schemas"]["BookImport"][];
             members?: components["schemas"]["MemberImport"][];
@@ -848,15 +878,15 @@ export interface components {
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
-            size?: number;
-            content?: components["schemas"]["MemberResponse"][];
-            /** Format: int32 */
             number?: number;
             /** Format: int32 */
             numberOfElements?: number;
-            sort?: components["schemas"]["SortObject"][];
             first?: boolean;
             last?: boolean;
+            /** Format: int32 */
+            size?: number;
+            content?: components["schemas"]["MemberResponse"][];
+            sort?: components["schemas"]["SortObject"][];
             pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
@@ -884,15 +914,15 @@ export interface components {
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
-            size?: number;
-            content?: components["schemas"]["LocationResponse"][];
-            /** Format: int32 */
             number?: number;
             /** Format: int32 */
             numberOfElements?: number;
-            sort?: components["schemas"]["SortObject"][];
             first?: boolean;
             last?: boolean;
+            /** Format: int32 */
+            size?: number;
+            content?: components["schemas"]["LocationResponse"][];
+            sort?: components["schemas"]["SortObject"][];
             pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
@@ -902,15 +932,15 @@ export interface components {
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
-            size?: number;
-            content?: components["schemas"]["LoanResponse"][];
-            /** Format: int32 */
             number?: number;
             /** Format: int32 */
             numberOfElements?: number;
-            sort?: components["schemas"]["SortObject"][];
             first?: boolean;
             last?: boolean;
+            /** Format: int32 */
+            size?: number;
+            content?: components["schemas"]["LoanResponse"][];
+            sort?: components["schemas"]["SortObject"][];
             pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
@@ -920,15 +950,15 @@ export interface components {
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
-            size?: number;
-            content?: components["schemas"]["BookResponse"][];
-            /** Format: int32 */
             number?: number;
             /** Format: int32 */
             numberOfElements?: number;
-            sort?: components["schemas"]["SortObject"][];
             first?: boolean;
             last?: boolean;
+            /** Format: int32 */
+            size?: number;
+            content?: components["schemas"]["BookResponse"][];
+            sort?: components["schemas"]["SortObject"][];
             pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
@@ -944,15 +974,15 @@ export interface components {
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
-            size?: number;
-            content?: components["schemas"]["UserResponse"][];
-            /** Format: int32 */
             number?: number;
             /** Format: int32 */
             numberOfElements?: number;
-            sort?: components["schemas"]["SortObject"][];
             first?: boolean;
             last?: boolean;
+            /** Format: int32 */
+            size?: number;
+            content?: components["schemas"]["UserResponse"][];
+            sort?: components["schemas"]["SortObject"][];
             pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
@@ -1833,6 +1863,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["UserResponse"];
+                };
+            };
+        };
+    };
+    reset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResetResponse"];
                 };
             };
         };

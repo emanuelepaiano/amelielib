@@ -9,6 +9,7 @@ import {
 import { useNavigate } from 'react-router-dom'
 import { ApiError, api } from '../lib/api'
 import { cn } from '../lib/cn'
+import { clearSession } from '../lib/auth'
 import { downloadJson } from '../lib/download'
 import { useToast } from '../lib/toast'
 import { fmtDate } from '../lib/format'
@@ -21,6 +22,7 @@ import {
   useSaveDbSettings,
   useAdvanced,
   useSaveAdvanced,
+  useResetDb,
   DB_TYPES,
   type DbType,
   type DbSettingsReq
@@ -489,9 +491,15 @@ function useForbiddenRedirect(isError: boolean, error: unknown) {
 function DatabaseTab() {
   const { t } = useI18n()
   const { toast } = useToast()
+  const navigate = useNavigate()
   const { data, isPending, isError, error } = useDbSettings()
   const save = useSaveDbSettings()
+  const reset = useResetDb()
   useForbiddenRedirect(isError, error)
+
+  // AM11 (TAM11.2): reset del database — doppia conferma (dialog + digitazione "RESET")
+  const [resetOpen, setResetOpen] = useState(false)
+  const [resetConfirm, setResetConfirm] = useState('')
 
   const [dbType, setDbType] = useState<DbType>('h2')
   const [host, setHost] = useState('')
@@ -530,6 +538,26 @@ function DatabaseTab() {
     save.mutate(req, {
       onSuccess: () => toast(t('settings.db.savedToast'), t('settings.db.savedMsg')),
       onError: e => toast(t('common.error'), e instanceof ApiError ? e.message : errMsg(e, t('common.unexpected')), 'error')
+    })
+  }
+
+  function closeReset() {
+    setResetOpen(false)
+    setResetConfirm('')
+  }
+
+  function doReset() {
+    reset.mutate(undefined, {
+      onSuccess: () => {
+        closeReset()
+        toast(t('settings.reset.successToast'), t('settings.reset.successMsg'))
+        // AM11: dopo il reset tutte le sessioni sono invalidate lato server
+        // (inclusa la corrente): torna alla schermata di login per admin/admin
+        clearSession()
+        navigate('/login', { replace: true })
+      },
+      onError: e =>
+        toast(t('common.error'), e instanceof ApiError ? e.message : errMsg(e, t('common.unexpected')), 'error')
     })
   }
 
@@ -598,7 +626,42 @@ function DatabaseTab() {
           </Button>
           <span className="text-[11.5px] text-muted">{t('settings.db.restartWarning')}</span>
         </div>
+
+        {/* AM11 (TAM11.2): zona a rischio — reset del database con conferma esplicita */}
+        <div className="mt-6 max-w-[560px] rounded-xl border border-danger-border bg-danger-soft px-4 py-3.5">
+          <p className="text-[13px] font-semibold text-danger">{t('settings.reset.title')}</p>
+          <p className="mt-1 text-[12.5px] text-muted">{t('settings.reset.desc')}</p>
+          <Button variant="danger" className="mt-3" onClick={() => setResetOpen(true)}>
+            {t('settings.reset.action')}
+          </Button>
+        </div>
       </div>
+
+      {/* AM11 (TAM11.2): conferma reset — richiede di digitare "RESET" */}
+      <Dialog open={resetOpen} onClose={closeReset} danger>
+        <DialogHead title={t('settings.reset.dialogTitle')} danger onClose={closeReset} />
+        <DialogBody>
+          <p className="text-[13.5px]">{t('settings.reset.dialogBody')}</p>
+          <div className="mt-3">
+            <Field label={t('settings.reset.confirmLabel')} required>
+              <Input
+                value={resetConfirm}
+                onChange={e => setResetConfirm(e.target.value)}
+                placeholder="RESET"
+                aria-label={t('settings.reset.confirmLabel')}
+              />
+            </Field>
+          </div>
+        </DialogBody>
+        <DialogFoot>
+          <Button variant="outline" onClick={closeReset}>
+            {t('common.cancel')}
+          </Button>
+          <Button variant="danger" disabled={reset.isPending || resetConfirm !== 'RESET'} onClick={doReset}>
+            {reset.isPending ? t('settings.reset.busy') : t('settings.reset.confirmBtn')}
+          </Button>
+        </DialogFoot>
+      </Dialog>
     </div>
   )
 }
