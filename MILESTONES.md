@@ -624,8 +624,8 @@ Nota di contesto: `Book.genre` esiste già (entità, DTO, colonna e campo form i
 - `POST /api/admin/reset` (**solo ADMIN**; 403 per gli altri ruoli, 401 senza token): `@Transactional` — elimina i dati di business in ordine `loans → books → members → users`, poi **ricrea l'utente `admin` con password `admin`** (nuovo salt/hash, stessa logica del `DataSeeder`) nella stessa transazione → subito loggabile. La configurazione (file `data/amelilib-settings.json` / `data/amelilib-advanced.json`) è **fuori** dal database di business e non viene toccata.
 - **UI**: tab Database, contenitore separato **"Zona a rischio"** (bordo rosso): tasto rosso **Reset database** → dialog di warning (elenca cosa viene cancellato, inclusi gli utenti) + **conferma digitando "RESET"** → toast di successo. i18n it/en.
 
-- [ ] **TAM11.1** (backend): `POST /api/admin/reset` + `@Operation` springdoc + README (403 Operator documentato)
-- [ ] **TAM11.2** (frontend): zona a rischio nella tab Database, dialog con digitazione di "RESET", toast; i18n it/en
+- [x] **TAM11.1** (backend): `POST /api/admin/reset` + `@Operation` springdoc + README (403 Operator documentato) ✅ S55
+- [x] **TAM11.2** (frontend): zona a rischio nella tab Database, dialog con digitazione di "RESET", toast; i18n it/en ✅ S55
 - [ ] **TAM11.3**: test (reset → 200 + tabelle business vuote + login `admin`/`admin` immediato; OPERATOR → 403; senza token → 401) + doc
 
 **Criteri di accettazione**
