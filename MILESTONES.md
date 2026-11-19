@@ -684,6 +684,27 @@ Nota di contesto: `Book.genre` esiste già (entità, DTO, colonna e campo form i
 
 **Dipendenze**: FE10. **Stima**: 1 sessione (effettiva: 1).
 
+### FE12 — i18n: nuove lingue (fuori roadmap, richiesta in S60)
+
+**Obiettivo**: estendere l'i18n dell'interfaccia da 8 a **10 lingue**: russo, persiano.
+
+**Decisioni di design (S60)**:
+- Un dizionario JSON per lingua in `frontend/src/i18n/` (`ru.json`/`fa.json`), stesse 391 chiavi di `it.json` (dizionario di riferimento); completezza garantita dal tipo `Record<Lang, Record<MessageKey, string>>` (la build tsc fallisce se manca una chiave).
+- `Lang` a 10 valori e `LANGS` a 10 voci in `index.tsx` con esonimi nativi (…/Русский/فارسی); `getStoredLang` valida il valore persistito in `lib-lang` contro `LANGS`.
+- `fmtDate` locale-aware per tutte le lingue (`LOCALES` aggiunte: `ru-RU` → `gg.mm.aaaa`; `fa-IR-u-ca-gregory-nu-latn` → `aaaa/mm/gg` con calendario gregoriano — il default del locale persiano è il calendario jalali — e numerazione latina per coerenza con l'arabo).
+- Nessun cambio API; il selettore in topbar è invariato nel codice (si amplia da solo con `LANGS`). **Il layout RTL per arabo/persiano non è implementato** (follow-up opzionale).
+
+- [x] **TFE12.1**: 2 nuovi dizionari `ru.json`/`fa.json` (391 chiavi ciascuno, allineati su `it.json`) ✅ S60
+- [x] **TFE12.2**: `index.tsx` (`Lang`, `LANGS`, `DICTS`, `getStoredLang`), `format.ts` (map `LOCALES`) ✅ S60
+- [x] **TFE12.3**: test (selettore `ru`, persistenza `fa`, `getStoredLang` valore `ru`, `translate` in 10 lingue, locale date `ru`/`fa`) + doc README/AGENTS/PROGRESS ✅ S60
+
+**Criteri di accettazione**
+- [x] UI disponibile in tutte le 10 lingue con selettore e persistenza funzionanti; `npm test` **139/139** verdi + `npm run build` verde (S60)
+
+> **Milestone FE12: CHIUSA** (S60, 2026-11-19: 10 lingue UI (IT/EN/FR/ES/DE/中文/日本語/العربية/Русский/فارسی) — 2 dizionari nuovi (391 chiavi ciascuno), `Lang`/`LANGS`/`getStoredLang` aggiornati, `fmtDate` locale-aware (russo `gg.mm.aaaa`, persiano calendario gregoriano + numerazione latina `aaaa/mm/gg`); `npm test` **139/139** + build verdi; nessun cambio API; branch `features/implementazione_fe12`). **Nota**: layout RTL arabo/persiano non implementato (follow-up opzionale).
+
+**Dipendenze**: FE11. **Stima**: 1 sessione (effettiva: 1).
+
 ---
 
 ## Piano operativo
@@ -721,12 +742,15 @@ Nota di contesto: `Book.genre` esiste già (entità, DTO, colonna e campo form i
 | AM11 Reset database ✅ | — | 1 sessione | `POST /api/admin/reset` + zona a rischio UI |
 | AM12 Separatore CSV (avanzate) ✅ | — | 1 sessione | `csvDelimiter` via `/api/admin/advanced` (writer + parser) |
 | FE11 i18n nuove lingue (FR/ES/DE/ZH/JA/AR) ✅ | — | 1 sessione | 8 lingue UI (dizionari + selettore + date locale-aware), nessun cambio API |
+| FE12 i18n nuove lingue (RU/FA) ✅ | — | 1 sessione | 10 lingue UI, nessun cambio API |
 
 **Totale: 6-9 sessioni (M0–M5, chiuse) + 5 sessioni per la fase Frontend (S13–S17, completata) + ~8-9 sessioni per la fase v1.1 (FE6–FE10, pianificata in S18) → chiusura con tag `v1.1.0`.**
 
 **Fase v2.0: COMPLETATA (tag `v2.0.0` su `develop`). Fase v2.1 (AM6–AM12, pianificata S42, AM12 aggiunta S53): COMPLETATA — AM6 (S44), AM7 (S45), AM8 (S46), AM9 (S47), AM10 (S50), AM11 (S55–S56) e AM12 (S53) chiuse → **release `v2.1.0`** (S57: pom `2.1.0`, Dockerfile/compose allineati, tag `v2.1.0` su `develop`, rebuild Docker + verifica health).**
 
 **FE11 (fuori fase, richiesta in S59): CHIUSA (S59)** — i18n a 8 lingue (IT/EN/FR/ES/DE/中文/日本語/العربية), nessun cambio API, branch `features/implementazione_fe11`; layout RTL arabo non implementato (follow-up opzionale).
+
+**FE12 (fuori fase, richiesta in S60): CHIUSA (S60)** — i18n a 10 lingue (+ Русский/فارسی), nessun cambio API, branch `features/implementazione_fe12`; layout RTL arabo/persiano non implementato (follow-up opzionale).
 
 ### Regole operative
 - Una sessione = un massimo di 2 task; mai saltare milestone (le dipendenze sono reali: il test di M3 presuppone gli enum di M1).

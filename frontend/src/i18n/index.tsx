@@ -7,18 +7,20 @@ import deDict from './de.json'
 import zhDict from './zh.json'
 import jaDict from './ja.json'
 import arDict from './ar.json'
+import ruDict from './ru.json'
+import faDict from './fa.json'
 
 /**
  * FE10 (TFE10.1): i18n leggero in-house (nessuna dipendenza aggiuntiva).
- * FE11: 8 lingue — IT/EN/FR/ES/DE/ZH/JA/AR (una per dizionario JSON).
- * Dizionario in `it.json`/`en.json`/`fr.json`/`es.json`/`de.json`/`zh.json`/`ja.json`/`ar.json`;
+ * FE11: 8 lingue — IT/EN/FR/ES/DE/ZH/JA/AR; FE12: 10 lingue (+ RU/FA).
+ * Dizionario in `it.json`/`en.json`/`fr.json`/`es.json`/`de.json`/`zh.json`/`ja.json`/`ar.json`/`ru.json`/`fa.json`;
  * chiave = `namespace.nome` (es. `books.thTitle`).
  * Interpolazione: `t('loans.createdMsg', { title, name, date })` sostituisce
  * i `{{name}}` nel messaggio. La scelta è persistita in `localStorage`
  * (`lib-lang`), default `it`.
  */
 
-export type Lang = 'it' | 'en' | 'fr' | 'es' | 'de' | 'zh' | 'ja' | 'ar'
+export type Lang = 'it' | 'en' | 'fr' | 'es' | 'de' | 'zh' | 'ja' | 'ar' | 'ru' | 'fa'
 
 export const LANGS: { value: Lang; label: string }[] = [
   { value: 'it', label: 'Italiano' },
@@ -28,7 +30,9 @@ export const LANGS: { value: Lang; label: string }[] = [
   { value: 'de', label: 'Deutsch' },
   { value: 'zh', label: '中文' },
   { value: 'ja', label: '日本語' },
-  { value: 'ar', label: 'العربية' }
+  { value: 'ar', label: 'العربية' },
+  { value: 'ru', label: 'Русский' },
+  { value: 'fa', label: 'فارسی' }
 ]
 
 /** Chiavi dei messaggi: derivate da `it.json` (il dizionario di riferimento). */
@@ -44,7 +48,9 @@ const DICTS: Record<Lang, Record<MessageKey, string>> = {
   de: deDict as Record<MessageKey, string>,
   zh: zhDict as Record<MessageKey, string>,
   ja: jaDict as Record<MessageKey, string>,
-  ar: arDict as Record<MessageKey, string>
+  ar: arDict as Record<MessageKey, string>,
+  ru: ruDict as Record<MessageKey, string>,
+  fa: faDict as Record<MessageKey, string>
 }
 
 /** Traduce `key` nella lingua `lang`, interpolando i parametri `{{…}}`. */
