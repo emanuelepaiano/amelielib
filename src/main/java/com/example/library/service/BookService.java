@@ -188,15 +188,18 @@ public class BookService {
                 : null;
     }
 
-    // T2.5: un libro con prestiti attivi (PENDING) non può essere eliminato
+    // T2.5: un libro con prestiti attivi (PENDING) non può essere eliminato;
+    // Fix S58: blocco esteso a TUTTI i prestiti (anche RETURNED) — altrimenti la
+    // deletion lascia prestiti orfani (bookId assente) che rompono l'import dei
+    // backup (AM5).
     @Transactional
     public void delete(Long id) {
         if (!bookRepository.existsById(id)) {
             throw new ResourceNotFoundException("Libro non trovato con ID " + id);
         }
-        if (loanRepository.findActiveByBookId(id).isPresent()) {
+        if (loanRepository.countByBookId(id) > 0) {
             throw new BusinessException(
-                    "Impossibile eliminare il libro con ID " + id + ": ha prestiti in corso.");
+                    "Impossibile eliminare il libro con ID " + id + ": ha prestiti associati.");
         }
         bookRepository.deleteById(id);
     }

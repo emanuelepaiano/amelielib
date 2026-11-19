@@ -62,7 +62,7 @@ campo o direzione non valida → 400.
 | GET | `/api/books/{id}` | 404 se assente |
 | POST | `/api/books` | 201; `title`/`author` obbligatori; `copies` opzionale (≥ 1, default 1, FE7); `language` opzionale (es. "Italiano", FE8); `description` opzionale (riassunto/recensione, max 4000 caratteri, AM6); `locationId` opzionale (posizione esistente, **400 se assente dal DB**, AM7) |
 | PUT | `/api/books/{id}` | 404 se assente |
-| DELETE | `/api/books/{id}` | 204; 404 se assente; **400 se ha prestiti PENDING** |
+| DELETE | `/api/books/{id}` | 204; 404 se assente; **400 se ha prestiti associati (anche restituiti, fix S58)** |
 
 ### Iscritti
 
@@ -73,7 +73,7 @@ campo o direzione non valida → 400.
 | GET | `/api/members/{id}/loans` | lista (non paginata) dei prestiti dell'iscritto |
 | POST | `/api/members` | 201; `firstName`/`lastName`/`email` (valida) obbligatori; `street`/`zipCode`/`city`/`province` opzionali (indirizzo di domicilio); default `active=true`, `registrationDate`=oggi |
 | PUT | `/api/members/{id}` | 404 se assente; aggiorna nome/cognome/email/telefono e l'indirizzo di domicilio (opzionale, assente → svuotato); `active` opzionale per attivare/disattivare l'iscritto (assente → invariato) |
-| DELETE | `/api/members/{id}` | 204; 404 se assente; **400 se ha prestiti PENDING** |
+| DELETE | `/api/members/{id}` | 204; 404 se assente; **400 se ha prestiti associati (anche restituiti, fix S58)** |
 
 ### Prestiti
 

@@ -76,8 +76,8 @@ public class MemberController {
         return ResponseEntity.ok(updated);
     }
 
-    // DELETE /api/members/{id} - elimina un iscritto (400 se ha prestiti in corso, T2.5)
-    @Operation(summary = "Elimina un iscritto", description = "400 se l'iscritto ha prestiti PENDING (in corso).")
+    // DELETE /api/members/{id} - elimina un iscritto (400 se ha prestiti, T2.5 + Fix S58)
+    @Operation(summary = "Elimina un iscritto", description = "400 se l'iscritto ha prestiti associati (in qualunque stato: bloccare la deletion evita prestiti orfani che romperebbero l'import dei backup AM5).")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteMember(@PathVariable Long id) {
         memberService.delete(id);

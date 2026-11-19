@@ -108,6 +108,30 @@ class LoanRepositoryTest {
         assertThat(active).allMatch(loan -> loan.getStatus() == LoanStatus.PENDING);
     }
 
+    // ---- Fix S58: conteggi per guard di delete (qualunque stato) --------------
+
+    @Test
+    void countByBookId_contaPrestitiDiQualsiasiStato() {
+        saveLoan(1L, 1L, TODAY.plusDays(14), LoanStatus.PENDING);
+        saveLoan(1L, 2L, TODAY.minusDays(1), LoanStatus.RETURNED);
+        saveLoan(2L, 1L, TODAY.plusDays(14), LoanStatus.PENDING);
+
+        assertThat(loanRepository.countByBookId(1L)).isEqualTo(2);
+        assertThat(loanRepository.countByBookId(2L)).isEqualTo(1);
+        assertThat(loanRepository.countByBookId(99L)).isZero();
+    }
+
+    @Test
+    void countByMemberId_contaPrestitiDiQualsiasiStato() {
+        saveLoan(1L, 1L, TODAY.plusDays(14), LoanStatus.PENDING);
+        saveLoan(1L, 1L, TODAY.minusDays(1), LoanStatus.RETURNED);
+        saveLoan(2L, 2L, TODAY.plusDays(14), LoanStatus.RETURNED);
+
+        assertThat(loanRepository.countByMemberId(1L)).isEqualTo(2);
+        assertThat(loanRepository.countByMemberId(2L)).isEqualTo(1);
+        assertThat(loanRepository.countByMemberId(99L)).isZero();
+    }
+
     @Test
     void findAllByStatus_ignoraGliAltriStati() {
         saveLoan(1L, 1L, TODAY.plusDays(14), LoanStatus.PENDING);
