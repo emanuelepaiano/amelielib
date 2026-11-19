@@ -4,7 +4,7 @@ API REST Spring Boot per la gestione di una biblioteca: **libri**, **iscritti** 
 
 - **Backend**: **Java 17** · **Spring Boot 3.2.5** · **Spring Data JPA** · **H2** (file-based per il deploy, in-memory per i test) · **springdoc-openapi 2.5.0** · **Maven**
 - **Frontend**: **Vite** · **React 18** · **TypeScript** · **Tailwind CSS** · **TanStack Query** · client tipizzato generato da `/v3/api-docs` (openapi-typescript) · **Vitest** + Testing Library
-- **Versione**: **v2.0.0** (API + frontend, fase v2.0 "Amelielib" completa: AM1 rename, AM2 ruoli/autorizzazione, AM3 multi-DB, AM4 pannello impostazioni, AM5 backup export/import, AV1 avatar, LE1 estensione prestito; tag `v2.0.0` su `develop`)
+- **Versione**: **v2.1.0** (API + frontend, fase v2.0 "Amelielib" e fase v2.1 complete: AM1 rename, AM2 ruoli/autorizzazione, AM3 multi-DB, AM4 pannello impostazioni, AM5 backup export/import, AV1 avatar, LE1 estensione prestito, AM6 descrizione + filtro genere, AM7 posizioni, AM8 notifica posizione, AM9 scorciatoie dashboard, AM10 export/import CSV, AM11 reset database, AM12 separatore CSV configurabile; tag `v2.1.0` su `develop`)
 
 ## Struttura del progetto
 
@@ -62,7 +62,7 @@ campo o direzione non valida → 400.
 | GET | `/api/books/{id}` | 404 se assente |
 | POST | `/api/books` | 201; `title`/`author` obbligatori; `copies` opzionale (≥ 1, default 1, FE7); `language` opzionale (es. "Italiano", FE8); `description` opzionale (riassunto/recensione, max 4000 caratteri, AM6); `locationId` opzionale (posizione esistente, **400 se assente dal DB**, AM7) |
 | PUT | `/api/books/{id}` | 404 se assente |
-| DELETE | `/api/books/{id}` | 204; 404 se assente; **400 se ha prestiti PENDING** |
+| DELETE | `/api/books/{id}` | 204; 404 se assente; **400 se ha prestiti associati (anche restituiti, fix S58)** |
 
 ### Iscritti
 
@@ -73,7 +73,7 @@ campo o direzione non valida → 400.
 | GET | `/api/members/{id}/loans` | lista (non paginata) dei prestiti dell'iscritto |
 | POST | `/api/members` | 201; `firstName`/`lastName`/`email` (valida) obbligatori; `street`/`zipCode`/`city`/`province` opzionali (indirizzo di domicilio); default `active=true`, `registrationDate`=oggi |
 | PUT | `/api/members/{id}` | 404 se assente; aggiorna nome/cognome/email/telefono e l'indirizzo di domicilio (opzionale, assente → svuotato); `active` opzionale per attivare/disattivare l'iscritto (assente → invariato) |
-| DELETE | `/api/members/{id}` | 204; 404 se assente; **400 se ha prestiti PENDING** |
+| DELETE | `/api/members/{id}` | 204; 404 se assente; **400 se ha prestiti associati (anche restituiti, fix S58)** |
 
 ### Prestiti
 

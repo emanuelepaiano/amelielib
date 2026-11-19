@@ -36,6 +36,12 @@ public interface LoanRepository extends JpaRepository<Loan, Long>, JpaSpecificat
     // FE7: numero di prestiti attivi (PENDING) sul libro
     long countByBookIdAndStatus(Long bookId, LoanStatus status);
 
+    // Fix S58: numero di prestiti (qualunque stato) sul libro — guard di delete
+    long countByBookId(Long bookId);
+
+    // Fix S58: numero di prestiti (qualunque stato) sull'iscritto — guard di delete
+    long countByMemberId(Long memberId);
+
     // T2.6: pagina di prestiti filtrata per stato
     Page<Loan> findAllByStatus(LoanStatus status, Pageable pageable);
 }

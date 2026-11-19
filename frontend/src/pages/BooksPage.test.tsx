@@ -355,11 +355,11 @@ describe('BooksPage', () => {
     })
   })
 
-  it('GESTISCE il 400 sul delete (prestiti in corso) con toast', async () => {
+  it('GESTISCE il 400 sul delete (prestiti associati) con toast', async () => {
     mockFetch(
       booksHandler((url, init) =>
         url === '/api/books/2' && init?.method === 'DELETE'
-          ? { status: 400, body: { message: 'Impossibile eliminare il libro con ID 2: ha prestiti in corso.' } }
+          ? { status: 400, body: { message: 'Impossibile eliminare il libro con ID 2: ha prestiti associati.' } }
           : undefined
       )
     )
@@ -372,6 +372,6 @@ describe('BooksPage', () => {
     fireEvent.click(screen.getByText('Elimina'))
 
     expect(await screen.findByText('Impossibile eliminare')).toBeInTheDocument()
-    expect(screen.getByText('Impossibile eliminare il libro con ID 2: ha prestiti in corso.')).toBeInTheDocument()
+    expect(screen.getByText('Impossibile eliminare il libro con ID 2: ha prestiti associati.')).toBeInTheDocument()
   })
 })
