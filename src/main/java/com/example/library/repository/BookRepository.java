@@ -14,4 +14,7 @@ public interface BookRepository extends JpaRepository<Book, Long>, JpaSpecificat
 
     // Ricerca per autore (sottoset, case-insensitive) — usata dal filtro q di /api/loans
     List<Book> findAllByAuthorContainingIgnoreCase(String author);
+
+    // AM7: libri posizionati su una data posizione (guard delete della posizione)
+    long countByLocationId(Long locationId);
 }

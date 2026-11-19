@@ -59,6 +59,29 @@ class LibraryApiIntegrationTest {
         return objectMapperId(result);
     }
 
+    // AM6: variante con genere e/o descrizione (status sempre AVAILABLE)
+    private long createBookWithGenre(String title, String genre, String description) throws Exception {
+        String body = "{\"title\":\"" + title + "\",\"author\":\"Autori Vari\",\"status\":\"AVAILABLE\""
+                + (genre != null ? ",\"genre\":\"" + genre + "\"" : "")
+                + (description != null ? ",\"description\":\"" + description + "\"" : "")
+                + "}";
+        MvcResult result = mockMvc.perform(post("/api/books").contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isCreated())
+                .andReturn();
+        return objectMapperId(result);
+    }
+
+    // AM8: variante con posizione (status sempre AVAILABLE)
+    private long createBookWithLocation(String title, long locationId) throws Exception {
+        String body = "{\"title\":\"" + title + "\",\"author\":\"Autori Vari\",\"status\":\"AVAILABLE\",\"locationId\":" + locationId + "}";
+        MvcResult result = mockMvc.perform(post("/api/books").contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isCreated())
+                .andReturn();
+        return objectMapperId(result);
+    }
+
     private long createMember(String firstName, String lastName, Boolean active) throws Exception {
         // email sempre valida: il nome può contenere spazi
         String email = "e" + UNIQUE.incrementAndGet() + "@example.com";
@@ -175,6 +198,97 @@ class LibraryApiIntegrationTest {
         assertThat(both.get("content").get(0).get("title").asText()).isEqualTo(u + " LibroB");
     }
 
+    // AM6 (TAM6.3): filtro genre su GET /api/books (sottoset case-insensitive)
+    @Test
+    void booksFilterByGenre_filtraPerSottosetInsensibileAlCase() throws Exception {
+        String u = unique("G");
+        createBookWithGenre(u + " LibroA", "Fantasy", null);
+        createBookWithGenre(u + " LibroB", "Fantascienza", null);
+        createBookWithGenre(u + " LibroC", "Romanzo", null);
+
+        // sottoset case-insensitive: "fanta" → Fantasy + Fantascienza
+        JsonNode fanta = getJson("/api/books?genre=fanta");
+        assertThat(fanta.get("totalElements").asInt()).isEqualTo(2);
+
+        // case-insensitive: "FANTASY" → solo Fantasy
+        JsonNode upper = getJson("/api/books?genre=FANTASY");
+        assertThat(upper.get("totalElements").asInt()).isEqualTo(1);
+        assertThat(upper.get("content").get(0).get("title").asText()).isEqualTo(u + " LibroA");
+
+        // nessun match → pagina vuota
+        JsonNode none = getJson("/api/books?genre=poesia");
+        assertThat(none.get("totalElements").asInt()).isZero();
+
+        // combinato con il filtro title
+        JsonNode both = getJson("/api/books?title=" + u + "&genre=rom");
+        assertThat(both.get("totalElements").asInt()).isEqualTo(1);
+        assertThat(both.get("content").get(0).get("title").asText()).isEqualTo(u + " LibroC");
+    }
+
+    // AM6 (TAM6.3): descrizione nel CRUD (create → read → update)
+    @Test
+    void booksCrudFlowConDescrizione() throws Exception {
+        long id = createBookWithGenre("Romanzo con descrizione", null, "Un riassunto del libro.");
+
+        mockMvc.perform(get("/api/books/" + id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.description").value("Un riassunto del libro."));
+
+        mockMvc.perform(put("/api/books/" + id).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"Romanzo con descrizione (edit)\",\"author\":\"Autori Vari\",\"status\":\"AVAILABLE\",\"description\":\"Descrizione aggiornata.\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.description").value("Descrizione aggiornata."));
+
+        mockMvc.perform(delete("/api/books/" + id)).andExpect(status().isNoContent());
+    }
+
+    // AM6 (TAM6.3): description oltre il limite (4000 caratteri) → 400 Bean Validation
+    @Test
+    void bookPostDescriptionOltreLimite_400() throws Exception {
+        String longDesc = "a".repeat(4001);
+        mockMvc.perform(post("/api/books").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"X\",\"author\":\"Y\",\"status\":\"AVAILABLE\",\"description\":\"" + longDesc + "\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("description")));
+    }
+
+    // AM6 (TAM6.3): ordinamento per genere (sort=genre,asc)
+    @Test
+    void booksSortByGenre_ritornaPagineOrdinate() throws Exception {
+        String u = unique("S");
+        createBookWithGenre(u + " Zeta", "Zanzibar", null);
+        createBookWithGenre(u + " Alfa", "Avventura", null);
+
+        JsonNode page = getJson("/api/books?title=" + u + "&sort=genre,asc");
+        assertThat(page.get("totalElements").asInt()).isEqualTo(2);
+        assertThat(page.get("content").get(0).get("title").asText()).isEqualTo(u + " Alfa");
+        assertThat(page.get("content").get(1).get("title").asText()).isEqualTo(u + " Zeta");
+    }
+
+    // S48: il filtro title cerca anche nella descrizione (sottoset, case-insensitive)
+    @Test
+    void booksFilterByTitle_cercaAncheNellaDescrizione() throws Exception {
+        String u = unique("TD");
+        String term = u.toLowerCase() + "x"; // compare solo nella descrizione, non nei titoli
+        createBookWithGenre("Libro A " + u, null, "Storia ambientata nel " + term + " del nord.");
+        createBookWithGenre("Libro B " + u, null, null);
+
+        // il termine compare solo nella descrizione di A
+        JsonNode byDesc = getJson("/api/books?title=" + term);
+        assertThat(byDesc.get("totalElements").asInt()).isEqualTo(1);
+        assertThat(byDesc.get("content").get(0).get("title").asText()).isEqualTo("Libro A " + u);
+
+        // case-insensitive sulla descrizione
+        JsonNode upper = getJson("/api/books?title=" + term.toUpperCase());
+        assertThat(upper.get("totalElements").asInt()).isEqualTo(1);
+        assertThat(upper.get("content").get(0).get("title").asText()).isEqualTo("Libro A " + u);
+
+        // nessun match → pagina vuota
+        JsonNode none = getJson("/api/books?title=" + term + "zz");
+        assertThat(none.get("totalElements").asInt()).isZero();
+    }
+
     @Test
     void bookPostValidation400() throws Exception {
         mockMvc.perform(post("/api/books").contentType(MediaType.APPLICATION_JSON)
@@ -251,6 +365,54 @@ class LibraryApiIntegrationTest {
         List<String> inactiveNames = new java.util.ArrayList<>();
         inactive.get("content").forEach(n -> inactiveNames.add(n.get("firstName").asText()));
         assertThat(inactiveNames).contains(u + " Anna");
+    }
+
+    // S48: indirizzo di domicilio (opzionale) + flag `active` modificabile via PUT
+    @Test
+    void membersConIndirizzoEToggleActive_crudCompleto() throws Exception {
+        String email = "e" + UNIQUE.incrementAndGet() + "@example.com";
+
+        // create con indirizzo: i campi compaiono nella risposta, `active` default true
+        MvcResult created = mockMvc.perform(post("/api/members").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"firstName\":\"Lucia\",\"lastName\":\"Bianchi\",\"email\":\"" + email + "\"," +
+                                "\"street\":\"Via Roma 1\",\"zipCode\":\"00100\",\"city\":\"Roma\",\"province\":\"RM\"}"))
+                .andExpect(status().isCreated()).andReturn();
+        long id = objectMapperId(created);
+        JsonNode node = readJson(created);
+        assertThat(node.get("street").asText()).isEqualTo("Via Roma 1");
+        assertThat(node.get("zipCode").asText()).isEqualTo("00100");
+        assertThat(node.get("city").asText()).isEqualTo("Roma");
+        assertThat(node.get("province").asText()).isEqualTo("RM");
+        assertThat(node.get("active").asBoolean()).isTrue();
+
+        // PUT: aggiorna l'indirizzo e disattiva l'iscritto
+        mockMvc.perform(put("/api/members/" + id).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"firstName\":\"Lucia\",\"lastName\":\"Bianchi\",\"email\":\"" + email + "\"," +
+                                "\"street\":\"Via Torino 5\",\"zipCode\":\"10100\",\"city\":\"Torino\",\"province\":\"TO\",\"active\":false}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.street").value("Via Torino 5"))
+                .andExpect(jsonPath("$.city").value("Torino"))
+                .andExpect(jsonPath("$.active").value(false));
+
+        // PUT senza `active` → lo stato resta invariato
+        mockMvc.perform(put("/api/members/" + id).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"firstName\":\"Lucia\",\"lastName\":\"Bianchi\",\"email\":\"" + email + "\"," +
+                                "\"street\":\"Via Torino 5\",\"zipCode\":\"10100\",\"city\":\"Torino\",\"province\":\"TO\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.street").value("Via Torino 5"))
+                .andExpect(jsonPath("$.active").value(false));
+
+        // riattiva e rimuove l'indirizzo (null → campi svuotati)
+        MvcResult cleared = mockMvc.perform(put("/api/members/" + id).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"firstName\":\"Lucia\",\"lastName\":\"Bianchi\",\"email\":\"" + email + "\"," +
+                                "\"street\":null,\"zipCode\":null,\"city\":null,\"province\":null,\"active\":true}"))
+                .andExpect(status().isOk()).andReturn();
+        JsonNode finalNode = readJson(cleared);
+        assertThat(finalNode.get("active").asBoolean()).isTrue();
+        assertThat(finalNode.get("street").isNull()).isTrue();
+        assertThat(finalNode.get("city").isNull()).isTrue();
+
+        mockMvc.perform(delete("/api/members/" + id)).andExpect(status().isNoContent());
     }
 
     @Test
@@ -690,5 +852,43 @@ class LibraryApiIntegrationTest {
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.message").value(
                         "Dati di richiesta non validi: dueDate (dueDate è obbligatoria)"));
+    }
+
+    // ---- AM8: enrichment della posizione del libro (locationName) ----
+
+    @Test
+    void loansEnrichedWithLocationName_quandoIlLibroLaHa() throws Exception {
+        long n = UNIQUE.incrementAndGet();
+        String corridor = "Corridoio T" + n;
+        String name = "Scaffale T" + n;
+        MvcResult loc = mockMvc.perform(post("/api/locations").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"" + name + "\",\"corridor\":\"" + corridor + "\"}"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long locationId = readJson(loc).get("id").asLong();
+
+        String title = "LocBook T" + n;
+        long bookId = createBookWithLocation(title, locationId);
+        // titolo distintissimo: il filtro q è un sottoset (il contrario non deve matchare)
+        long noLocBookId = createBook("Noloc T" + n, "AVAILABLE");
+        long memberId = createMember("Loc", "Member T" + n, true);
+        long loanId = createLoan(bookId, memberId, null, null);
+        long loanNoLocId = createLoan(noLocBookId, memberId, null, null);
+
+        // dettaglio: display composto della posizione
+        JsonNode loan = getJson("/api/loans/" + loanId);
+        assertThat(loan.get("locationName").asText()).isEqualTo(corridor + " · " + name);
+
+        // dettaglio: libro senza posizione → locationName null
+        JsonNode loanNoLoc = getJson("/api/loans/" + loanNoLocId);
+        assertThat(loanNoLoc.has("locationName")).isTrue();
+        assertThat(loanNoLoc.get("locationName").isNull()).isTrue();
+
+        // elenco: locationName presente nella pagina (q per ermeticità)
+        JsonNode page = readJson(mockMvc.perform(get("/api/loans").param("q", title))
+                .andExpect(status().isOk()).andReturn());
+        assertThat(page.get("totalElements").asInt()).isEqualTo(1);
+        assertThat(page.get("content").get(0).get("locationName").asText())
+                .isEqualTo(corridor + " · " + name);
     }
 }

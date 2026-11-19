@@ -1,9 +1,11 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { ApiError } from '../lib/api'
 import { useToast } from '../lib/toast'
 import { fmtDate } from '../lib/format'
 import { useI18n, type MessageKey } from '../i18n'
-import { useLoans, useLoanMutations, LOAN_PAGE_SIZE, type Loan, type LoanReq } from '../hooks/use-loans'
+import { useLoans, useLoanMutations, type Loan, type LoanReq } from '../hooks/use-loans'
+import { usePageSize } from '../hooks/use-page-size'
 import { useBooks, type Book } from '../hooks/use-books'
 import { useActiveMembers, type Member } from '../hooks/use-members'
 import { Badge } from '../components/ui/badge'
@@ -15,7 +17,9 @@ import { Pagination } from '../components/ui/pagination'
 import { Select } from '../components/ui/select'
 import { Combobox } from '../components/ui/combobox'
 import { Input } from '../components/ui/input'
-import { IconCheck, IconPlus, IconSearch } from '../components/icons'
+import { Popover } from '../components/ui/popover'
+import { IconCheck, IconMapPin, IconPlus, IconSearch } from '../components/icons'
+import { CsvToolbar } from '../components/csv-toolbar'
 
 type StatusFilter = 'ALL' | 'PENDING' | 'RETURNED'
 type OverdueFilter = 'ALL' | 'yes'
@@ -25,6 +29,8 @@ type OverdueFilter = 'ALL' | 'yes'
  * `q`), filtri status/overdue, check-out (libro + iscritto) e return.
  * Le righe scadute sono evidenziate.
  * FE10: tutte le stringhe per l'utente vengono dai dizionari i18n (it/en).
+ * AM8: pulsante "Localizza" sulla riga — popover con la posizione del libro
+ * (`locationName`) o "Posizione non registrata".
  */
 export function LoansPage() {
   const { t, lang } = useI18n()
@@ -32,16 +38,43 @@ export function LoansPage() {
   const mutations = useLoanMutations()
   const formRef = useRef<LoanFormHandle>(null)
 
+  // AM9 (TAM9.2): i filtri `status`/`overdue` vivono nei URL search params
+  // (fonte di verità unica): la dashboard ci naviga con ?status=…&overdue=…
+  // e il cambio dei selettori aggiorna l'URL (condivisibile e persistente).
+  const [searchParams, setSearchParams] = useSearchParams()
+  const statusParam = searchParams.get('status')
+  const status: StatusFilter =
+    statusParam === 'PENDING' || statusParam === 'RETURNED' ? statusParam : 'ALL'
+  const overdueParam = searchParams.get('overdue')
+  const overdue: OverdueFilter = overdueParam === 'true' ? 'yes' : 'ALL'
+  const setStatus = (value: StatusFilter) => {
+    const next = new URLSearchParams(searchParams)
+    if (value === 'ALL') next.delete('status')
+    else next.set('status', value)
+    setSearchParams(next)
+    setPage(0)
+  }
+  const setOverdue = (value: OverdueFilter) => {
+    const next = new URLSearchParams(searchParams)
+    if (value === 'ALL') next.delete('overdue')
+    else next.set('overdue', 'true')
+    setSearchParams(next)
+    setPage(0)
+  }
+
   const [queryInput, setQueryInput] = useState('')
   const [query, setQuery] = useState('')
-  const [status, setStatus] = useState<StatusFilter>('ALL')
-  const [overdue, setOverdue] = useState<OverdueFilter>('ALL')
   const [sort, setSort] = useState<SortState | null>(null)
   const [page, setPage] = useState(0)
+  // Dimensione di pagina condivisa (selettore nella barra di paginazione,
+  // persistita in localStorage)
+  const { size: pageSize, changeSize } = usePageSize()
   const [showNew, setShowNew] = useState(false)
   // LE1: estensione di un prestito attivo (nuova data di scadenza)
   const [extendTarget, setExtendTarget] = useState<Loan | null>(null)
   const [extendDate, setExtendDate] = useState('')
+  // AM8: posizione del libro nella riga (pulsante "Localizza" + popover)
+  const [localizeLoan, setLocalizeLoan] = useState<Loan | null>(null)
 
   // Debounce della ricerca (300 ms), azzera la pagina
   useEffect(() => {
@@ -68,14 +101,14 @@ export function LoansPage() {
     query: query || undefined,
     sort: sort ? `${sort.field},${sort.dir}` : undefined,
     page,
-    size: LOAN_PAGE_SIZE
+    size: pageSize
   })
 
   const totalPages = Math.max(1, data?.totalPages ?? 1)
   const current = Math.min(page, totalPages - 1)
   const rows = data?.content ?? []
-  const from = rows.length ? current * LOAN_PAGE_SIZE + 1 : 0
-  const to = current * LOAN_PAGE_SIZE + rows.length
+  const from = rows.length ? current * pageSize + 1 : 0
+  const to = current * pageSize + rows.length
 
   const erroredRef = useRef(false)
   if (isError && !erroredRef.current) {
@@ -110,10 +143,7 @@ export function LoansPage() {
           </div>
           <Select
             value={status}
-            onChange={e => {
-              setStatus(e.target.value as StatusFilter)
-              setPage(0)
-            }}
+            onChange={e => setStatus(e.target.value as StatusFilter)}
             className="w-[170px]"
             aria-label={t('loans.statusFilterAria')}
           >
@@ -123,10 +153,7 @@ export function LoansPage() {
           </Select>
           <Select
             value={overdue}
-            onChange={e => {
-              setOverdue(e.target.value as OverdueFilter)
-              setPage(0)
-            }}
+            onChange={e => setOverdue(e.target.value as OverdueFilter)}
             className="w-[170px]"
             aria-label={t('loans.overdueFilterAria')}
           >
@@ -134,6 +161,8 @@ export function LoansPage() {
             <option value="yes">{t('loans.overdueOnly')}</option>
           </Select>
         </div>
+        {/* AM10: export CSV (solo export: l'import dei prestiti non è previsto) */}
+        <CsvToolbar table="loans" />
         <Button onClick={() => setShowNew(true)}>
           <IconPlus size={14} /> {t('loans.newLoan')}
         </Button>
@@ -172,7 +201,29 @@ export function LoansPage() {
                   <Td>{<LoanStatusBadge loan={loan} />}</Td>
                   <Td className="text-right">
                     <div className="flex justify-end gap-1.5">
-                      {loan.status === 'PENDING' ? (
+                      {/* AM8: posizione del libro (popover; "—" se non registrata) */}
+                      <Popover
+                        open={localizeLoan?.id === loan.id}
+                        onClose={() => setLocalizeLoan(null)}
+                        label={t('loans.localizeTitle')}
+                        trigger={
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setLocalizeLoan(localizeLoan?.id === loan.id ? null : loan)}
+                            aria-label={t('loans.localizeAria')}
+                            title={t('loans.localizeAria')}
+                          >
+                            <IconMapPin size={13} /> <span className="hidden mob:inline">{t('loans.localizeAction')}</span>
+                          </Button>
+                        }
+                        content={loan.locationName ? (
+                          <span className="font-medium">{loan.locationName}</span>
+                        ) : (
+                          <span className="text-muted">{t('loans.localizeEmpty')}</span>
+                        )}
+                      />
+                      {loan.status === 'PENDING' && (
                         <>
                           {/* LE1: estensione (solo prestiti attivi, non scaduti) */}
                           <Button
@@ -204,8 +255,6 @@ export function LoansPage() {
                             <IconCheck size={13} /> <span className="hidden mob:inline">{t('loans.returnAction')}</span>
                           </Button>
                         </>
-                      ) : (
-                        <span className="text-xs text-muted">—</span>
                       )}
                     </div>
                   </Td>
@@ -223,6 +272,11 @@ export function LoansPage() {
         to={to}
         total={data?.totalElements ?? 0}
         onPage={setPage}
+        size={pageSize}
+        onSizeChange={n => {
+          changeSize(n)
+          setPage(0)
+        }}
       />
 
       {/* Dialog nuovo prestito */}

@@ -8,8 +8,10 @@ import com.example.library.model.Book;
 import com.example.library.model.BookStatus;
 import com.example.library.model.Loan;
 import com.example.library.model.LoanStatus;
+import com.example.library.model.Location;
 import com.example.library.model.Member;
 import com.example.library.repository.BookRepository;
+import com.example.library.repository.LocationRepository;
 import com.example.library.repository.LoanRepository;
 import com.example.library.repository.MemberRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -51,6 +53,9 @@ class LoanServiceTest {
     private BookRepository bookRepository;
     @Mock
     private MemberRepository memberRepository;
+    // AM7/AM8: posizioni dei libri (enrichment locationName)
+    @Mock
+    private LocationRepository locationRepository;
     // AM4 (TAM4.3): durata predefinita del prestito dalle impostazioni avanzate
     @Mock
     private LoanPeriodProvider loanPeriodProvider;
@@ -179,6 +184,62 @@ class LoanServiceTest {
         assertThatThrownBy(() -> loanService.save(new LoanRequest(1L, 1L, null, null)))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("non ha copie disponibili");
+    }
+
+    // ---- AM8: enrichment della posizione del libro (locationName) ----------------
+
+    @Test
+    void findById_libroConPosizione_incluielocationNameNelResponse() {
+        Loan loan = pendingLoan(1L, 1L, 1L, TODAY.plusDays(14));
+        Book book = book(1L, BookStatus.CHECKED_OUT, "Dune");
+        book.setLocationId(7L);
+        Member member = member(1L, "Mario", "Rossi", true);
+        Location location = new Location();
+        location.setId(7L);
+        location.setName("Scaffale 3");
+        location.setCorridor("Corridoio A");
+        when(loanRepository.findById(1L)).thenReturn(Optional.of(loan));
+        when(bookRepository.findAllById(List.of(1L))).thenReturn(List.of(book));
+        when(memberRepository.findAllById(List.of(1L))).thenReturn(List.of(member));
+        when(locationRepository.findAllById(List.of(7L))).thenReturn(List.of(location));
+
+        LoanResponse response = loanService.findById(1L);
+
+        assertThat(response.locationName()).isEqualTo("Corridoio A · Scaffale 3");
+    }
+
+    @Test
+    void findById_libroSenzaPosizione_locationNameNull() {
+        Loan loan = pendingLoan(1L, 1L, 1L, TODAY.plusDays(14));
+        Book book = book(1L, BookStatus.CHECKED_OUT, "Dune");
+        Member member = member(1L, "Mario", "Rossi", true);
+        when(loanRepository.findById(1L)).thenReturn(Optional.of(loan));
+        when(bookRepository.findAllById(List.of(1L))).thenReturn(List.of(book));
+        when(memberRepository.findAllById(List.of(1L))).thenReturn(List.of(member));
+
+        LoanResponse response = loanService.findById(1L);
+
+        assertThat(response.locationName()).isNull();
+    }
+
+    @Test
+    void findAll_paginato_incluielocationNameNellaPagina() {
+        Loan loan = pendingLoan(1L, 1L, 1L, TODAY);
+        Book book = book(1L, BookStatus.CHECKED_OUT, "Dune");
+        book.setLocationId(7L);
+        Member member = member(1L, "Mario", "Rossi", true);
+        Location location = new Location();
+        location.setId(7L);
+        location.setName("Scaffale 3");
+        Pageable pageable = PageRequest.of(0, 10);
+        when(loanRepository.findAll(pageable)).thenReturn(new PageImpl<>(List.of(loan), pageable, 1));
+        when(bookRepository.findAllById(List.of(1L))).thenReturn(List.of(book));
+        when(memberRepository.findAllById(List.of(1L))).thenReturn(List.of(member));
+        when(locationRepository.findAllById(List.of(7L))).thenReturn(List.of(location));
+
+        var page = loanService.findAll(null, null, null, 0, 10, null);
+
+        assertThat(page.getContent().get(0).locationName()).isEqualTo("Scaffale 3");
     }
 
     @Test

@@ -4,6 +4,7 @@ import { Layout } from './components/layout'
 import { BooksPage } from './pages/BooksPage'
 import { MembersPage } from './pages/MembersPage'
 import { LoansPage } from './pages/LoansPage'
+import { LocationsPage } from './pages/LocationsPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { ProfilePage } from './pages/ProfilePage'
@@ -62,6 +63,7 @@ export default function App() {
         <Route path="libri" element={<BooksPage />} />
         <Route path="iscritti" element={<MembersPage />} />
         <Route path="prestiti" element={<LoansPage />} />
+        <Route path="posizioni" element={<LocationsPage />} />
         <Route path="profilo" element={<ProfilePage />} />
         <Route path="impostazioni" element={<RequireAdmin />} />
       </Route>

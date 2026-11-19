@@ -76,6 +76,11 @@ public class MemberService {
         member.setLastName(request.lastName());
         member.setEmail(request.email());
         member.setPhone(request.phone());
+        // S48: indirizzo di domicilio opzionale
+        member.setStreet(request.street());
+        member.setZipCode(request.zipCode());
+        member.setCity(request.city());
+        member.setProvince(request.province());
         // Default (B-22): senza valori espliciti l'iscritto nasce attivo e registrato oggi
         member.setRegistrationDate(request.registrationDate() != null
                 ? request.registrationDate() : LocalDate.now());
@@ -83,15 +88,23 @@ public class MemberService {
         return toResponse(memberRepository.save(member));
     }
 
+    // S48: l'aggiornamento accetta l'intero DTO — indirizzo opzionale e
+    // flag `active` modificabile (assente → mantiene il valore corrente)
     @Transactional
-    public MemberResponse update(Long id, String firstName, String lastName,
-                                  String email, String phone) {
+    public MemberResponse update(Long id, MemberRequest request) {
         Member member = memberRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Iscritto non trovato con ID " + id));
-        member.setFirstName(firstName);
-        member.setLastName(lastName);
-        member.setEmail(email);
-        member.setPhone(phone);
+        member.setFirstName(request.firstName());
+        member.setLastName(request.lastName());
+        member.setEmail(request.email());
+        member.setPhone(request.phone());
+        member.setStreet(request.street());
+        member.setZipCode(request.zipCode());
+        member.setCity(request.city());
+        member.setProvince(request.province());
+        if (request.active() != null) {
+            member.setActive(request.active());
+        }
         return toResponse(memberRepository.save(member));
     }
 
@@ -120,6 +133,8 @@ public class MemberService {
     private MemberResponse toResponse(Member member) {
         return new MemberResponse(member.getId(), member.getFirstName(), member.getLastName(),
                                   member.getEmail(), member.getPhone(),
+                                  member.getStreet(), member.getZipCode(),
+                                  member.getCity(), member.getProvince(),
                                   member.getRegistrationDate(), member.isActive());
     }
 }

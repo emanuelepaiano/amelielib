@@ -239,7 +239,260 @@ describe('SettingsPage (AM4, TAM4.3: tab Database e Avanzate)', () => {
       expect(calls.some(c => c.url === '/api/admin/advanced' && c.init?.method === 'PUT')).toBe(true)
     })
     const body = JSON.parse(calls.find(c => c.init?.method === 'PUT')!.init!.body as string)
-    expect(body).toEqual({ loanDays: 21 })
+    expect(body).toEqual({ loanDays: 21, csvDelimiter: ',' })
     expect(await screen.findByText('Impostazioni avanzate aggiornate')).toBeInTheDocument()
+  })
+
+  it('RENDER il separatore CSV corrente nella tab Avanzate (AM12)', async () => {
+    mockFetch(settingsHandler((url, init) => {
+      if (url === '/api/admin/advanced' && init?.method !== 'PUT') {
+        return { status: 200, body: { loanDays: 14, csvDelimiter: ';' } }
+      }
+      return undefined
+    }))
+    renderSettings()
+
+    fireEvent.click(await screen.findByText('Avanzate'))
+
+    const select = (await screen.findByLabelText('Separatore colonne CSV')) as HTMLSelectElement
+    expect(select).toHaveValue(';')
+    expect(screen.getByText('Virgola ( , )')).toBeInTheDocument()
+  })
+
+  it('SALVA il separatore CSV cambiato (PUT /api/admin/advanced con csvDelimiter, AM12)', async () => {
+    const { calls } = mockFetch(settingsHandler())
+    renderSettings()
+
+    fireEvent.click(await screen.findByText('Avanzate'))
+    const select = (await screen.findByLabelText('Separatore colonne CSV')) as HTMLSelectElement
+    await waitFor(() => expect(select).toHaveValue(','))
+    fireEvent.change(select, { target: { value: ';' } })
+    fireEvent.click(screen.getByText('Salva'))
+
+    await waitFor(() => {
+      expect(calls.some(c => c.url === '/api/admin/advanced' && c.init?.method === 'PUT')).toBe(true)
+    })
+    const body = JSON.parse(calls.find(c => c.init?.method === 'PUT')!.init!.body as string)
+    expect(body).toEqual({ loanDays: 14, csvDelimiter: ';' })
+    expect(await screen.findByText('Impostazioni avanzate aggiornate')).toBeInTheDocument()
+  })
+})
+
+describe('SettingsPage (AM5, TAM5.2: tab Backup)', () => {
+  const backupExportBody = {
+    version: 1,
+    exportedAt: '2026-11-17T23:00:00',
+    books: [
+      { id: 1, title: 'Dune', author: 'Frank Herbert', isbn: null, publishedDate: '1965-08-01', genre: 'Fantasy', status: 'AVAILABLE', copies: 2, language: 'English' }
+    ],
+    members: [
+      { id: 1, firstName: 'Mario', lastName: 'Rossi', email: 'mario@example.com', phone: null, registrationDate: '2026-01-01', active: true }
+    ],
+    loans: [
+      { id: 1, bookId: 1, memberId: 1, checkoutDate: '2026-01-02', dueDate: '2026-01-16', returnDate: null, status: 'PENDING' }
+    ],
+    users: [
+      { id: 1, username: 'admin', role: 'ADMIN', active: true, salt: 's', passwordHash: 'h', avatar: null, createdAt: '2026-01-01T09:00:00' }
+    ]
+  }
+
+  function backupHandler(
+    overrides?: (url: string, init?: RequestInit) => { status: number; body?: unknown } | undefined
+  ) {
+    return (url: string, init?: RequestInit) => {
+      if (overrides) {
+        const r = overrides(url, init)
+        if (r) return r
+      }
+      if (url.startsWith('/api/admin/users?')) return { status: 200, body: page(2, users) }
+      if (url === '/api/admin/backup/export') return { status: 200, body: backupExportBody }
+      return { status: 404, body: { message: 'Risorsa non trovata' } }
+    }
+  }
+
+  function selectFile(content: string) {
+    const fileInput = document.querySelector('input[type=file]')!
+    // il File di jsdom non implementa text(): sostituto minimale con lo stesso contratto
+    const file = { name: 'backup.json', text: () => Promise.resolve(content) } as unknown as File
+    fireEvent.change(fileInput, { target: { files: [file] } })
+  }
+
+  // jsdom non implementa URL.createObjectURL né la navigazione dell'anchor
+  beforeEach(() => {
+    vi.unstubAllGlobals()
+    Object.assign(URL, {
+      createObjectURL: vi.fn(() => 'blob:fake'),
+      revokeObjectURL: vi.fn()
+    })
+    vi.spyOn(HTMLElement.prototype, 'click').mockImplementation(() => {})
+  })
+
+  it('RENDER la tab Backup con i pulsanti Esporta/Importa', async () => {
+    mockFetch(backupHandler())
+    renderSettings()
+
+    fireEvent.click(await screen.findByText('Backup'))
+    expect(screen.getByText('Esporta backup')).toBeInTheDocument()
+    expect(screen.getByText('Importa backup')).toBeInTheDocument()
+  })
+
+  it('ESPORTA il backup (GET /api/admin/backup/export → download JSON + toast)', async () => {
+    const { calls } = mockFetch(backupHandler())
+    renderSettings()
+
+    fireEvent.click(await screen.findByText('Backup'))
+    fireEvent.click(screen.getByText('Esporta backup'))
+
+    await waitFor(() => {
+      expect(calls.some(c => c.url === '/api/admin/backup/export')).toBe(true)
+    })
+    expect(await screen.findByText('Backup esportato')).toBeInTheDocument()
+  })
+
+  it('IMPORTA un backup valido (dialog di conferma → POST 200 → toast con i conteggi)', async () => {
+    const importResp = { books: 1, members: 1, loans: 1, users: 1 }
+    const { calls } = mockFetch(
+      backupHandler((url, init) =>
+        url === '/api/admin/backup/import' && init?.method === 'POST' ? { status: 200, body: importResp } : undefined
+      )
+    )
+    renderSettings()
+
+    fireEvent.click(await screen.findByText('Backup'))
+    selectFile(JSON.stringify(backupExportBody))
+
+    // dialog di conferma con i conteggi delle righe
+    expect(await screen.findByText('Importare il backup?')).toBeInTheDocument()
+    expect(screen.getByText(/Il backup contiene 1 libri, 1 iscritti, 1 prestiti e 1 utenti/)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByText('Importa'))
+
+    await waitFor(() => {
+      expect(calls.some(c => c.url === '/api/admin/backup/import' && c.init?.method === 'POST')).toBe(true)
+    })
+    const body = JSON.parse(calls.find(c => c.init?.method === 'POST')!.init!.body as string)
+    expect(body.books).toHaveLength(1)
+    expect(body.users).toHaveLength(1)
+    expect(await screen.findByText('Backup importato')).toBeInTheDocument()
+    expect(screen.getByText('1 libri, 1 iscritti, 1 prestiti e 1 utenti importati.')).toBeInTheDocument()
+  })
+
+  it('MOSTRA il toast di errore se l\'import restituisce 400 (dialog rimasto aperto)', async () => {
+    mockFetch(
+      backupHandler((url, init) =>
+        url === '/api/admin/backup/import' && init?.method === 'POST'
+          ? { status: 400, body: { message: 'Import non valida: books[0]: title mancante' } }
+          : undefined
+      )
+    )
+    renderSettings()
+
+    fireEvent.click(await screen.findByText('Backup'))
+    selectFile(JSON.stringify(backupExportBody))
+    await screen.findByText('Importare il backup?')
+    fireEvent.click(screen.getByText('Importa'))
+
+    expect(await screen.findByText('Import non valida: books[0]: title mancante')).toBeInTheDocument()
+    // il dialog resta aperto per permettere la correzione
+    expect(screen.getByText('Importare il backup?')).toBeInTheDocument()
+  })
+
+  it('RIFIUTA un file che non è un JSON di backup valido', async () => {
+    mockFetch(backupHandler())
+    renderSettings()
+
+    fireEvent.click(await screen.findByText('Backup'))
+    selectFile('questo non è un json')
+
+    expect(await screen.findByText('File non valido')).toBeInTheDocument()
+  })
+})
+
+describe('SettingsPage (AM11, TAM11.3: zona a rischio reset)', () => {
+  function resetHandler(
+    overrides?: (url: string, init?: RequestInit) => { status: number; body?: unknown } | undefined
+  ) {
+    return (url: string, init?: RequestInit) => {
+      if (overrides) {
+        const r = overrides(url, init)
+        if (r) return r
+      }
+      if (url === '/api/admin/settings' && init?.method !== 'PUT') {
+        return { status: 200, body: { dbType: 'h2', jdbcUrl: 'jdbc:h2:file:./data/librarydb' } }
+      }
+      if (url === '/api/admin/advanced') {
+        return { status: 200, body: { loanDays: 14, csvDelimiter: ',' } }
+      }
+      return { status: 404, body: { message: 'Risorsa non trovata' } }
+    }
+  }
+
+  it('RENDER la zona a rischio nella tab Database con il pulsante Reset database', async () => {
+    mockFetch(resetHandler())
+    renderSettings()
+
+    fireEvent.click(await screen.findByText('Database'))
+
+    expect(await screen.findByText('Zona a rischio')).toBeInTheDocument()
+    expect(screen.getByText('Reset database')).toBeInTheDocument()
+  })
+
+  it('CONFERMA il reset solo digitando RESET (doppia conferma) e chiama POST /api/admin/reset', async () => {
+    const { calls } = mockFetch(
+      resetHandler((url, init) =>
+        url === '/api/admin/reset' && init?.method === 'POST'
+          ? { status: 200, body: { loans: 1, books: 1, members: 1, users: 2 } }
+          : undefined
+      )
+    )
+    renderSettings()
+
+    fireEvent.click(await screen.findByText('Database'))
+    fireEvent.click(await screen.findByText('Reset database'))
+
+    // dialog di warning con la conferma da digitare
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toHaveTextContent('Azzerare il database?')
+
+    // il pulsante di conferma resta disabilitato finché non digiti RESET
+    const confirmBtn = screen.getByText('Reset')
+    expect(confirmBtn).toBeDisabled()
+    fireEvent.change(screen.getByLabelText('Conferma digitando RESET'), { target: { value: 'reset' } })
+    expect(confirmBtn).toBeDisabled()
+    fireEvent.change(screen.getByLabelText('Conferma digitando RESET'), { target: { value: 'RESET' } })
+    expect(confirmBtn).toBeEnabled()
+
+    fireEvent.click(confirmBtn)
+
+    await waitFor(() => {
+      expect(calls.some(c => c.url === '/api/admin/reset' && c.init?.method === 'POST')).toBe(true)
+    })
+    expect(await screen.findByText('Database azzerato')).toBeInTheDocument()
+    expect(screen.getByText('Tutti i dati sono stati eliminati. Accedi con admin/admin.')).toBeInTheDocument()
+    // il dialog si chiude al successo
+    expect(screen.queryByText('Azzerare il database?')).not.toBeInTheDocument()
+  })
+
+  it('MOSTRA il toast di errore se il reset fallisce (dialog rimasto aperto)', async () => {
+    mockFetch(
+      resetHandler((url, init) =>
+        url === '/api/admin/reset' && init?.method === 'POST'
+          ? { status: 400, body: { message: 'Simulazione di errore' } }
+          : undefined
+      )
+    )
+    renderSettings()
+
+    fireEvent.click(await screen.findByText('Database'))
+    fireEvent.click(await screen.findByText('Reset database'))
+
+    await screen.findByRole('dialog')
+    fireEvent.change(screen.getByLabelText('Conferma digitando RESET'), { target: { value: 'RESET' } })
+    fireEvent.click(screen.getByText('Reset'))
+
+    expect(await screen.findByText('Errore')).toBeInTheDocument()
+    expect(screen.getByText('Simulazione di errore')).toBeInTheDocument()
+    // il dialog resta aperto per permettere il riprova
+    expect(screen.getByText('Azzerare il database?')).toBeInTheDocument()
   })
 })

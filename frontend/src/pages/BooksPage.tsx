@@ -5,11 +5,14 @@ import {
   useRef,
   useState
 } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { ApiError } from '../lib/api'
 import { useToast } from '../lib/toast'
 import { fmtDate } from '../lib/format'
 import { useI18n } from '../i18n'
-import { useBooks, useBookMutations, BOOK_PAGE_SIZE, type Book, type BookReq } from '../hooks/use-books'
+import { useBooks, useBookMutations, type Book, type BookReq } from '../hooks/use-books'
+import { useAllLocations, type Location } from '../hooks/use-locations'
+import { usePageSize } from '../hooks/use-page-size'
 import { Badge } from '../components/ui/badge'
 import { Button } from '../components/ui/button'
 import { Dialog, DialogBody, DialogFoot, DialogHead, Field, FieldRow } from '../components/ui/dialog'
@@ -18,7 +21,10 @@ import { SortableTh, type SortState } from '../components/ui/sortable-th'
 import { Pagination } from '../components/ui/pagination'
 import { Input } from '../components/ui/input'
 import { Select } from '../components/ui/select'
+import { Textarea } from '../components/ui/textarea'
+import { Combobox } from '../components/ui/combobox'
 import { IconPencil, IconPlus, IconSearch, IconTrash } from '../components/icons'
+import { CsvToolbar } from '../components/csv-toolbar'
 
 type StatusFilter = 'ALL' | 'AVAILABLE' | 'CHECKED_OUT'
 
@@ -36,13 +42,38 @@ export function BooksPage() {
   const { toast } = useToast()
   const mutations = useBookMutations()
   const formRef = useRef<BookFormHandle>(null)
+  // AM7: posizioni per il filtro della pagina e il combobox del form
+  const allLocations = useAllLocations()
+  const locations = allLocations.data?.content ?? []
+  // Dimensione di pagina condivisa (selettore nella barra di paginazione,
+  // persistita in localStorage)
+  const { size: pageSize, changeSize } = usePageSize()
+
+  // AM9 (TAM9.2): il filtro `status` vive nei URL search params (fonte di
+  // verità unica): la dashboard ci naviga con ?status=… e il cambio del
+  // selettore aggiorna l'URL (condivisibile, persistente, testabile).
+  const [searchParams, setSearchParams] = useSearchParams()
+  const statusParam = searchParams.get('status')
+  const status: StatusFilter =
+    statusParam === 'AVAILABLE' || statusParam === 'CHECKED_OUT' ? statusParam : 'ALL'
+  const setStatus = (value: StatusFilter) => {
+    const next = new URLSearchParams(searchParams)
+    if (value === 'ALL') next.delete('status')
+    else next.set('status', value)
+    setSearchParams(next)
+    setPage(0)
+  }
 
   const [titleInput, setTitleInput] = useState('')
   const [title, setTitle] = useState('')
   // FE8: filtro lingua (debounced come la ricerca titolo)
   const [languageInput, setLanguageInput] = useState('')
   const [language, setLanguage] = useState('')
-  const [status, setStatus] = useState<StatusFilter>('ALL')
+  // AM6: filtro genere (debounced come la ricerca titolo)
+  const [genreInput, setGenreInput] = useState('')
+  const [genre, setGenre] = useState('')
+  // AM7: filtro per posizione (ID esatto)
+  const [locationId, setLocationId] = useState<number | null>(null)
   const [sort, setSort] = useState<SortState | null>(null)
   const [page, setPage] = useState(0)
 
@@ -67,6 +98,15 @@ export function BooksPage() {
     return () => clearTimeout(timer)
   }, [languageInput])
 
+  // AM6: debounce del filtro genere (300 ms), azzera la pagina
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setGenre(genreInput.trim())
+      setPage(0)
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [genreInput])
+
   // FE6: ciclo asc → desc → nessuno; al cambio di ordine azzera la pagina
   const cycleSort = (field: string) => {
     setPage(0)
@@ -80,17 +120,19 @@ export function BooksPage() {
   const { data, isPending, isError, error } = useBooks({
     title: title || undefined,
     language: language || undefined,
+    genre: genre || undefined,
+    locationId: locationId ?? undefined,
     status: status === 'ALL' ? undefined : status,
     sort: sort ? `${sort.field},${sort.dir}` : undefined,
     page,
-    size: BOOK_PAGE_SIZE
+    size: pageSize
   })
 
   const totalPages = Math.max(1, data?.totalPages ?? 1)
   const current = Math.min(page, totalPages - 1)
   const rows = data?.content ?? []
-  const from = rows.length ? current * BOOK_PAGE_SIZE + 1 : 0
-  const to = current * BOOK_PAGE_SIZE + rows.length
+  const from = rows.length ? current * pageSize + 1 : 0
+  const to = current * pageSize + rows.length
 
   // Toast una sola volta per errore di caricamento
   const erroredRef = useRef(false)
@@ -135,12 +177,36 @@ export function BooksPage() {
             className="w-[130px]"
             aria-label={t('books.languageAria')}
           />
-          <Select
-            value={status}
-            onChange={e => {
-              setStatus(e.target.value as StatusFilter)
+          <Input
+            value={genreInput}
+            onChange={e => setGenreInput(e.target.value)}
+            placeholder={t('books.genrePlaceholder')}
+            className="w-[130px]"
+            aria-label={t('books.genreAria')}
+          />
+          {/* AM7: filtro per posizione (combobox con ricerca, azzera la pagina) */}
+          <Combobox
+            items={locations}
+            selected={locations.find(l => l.id === locationId) ?? null}
+            onSelect={loc => {
+              setLocationId(loc.id ?? null)
               setPage(0)
             }}
+            onClear={() => {
+              setLocationId(null)
+              setPage(0)
+            }}
+            getOptionLabel={loc => loc.display ?? loc.name ?? ''}
+            filterText={(loc, query) => `${loc.name ?? ''} ${loc.corridor ?? ''}`.toLowerCase().includes(query)}
+            placeholder={t('books.locationAria')}
+            loading={allLocations.isPending}
+            emptyText={t('books.fLocationEmpty')}
+            className="w-[170px]"
+            aria-label={t('books.locationAria')}
+          />
+          <Select
+            value={status}
+            onChange={e => setStatus(e.target.value as StatusFilter)}
             className="w-[160px]"
             aria-label={t('books.statusFilterAria')}
           >
@@ -149,6 +215,8 @@ export function BooksPage() {
             <option value="CHECKED_OUT">{t('common.status.checkedOut')}</option>
           </Select>
         </div>
+        {/* AM10: export/import CSV della tabella */}
+        <CsvToolbar table="books" importable />
         <Button onClick={() => setEditor({ mode: 'create' })}>
           <IconPlus size={14} /> {t('books.newBook')}
         </Button>
@@ -163,7 +231,10 @@ export function BooksPage() {
               <SortableTh label={t('books.thAuthor')} field="author" sort={sort} onSort={cycleSort} />
               <Th className="hidden mob:table-cell">{t('books.thIsbn')}</Th>
               <Th className="hidden mob:table-cell">{t('books.thGenre')}</Th>
+              <Th className="hidden mob:table-cell">{t('books.thDescription')}</Th>
               <Th className="hidden mob:table-cell">{t('books.thLanguage')}</Th>
+              {/* AM7: colonna Posizione (display composto, "—" se il libro non ce l'ha) */}
+              <Th className="hidden mob:table-cell">{t('books.thLocation')}</Th>
               <SortableTh label={t('books.thPublished')} field="publishedDate" sort={sort} onSort={cycleSort} className="hidden mob:table-cell" />
               <Th className="hidden mob:table-cell">{t('books.thCopies')}</Th>
               <SortableTh label={t('books.thStatus')} field="status" sort={sort} onSort={cycleSort} />
@@ -183,7 +254,15 @@ export function BooksPage() {
                   <Td>{book.author ?? '—'}</Td>
                   <Td className="mono hidden mob:table-cell">{book.isbn ?? '—'}</Td>
                   <Td className="hidden mob:table-cell">{book.genre ?? '—'}</Td>
+                  <Td
+                    className="max-w-[220px] hidden mob:table-cell"
+                    title={book.description ?? undefined}
+                  >
+                    <span className="block truncate">{book.description ?? '—'}</span>
+                  </Td>
                   <Td className="hidden mob:table-cell">{book.language ?? '—'}</Td>
+                  {/* AM7: posizione del libro ("—" se non assegnata) */}
+                  <Td className="hidden mob:table-cell">{book.locationName ?? '—'}</Td>
                   <Td className="mono hidden mob:table-cell">{fmtDate(book.publishedDate, lang)}</Td>
                   <Td className="mono hidden mob:table-cell">{book.availableCopies}/{book.copies}</Td>
                   <Td>
@@ -211,7 +290,19 @@ export function BooksPage() {
         </Table>
       </div>
 
-      <Pagination page={current + 1} pages={totalPages} from={from} to={to} total={data?.totalElements ?? 0} onPage={setPage} />
+      <Pagination
+        page={current + 1}
+        pages={totalPages}
+        from={from}
+        to={to}
+        total={data?.totalElements ?? 0}
+        onPage={setPage}
+        size={pageSize}
+        onSizeChange={n => {
+          changeSize(n)
+          setPage(0)
+        }}
+      />
 
       {/* Dialog create/edit */}
       <Dialog open={editor !== null} onClose={() => setEditor(null)}>
@@ -315,6 +406,8 @@ const BookForm = forwardRef<BookFormHandle, { initial?: Book; onSubmit: (payload
   function BookForm({ initial, onSubmit }, ref) {
     const { t } = useI18n()
     const { toast } = useToast()
+    // AM7: posizioni per il combobox del form (stessa query cache della pagina)
+    const allLocations = useAllLocations()
     const [title, setTitle] = useState(initial?.title ?? '')
     const [author, setAuthor] = useState(initial?.author ?? '')
     const [isbn, setIsbn] = useState(initial?.isbn ?? '')
@@ -324,6 +417,10 @@ const BookForm = forwardRef<BookFormHandle, { initial?: Book; onSubmit: (payload
     const [copies, setCopies] = useState(initial?.copies ? String(initial.copies) : '')
     // FE8: lingua (es. "Italiano", "English"); vuoto → nessuna lingua
     const [language, setLanguage] = useState(initial?.language ?? '')
+    // AM6: descrizione (riassunto/recensione); vuoto → nessuna descrizione
+    const [description, setDescription] = useState(initial?.description ?? '')
+    // AM7: posizione (null → nessuna posizione)
+    const [locId, setLocId] = useState<number | null>(initial?.locationId ?? null)
 
     useImperativeHandle(ref, () => ({
       submit() {
@@ -344,8 +441,11 @@ const BookForm = forwardRef<BookFormHandle, { initial?: Book; onSubmit: (payload
           isbn: isbn.trim() || undefined,
           genre: genre.trim() || undefined,
           language: language.trim() || undefined,
+          description: description.trim() || undefined,
           publishedDate: publishedDate || undefined,
           copies: c,
+          // AM7: posizione opzionale (assente → nessuna posizione)
+          locationId: locId ?? undefined,
           // l'API imposta lo stato dal request: al create nasce AVAILABLE,
           // all'edit si preserva lo stato attuale (gestito dai prestiti)
           status: initial ? (initial.status ?? 'AVAILABLE') : 'AVAILABLE'
@@ -379,6 +479,31 @@ const BookForm = forwardRef<BookFormHandle, { initial?: Book; onSubmit: (payload
         </FieldRow>
         <Field label={t('books.fLanguage')} hint={t('books.fLanguageHint')}>
           <Input value={language} onChange={e => setLanguage(e.target.value)} placeholder={t('books.fLanguagePh')} />
+        </Field>
+        {/* AM6: descrizione (riassunto/recensione, max 4000 caratteri lato API) */}
+        <Field label={t('books.fDescription')}>
+          <Textarea
+            value={description}
+            onChange={e => setDescription(e.target.value)}
+            placeholder={t('books.fDescriptionPh')}
+            rows={3}
+            maxLength={4000}
+          />
+        </Field>
+        {/* AM7: posizione (combobox con ricerca; "—" = nessuna posizione) */}
+        <Field label={t('books.fLocation')} hint={t('books.fLocationHint')}>
+          <Combobox
+            items={allLocations.data?.content ?? []}
+            selected={(allLocations.data?.content ?? []).find(l => l.id === locId) ?? null}
+            onSelect={loc => setLocId(loc.id ?? null)}
+            onClear={() => setLocId(null)}
+            getOptionLabel={loc => loc.display ?? loc.name ?? ''}
+            filterText={(loc, query) => `${loc.name ?? ''} ${loc.corridor ?? ''}`.toLowerCase().includes(query)}
+            placeholder={t('books.fLocationPh')}
+            loading={allLocations.isPending}
+            emptyText={t('books.fLocationEmpty')}
+            aria-label={t('books.fLocationAria')}
+          />
         </Field>
         {initial ? (
           <p className="text-[11.5px] text-muted">{t('books.statusNote')}</p>

@@ -11,6 +11,10 @@ public record MemberResponse(
         String lastName,
         String email,
         String phone,
+        String street,
+        String zipCode,
+        String city,
+        String province,
         LocalDate registrationDate,
         boolean active) {
 }

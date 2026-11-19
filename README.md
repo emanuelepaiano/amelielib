@@ -4,18 +4,18 @@ API REST Spring Boot per la gestione di una biblioteca: **libri**, **iscritti** 
 
 - **Backend**: **Java 17** · **Spring Boot 3.2.5** · **Spring Data JPA** · **H2** (file-based per il deploy, in-memory per i test) · **springdoc-openapi 2.5.0** · **Maven**
 - **Frontend**: **Vite** · **React 18** · **TypeScript** · **Tailwind CSS** · **TanStack Query** · client tipizzato generato da `/v3/api-docs` (openapi-typescript) · **Vitest** + Testing Library
-- **Versione**: **v1.1.0** (API + frontend, fase v1.1 FE6–FE10 completa; tag `v1.1.0` su `develop`)
+- **Versione**: **v2.0.0** (API + frontend, fase v2.0 "Amelielib" completa: AM1 rename, AM2 ruoli/autorizzazione, AM3 multi-DB, AM4 pannello impostazioni, AM5 backup export/import, AV1 avatar, LE1 estensione prestito; tag `v2.0.0` su `develop`)
 
 ## Struttura del progetto
 
 ```
 src/main/java/com/example/library/
 ├── LibraryApplication.java       # entry point
-├── model/                        # entità JPA: Book, Member, Loan + enum BookStatus, LoanStatus
+├── model/                        # entità JPA: Book, Member, Loan, User + enum BookStatus, LoanStatus, Role
 ├── dto/                          # record di richiesta/risposta (le entità non escono dai controller)
-├── repository/                   # 3 interfacce JpaRepository (+ JpaSpecificationExecutor)
+├── repository/                   # 4 interfacce JpaRepository (+ JpaSpecificationExecutor)
 ├── service/                      # logica di dominio, @Transactional sui writer
-├── controller/                   # 3@RestController, constructor injection
+├── controller/                   # 8 @RestController, constructor injection
 └── exception/                    # GlobalExceptionHandler (@RestControllerAdvice)
 src/main/resources/application.properties
 src/test/java/…                   # unit test (Mockito), slice (@DataJpaTest), integrazione (MockMvc)
@@ -58,9 +58,9 @@ campo o direzione non valida → 400.
 
 | Metodo | Path | Note |
 |---|---|---|
-| GET | `/api/books` | filtri: `title`, `language` (sottoset, case-insensitive), `status`; ordine: `sort` (campi `title, author, publishedDate, status`); paginato |
+| GET | `/api/books` | filtri: `title` (sottoset, case-insensitive — cerca anche nella `description` del libro), `language`, `genre` (sottoset, case-insensitive), `status`, `locationId` (ID esatto della posizione, AM7); ordine: `sort` (campi `title, author, publishedDate, genre, status`); paginato; arricchito: `locationId`, `locationName` (display composto, AM7) |
 | GET | `/api/books/{id}` | 404 se assente |
-| POST | `/api/books` | 201; `title`/`author` obbligatori; `copies` opzionale (≥ 1, default 1, FE7); `language` opzionale (es. "Italiano", FE8) |
+| POST | `/api/books` | 201; `title`/`author` obbligatori; `copies` opzionale (≥ 1, default 1, FE7); `language` opzionale (es. "Italiano", FE8); `description` opzionale (riassunto/recensione, max 4000 caratteri, AM6); `locationId` opzionale (posizione esistente, **400 se assente dal DB**, AM7) |
 | PUT | `/api/books/{id}` | 404 se assente |
 | DELETE | `/api/books/{id}` | 204; 404 se assente; **400 se ha prestiti PENDING** |
 
@@ -71,19 +71,32 @@ campo o direzione non valida → 400.
 | GET | `/api/members` | filtri: `firstName`, `lastName` (sottoset), `active`; ordine: `sort` (campi `firstName, lastName, registrationDate, active`); paginato |
 | GET | `/api/members/{id}` | 404 se assente |
 | GET | `/api/members/{id}/loans` | lista (non paginata) dei prestiti dell'iscritto |
-| POST | `/api/members` | 201; `firstName`/`lastName`/`email` (valida) obbligatori; default `active=true`, `registrationDate`=oggi |
-| PUT | `/api/members/{id}` | 404 se assente |
+| POST | `/api/members` | 201; `firstName`/`lastName`/`email` (valida) obbligatori; `street`/`zipCode`/`city`/`province` opzionali (indirizzo di domicilio); default `active=true`, `registrationDate`=oggi |
+| PUT | `/api/members/{id}` | 404 se assente; aggiorna nome/cognome/email/telefono e l'indirizzo di domicilio (opzionale, assente → svuotato); `active` opzionale per attivare/disattivare l'iscritto (assente → invariato) |
 | DELETE | `/api/members/{id}` | 204; 404 se assente; **400 se ha prestiti PENDING** |
 
 ### Prestiti
 
 | Metodo | Path | Note |
 |---|---|---|
-| GET | `/api/loans` | filtri: `status` (PENDING, RETURNED), `overdue=true`, `q` (cerca per titolo/autore del libro o nome/cognome dell'iscritto, sottoset case-insensitive); ordine: `sort` (campi `id, checkoutDate, dueDate, returnDate, status`); paginato |
-| GET | `/api/loans/{id}` | arricchito: `bookTitle`, `memberName`, `overdue` |
+| GET | `/api/loans` | filtri: `status` (PENDING, RETURNED), `overdue=true`, `q` (cerca per titolo/autore del libro o nome/cognome dell'iscritto, sottoset case-insensitive); ordine: `sort` (campi `id, checkoutDate, dueDate, returnDate, status`); paginato. Ogni prestito è arricchito con `bookTitle`, `memberName` e `locationName` (display della posizione del libro, AM7; `null` se il libro non ne ha) |
+| GET | `/api/loans/{id}` | arricchito: `bookTitle`, `memberName`, `locationName` (posizione del libro, `null` se assente), `overdue` |
 | POST | `/api/loans` | 201; `bookId`/`memberId` obbligatori; default `checkoutDate`=oggi, `dueDate`=oggi + durata predefinita del prestito (configurabile via `PUT /api/admin/advanced`, default 14gg). FE7: prestito consentito finché i prestiti attivi (PENDING) sono < `copies` del libro; il libro è `CHECKED_OUT` solo se nessuna copia è disponibile (altrove resta `AVAILABLE`). 404 libro/iscritto assenti, 400 iscritto inattivo, 400 senza copie disponibili |
 | POST | `/api/loans/{id}/return` | il libro torna `AVAILABLE`, `returnDate` impostato; 400 se già restituito |
 | POST | `/api/loans/{id}/extend` | LE1: estende un prestito attivo a una nuova scadenza — body `dueDate` (obbligatoria); solo prestiti `PENDING` non scaduti e nuova data successiva all'attuale → **400** altrimenti; 404 se il prestito è assente |
+
+### Posizioni (AM7)
+
+CRUD delle posizioni dei libri (scaffali/corridoi); disponibile a entrambi i ruoli.
+`Book.locationId` è nullable — nessun record di default, i libri possono restare senza posizione.
+
+| Metodo | Path | Note |
+|---|---|---|
+| GET | `/api/locations` | filtri: `q` (sottoset case-insensitive su nome o corridio); paginato; `display` = stringa composta "Corridoio A · Scaffale 3" |
+| GET | `/api/locations/{id}` | 404 se assente |
+| POST | `/api/locations` | 201; `name` obbligatoria (es. "Scaffale 3"), `corridor` opzionale (es. "Corridoio A") |
+| PUT | `/api/locations/{id}` | 404 se assente; `corridor: null` rimuove il corridio |
+| DELETE | `/api/locations/{id}` | 204; 404 se assente; **400 se ci sono libri posizionati** |
 
 ### Operativo
 
@@ -122,8 +135,43 @@ campo o direzione non valida → 400.
 
 | Metodo | Path | Note |
 |---|---|---|
-| GET | `/api/admin/advanced` | impostazioni avanzate correnti: `loanDays` (durata predefinita del prestito in giorni, default 14) |
-| PUT | `/api/admin/advanced` | body `loanDays` (≥ 1); il nuovo valore è attivo per i check-out **senza `dueDate` esplicita**; salvato in `data/amelilib-advanced.json` (fuori dal DB di business) |
+| GET | `/api/admin/advanced` | impostazioni avanzate correnti: `loanDays` (durata predefinita del prestito in giorni, default 14), `csvDelimiter` (separatore di colonne dei CSV, default `,`) |
+| PUT | `/api/admin/advanced` | body `loanDays` (≥ 1) + `csvDelimiter` opzionale (carattere singolo, diverso da `"` e da spazi/a capo; assente → invariato); i nuovi valori sono attivi per i check-out **senza `dueDate` esplicita** e per l'export/import CSV; salvato in `data/amelilib-advanced.json` (fuori dal DB di business) |
+
+### Backup (AM5, solo Administrator)
+
+| Metodo | Path | Note |
+|---|---|---|
+| GET | `/api/admin/backup/export` | backup completo in JSON: `books`, `members`, `loans`, `users` con gli ID correnti (stabili). I prestiti riferiscono gli ID del backup; gli utenti includono salt e hash SHA-256 della password (mai in chiaro) e l'eventuale avatar |
+| POST | `/api/admin/backup/import` | importa un backup JSON — **atomico**: se anche una sola riga è invalida → **400** con il dettaglio per riga e nessun dato viene importato. Le entità vengono create con gli ID riassegnati dal database; i riferimenti dei prestiti (bookId/memberId) sono rimappati sugli ID importati (l'import funziona anche su un DB non vuoto: libri/iscritti/prestiti vengono aggiunti, mai sovrascritti). Gli utenti sono identificati dall'username: se esiste già nel database viene **aggiornato** (salt/hash/ruolo/attivo/avatar/createdAt) — necessario per la migrazione tra engine (il DB di destinazione ha già l'`admin` di seed) |
+
+Flusso di migrazione tra database (con AM3): esporta il backup → cambia l'engine
+(`PUT /api/admin/settings` + restart) → importa il backup.
+
+### Reset del database (AM11, solo Administrator)
+
+| Metodo | Path | Note |
+|---|---|---|
+| POST | `/api/admin/reset` | azzera tutti i dati di business — elimina in ordine prestiti → libri → iscritti → utenti — e ricrea l'utente di default `admin`/`admin` (subito loggabile). La configurazione in file (`data/amelilib-settings.json`, `data/amelilib-advanced.json`) resta invariata. Tutti i token di sessione vengono invalidati. 200 con i conteggi dei record eliminati `{loans, books, members, users}`; solo ADMIN (403 per gli altri ruoli, 401 senza token) |
+
+### CSV (AM10, tutti i ruoli autenticati)
+
+| Metodo | Path | Note |
+|---|---|---|
+| GET | `/api/export/books` | export CSV di **tutti i libri** (no paginazione, ordinate per ID) — `Content-Type: text/csv`, **UTF-8 con BOM** (compatibilità Excel con gli accenti), allegato `books-<data>.csv`. Colonne: `title, author, isbn, publishedDate, genre, language, copies, status, description, location` (`location` = display composto della posizione, vuoto se assente) |
+| GET | `/api/export/members` | export CSV di **tutti gli iscritti** — colonne: `firstName, lastName, email, active, registrationDate` |
+| GET | `/api/export/loans` | export CSV di **tutti i prestiti** (solo export) — colonne: `bookId, memberId, checkoutDate, dueDate, returnDate, status` |
+| POST | `/api/import/books` | import CSV dei libri (multipart, parte `file`) — **atomico**: se anche una riga è invalida → **400** con il dettaglio per riga ("Riga N: motivo", la riga 1 è l'intestazione) e nessun dato viene importato. `title` e `author` obbligatorie; `publishedDate`/date ISO-8601; `copies` intero ≥ 1 (vuoto → 1); `status` AVAILABLE/CHECKED_OUT/RETURNED case-insensitive (vuoto → AVAILABLE); `description` max 4000 caratteri; `location` = display esatto di una posizione esistente (vuoto → nessuna); le colonne extra (es. `id`) sono ignorate |
+| POST | `/api/import/members` | import CSV degli iscritti — stesse regole atomiche. `firstName`, `lastName` e `email` obbligatorie (email validata); `active` true/false case-insensitive (vuoto → true); `registrationDate` ISO-8601 (vuoto → oggi); le colonne extra sono ignorate |
+
+I nomi delle colonne sono **canonici in inglese, stabili e non tradotti** (il round-trip
+export → import è identico indipendentemente dalla lingua dell'interfaccia). Il
+**separatore di colonne** è configurabile nelle impostazioni avanzate
+(`csvDelimiter` via `/api/admin/advanced`, default virgola): export e import lo
+usano entrambi, così il round-trip resta coerente (utili per file Excel con
+separatore `;`). La SPA mostra i pulsanti **Esporta CSV** (tutte e 3 le pagine
+Libri/Iscritti/Prestiti) e **Importa CSV** (solo Libri e Iscritti) con download
+client-side e dialog di conferma con il conteggio delle righe.
 
 **Tutti i `/api/**` tranne `POST /api/auth/login` richiedono l'header**
 `Authorization: Bearer <token>` — token assente o non valido → 401 JSON standard.
@@ -201,6 +249,10 @@ curl -X POST localhost:8080/api/books -H 'Content-Type: application/json' \
 curl -X POST localhost:8080/api/members -H 'Content-Type: application/json' \
   -d '{"firstName":"Mario","lastName":"Rossi","email":"mario@example.com"}'
 
+# Crea un iscritto con indirizzo di domicilio (opzionale) e stato inattivo
+curl -X POST localhost:8080/api/members -H 'Content-Type: application/json' \
+  -d '{"firstName":"Anna","lastName":"Neri","email":"anna@example.com","street":"Via Torino 5","zipCode":"10100","city":"Torino","province":"TO","active":false}'
+
 # Check-out (libro 1, iscritto 1)
 curl -X POST localhost:8080/api/loans -H 'Content-Type: application/json' -d '{"bookId":1,"memberId":1}'
 
@@ -221,6 +273,19 @@ curl 'localhost:8080/api/books?sort=title,desc'
 
 # Libri in una determinata lingua (sottoset, case-insensitive) — FE8
 curl 'localhost:8080/api/books?language=ita'
+
+# Libri di un genere (sottoset, case-insensitive) — AM6
+curl 'localhost:8080/api/books?genre=fant'
+
+# Cerca i libri per titolo o descrizione (sottoset, case-insensitive)
+curl 'localhost:8080/api/books?title=zanzibar'
+
+# Crea una posizione e assegna un libro (AM7)
+curl -X POST localhost:8080/api/locations -H 'Content-Type: application/json' \
+  -d '{"name":"Scaffale 3","corridor":"Corridoio A"}'
+curl 'localhost:8080/api/books?locationId=1'
+curl -X POST localhost:8080/api/books -H 'Content-Type: application/json' \
+  -d '{"title":"Dune","author":"Frank Herbert","locationId":1}'
 
 # Crea un libro con 3 copie (FE7)
 curl -X POST localhost:8080/api/books -H 'Content-Type: application/json' \
@@ -263,16 +328,33 @@ curl -X PUT localhost:8080/api/admin/settings -H "Authorization: Bearer <token>"
   -d '{"dbType":"postgres","host":"db.lab","port":5433,"name":"lib","username":"u1","password":"pw1"}'
 
 # Impostazioni avanzate (AM4, solo ADMIN): durata predefinita del prestito
+# + separatore CSV (AM12, opzionale: virgola di default)
 curl 'localhost:8080/api/admin/advanced' -H "Authorization: Bearer <token>"
 curl -X PUT localhost:8080/api/admin/advanced -H "Authorization: Bearer <token>" \
   -H 'Content-Type: application/json' \
-  -d '{"loanDays":21}'
+  -d '{"loanDays":21,"csvDelimiter":";"}'
+
+# Backup (AM5, solo ADMIN): esporta tutti i dati in un file JSON
+curl 'localhost:8080/api/admin/backup/export' -H "Authorization: Bearer <token>" -o backup.json
+# …dopo il cambio engine (PUT /api/admin/settings + restart), importa il backup
+curl -X POST localhost:8080/api/admin/backup/import -H "Authorization: Bearer <token>" \
+  -H 'Content-Type: application/json' \
+  --data-binary @backup.json
+
+# Reset del database (AM11, solo ADMIN): azzera prestiti/libri/iscritti/utenti, ricrea admin/admin
+curl -X POST localhost:8080/api/admin/reset -H "Authorization: Bearer <token>"
+
+# Export CSV (AM10): tutte le righe, UTF-8 con BOM
+curl 'localhost:8080/api/export/books' -H "Authorization: Bearer <token>" -o books.csv
+# Import CSV (AM10): atomico, una riga invalida → 400 senza dati importati
+curl -X POST localhost:8080/api/import/books -H "Authorization: Bearer <token>" \
+  -F 'file=@books.csv'
 ```
 
 ## Test
 
 ```bash
-mvn test        # 190 test: unit (Mockito), slice (@DataJpaTest), integrazione (@SpringBootTest + MockMvc)
+mvn test        # 300 test: unit (Mockito), slice (@DataJpaTest), integrazione (@SpringBootTest + MockMvc)
 mvn verify      # aggiunge il report JaCoCo e il check ≥ 80% line coverage sui service
 ```
 
@@ -280,7 +362,7 @@ Report di copertura: `target/site/jacoco/index.html`.
 
 ## Frontend (SPA)
 
-SPA in `frontend/` che consuma l'API: Dashboard, Libri, Iscritti, Prestiti — CRUD con filtri e paginazione, ricerca in tutte le tabelle (per i prestiti via `GET /api/loans?q=`), **ordinamento per colonna** (click sull'intestazione: ciclo asc → desc → nessuno, eseguito lato API via `sort`), colonna **Copie** (`disponibili/totale`) con campo `copies` nel form libro (FE7), colonna/filtro **Lingua** (FE8), flussi check-out/return, selettori con ricerca (combobox) nella modale "Nuovo prestito" (solo libri con copie disponibili), evidenziazione overdue, tema chiaro/scuro. **FE9**: schermata di **login** (utente di default `admin`/`admin`) con token persistito in `localStorage`; senza sessione attiva l'app riporta a `#/login`, un 401 dalla API fa lo stesso; pulsante **Esci** nel footer della sidebar. **FE10**: UI **multilingua IT/EN** con selettore nella topbar (vedi sotto).
+SPA in `frontend/` che consuma l'API: Dashboard, Libri, Iscritti, Prestiti, Posizioni (AM7) — CRUD con filtri e paginazione, ricerca in tutte le tabelle (per i prestiti via `GET /api/loans?q=`), **ordinamento per colonna** (click sull'intestazione: ciclo asc → desc → nessuno, eseguito lato API via `sort`), colonna **Copie** (`disponibili/totale`) con campo `copies` nel form libro (FE7), colonna/filtro **Lingua** (FE8), colonna **Posizione** e combobox posizione nel form libro (AM7), pagina **Posizioni** (CRUD scaffoldali/corridoi, AM7), pulsante **Localizza** sulla riga del prestito con popover della posizione del libro (AM8), **scorciatoie dashboard** — le card e i pannelli della Dashboard navigano alla tabella corrispondente con il filtro già impostato (es. "Disponibili" → `/libri?status=AVAILABLE`; i filtri `status`/`overdue` di Libri/Prestiti sono letti e aggiornati nell'URL, condivisibili) (AM9), **righe per pagina configurabili** — selettore (5/10/25/50) nella barra di paginazione di ogni tabella, scelta condivisa e ricordata tra le sessioni, flussi check-out/return, selettori con ricerca (combobox) nella modale "Nuovo prestito" (solo libri con copie disponibili), evidenziazione overdue, tema chiaro/scuro. **FE9**: schermata di **login** (utente di default `admin`/`admin`) con token persistito in `localStorage`; senza sessione attiva l'app riporta a `#/login`, un 401 dalla API fa lo stesso; pulsante **Esci** nel footer della sidebar. **FE10**: UI **multilingua IT/EN** con selettore nella topbar (vedi sotto).
 
 ### Sviluppo locale
 

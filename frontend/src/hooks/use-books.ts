@@ -6,13 +6,16 @@ export type Book = components['schemas']['BookResponse']
 export type BookReq = components['schemas']['BookRequest']
 export type BookPage = components['schemas']['PageBookResponse']
 
-export const BOOK_PAGE_SIZE = 5
 
 export interface BookFilters {
   /** Ricerca per titolo (parametro `title` dell'API). */
   title?: string
   /** FE8: filtro per lingua (parametro `language` dell'API, sottoset case-insensitive). */
   language?: string
+  /** AM6: filtro per genere (parametro `genre` dell'API, sottoset case-insensitive). */
+  genre?: string
+  /** AM7: filtro per posizione (parametro `locationId` dell'API, ID esatto). */
+  locationId?: number
   status?: Book['status']
   /** FE6: ordinamento (parametro `sort` dell'API, es. "title,desc"). */
   sort?: string
@@ -24,6 +27,8 @@ export function useBooks(filters: BookFilters) {
   const params = new URLSearchParams()
   if (filters.title) params.set('title', filters.title)
   if (filters.language) params.set('language', filters.language)
+  if (filters.genre) params.set('genre', filters.genre)
+  if (filters.locationId !== undefined) params.set('locationId', String(filters.locationId))
   if (filters.status) params.set('status', filters.status)
   if (filters.sort) params.set('sort', filters.sort)
   params.set('page', String(filters.page))

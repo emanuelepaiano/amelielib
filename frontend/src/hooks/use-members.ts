@@ -6,7 +6,6 @@ export type Member = components['schemas']['MemberResponse']
 export type MemberReq = components['schemas']['MemberRequest']
 export type MemberPage = components['schemas']['PageMemberResponse']
 
-export const MEMBER_PAGE_SIZE = 5
 
 export interface MemberFilters {
   /** Parametri `firstName`/`lastName` dell'API (LIKE contiene). */

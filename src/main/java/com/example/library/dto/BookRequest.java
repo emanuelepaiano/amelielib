@@ -4,6 +4,7 @@ import com.example.library.model.BookStatus;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 
 /**
@@ -13,6 +14,8 @@ import java.time.LocalDate;
  * Le date sono ISO-8601 (yyyy-MM-dd), deseralizzate in {@link LocalDate}.
  * FE7: {@code copies} opzionale (≥ 1); se assente al create → 1, all'update → invariata.
  * FE8: {@code language} opzionale (es. "Italiano", "English").
+ * AM6: {@code description} opzionale (riassunto/recensione, max 4000 caratteri).
+ * AM7: {@code locationId} opzionale (posizione esistente, altrimenti 400).
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record BookRequest(
@@ -23,5 +26,7 @@ public record BookRequest(
         String genre,
         BookStatus status,
         @Min(1) Integer copies,
-        String language) {
+        String language,
+        @Size(max = 4000) String description,
+        Long locationId) {
 }

@@ -1,11 +1,15 @@
 import { cn } from '../../lib/cn'
 import { useI18n } from '../../i18n'
+import { Select } from './select'
+import { PAGE_SIZES } from '../../hooks/use-page-size'
 
 /**
  * Barra di paginazione allineata al mockup: "Mostrando x–y di z" a sinistra,
  * pager ‹ n/tot › a destra.
  * `page` e `pages` sono 1-based (per la visualizzazione); `onPage` riceve
  * l'indice 0-based (lo stato `page` delle pagine, coerente con l'API).
+ * Se si passano `size`/`onSizeChange` mostra anche il selettore del numero di
+ * righe per pagina (condiviso tra le tabelle, persistito in localStorage).
  */
 export function Pagination({
   page,
@@ -13,7 +17,10 @@ export function Pagination({
   from,
   to,
   total,
-  onPage
+  onPage,
+  size,
+  sizes = PAGE_SIZES,
+  onSizeChange
 }: {
   page: number
   pages: number
@@ -21,6 +28,9 @@ export function Pagination({
   to: number
   total: number
   onPage: (p: number) => void
+  size?: number
+  sizes?: number[]
+  onSizeChange?: (n: number) => void
 }) {
   const { t } = useI18n()
   const index = page - 1
@@ -30,6 +40,20 @@ export function Pagination({
         {t('common.showingRange', { from, to, total })}
       </span>
       <div className="flex items-center gap-2.5 text-[12.5px] text-muted">
+        {size !== undefined && onSizeChange ? (
+          <Select
+            value={size}
+            onChange={e => onSizeChange(Number(e.target.value))}
+            aria-label={t('common.perPageAria')}
+            className="h-[30px] w-[76px] px-2 py-0 text-[12.5px]"
+          >
+            {sizes.map(s => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </Select>
+        ) : null}
         <PagerButton disabled={page <= 1} onClick={() => onPage(index - 1)} aria-label={t('common.pagePrev')}>
           ‹
         </PagerButton>

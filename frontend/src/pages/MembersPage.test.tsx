@@ -23,7 +23,11 @@ function mockFetch(
 }
 
 const members = [
-  { id: 1, firstName: 'Maria', lastName: 'Rossi', email: 'm.rossi@esempio.it', registrationDate: '2025-12-01', active: true },
+  {
+    id: 1, firstName: 'Maria', lastName: 'Rossi', email: 'm.rossi@esempio.it',
+    street: 'Via Roma 1', zipCode: '00100', city: 'Roma', province: 'RM',
+    registrationDate: '2025-12-01', active: true
+  },
   { id: 4, firstName: 'Marco', lastName: 'Conti', email: 'm.conti@esempio.it', registrationDate: '2025-07-21', active: false }
 ]
 
@@ -49,8 +53,13 @@ describe('MembersPage', () => {
 
     expect(await screen.findByText('Maria Rossi')).toBeInTheDocument()
     expect(screen.getByText('m.rossi@esempio.it')).toBeInTheDocument()
+    // S48: colonna indirizzo con il display composto
+    expect(screen.getByText('Via Roma 1, 00100 Roma (RM)')).toBeInTheDocument()
     expect(screen.getByText('Attivo')).toBeInTheDocument()
     expect(screen.getByText('Inattivo')).toBeInTheDocument()
+    // AM10: toolbar export/import CSV
+    expect(screen.getByRole('button', { name: 'Esporta CSV' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Importa CSV' })).toBeInTheDocument()
   })
 
   it('FILTRA per attivi (parametro active=true)', async () => {
@@ -86,6 +95,66 @@ describe('MembersPage', () => {
     const body = JSON.parse(calls.find(c => c.init?.method === 'POST')!.init!.body as string)
     expect(body).toMatchObject({ firstName: 'Anna', lastName: 'Neri', email: 'a.neri@esempio.it' })
     expect(await screen.findByText('Iscritto registrato')).toBeInTheDocument()
+  })
+
+  it('REGISTRA un iscritto con indirizzo (POST include i campi indirizzo, S48)', async () => {
+    const created = { ...members[0], id: 8, street: 'Via Torino 5', zipCode: '10100', city: 'Torino', province: 'TO' }
+    const { calls } = mockFetch(
+      membersHandler((url, init) =>
+        url === '/api/members' && init?.method === 'POST' ? { status: 201, body: created } : undefined
+      )
+    )
+    renderWithProviders(<MembersPage />)
+
+    fireEvent.click(await screen.findByText('Nuovo iscritto'))
+    const dialog = await screen.findByRole('dialog')
+    const inputs = dialog.querySelectorAll('input')
+    // 0 nome, 1 cognome, 2 email, 3 telefono, 4 via, 5 CAP, 6 città, 7 provincia
+    fireEvent.change(inputs[0]!, { target: { value: 'Anna' } })
+    fireEvent.change(inputs[1]!, { target: { value: 'Neri' } })
+    fireEvent.change(inputs[2]!, { target: { value: 'a.neri@esempio.it' } })
+    fireEvent.change(inputs[3]!, { target: { value: '+39 333' } })
+    fireEvent.change(inputs[4]!, { target: { value: 'Via Torino 5' } })
+    fireEvent.change(inputs[5]!, { target: { value: '10100' } })
+    fireEvent.change(inputs[6]!, { target: { value: 'Torino' } })
+    fireEvent.change(inputs[7]!, { target: { value: 'TO' } })
+    fireEvent.click(screen.getByText('Registra'))
+
+    await waitFor(() => {
+      expect(calls.some(c => c.url === '/api/members' && c.init?.method === 'POST')).toBe(true)
+    })
+    const body = JSON.parse(calls.find(c => c.init?.method === 'POST')!.init!.body as string)
+    expect(body).toMatchObject({
+      firstName: 'Anna', lastName: 'Neri', email: 'a.neri@esempio.it',
+      phone: '+39 333', street: 'Via Torino 5', zipCode: '10100', city: 'Torino', province: 'TO',
+      active: true
+    })
+    expect(await screen.findByText('Iscritto registrato')).toBeInTheDocument()
+  })
+
+  it('MODIFICA lo stato attivo di un iscritto (PUT active=false, S48)', async () => {
+    const updated = { ...members[0], active: false }
+    const { calls } = mockFetch(
+      membersHandler((url, init) =>
+        url === '/api/members/1' && init?.method === 'PUT' ? { status: 200, body: updated } : undefined
+      )
+    )
+    renderWithProviders(<MembersPage />)
+
+    const editButtons = await screen.findAllByTitle('Modifica')
+    fireEvent.click(editButtons[0]!) // la riga dell'iscritto con ID 1
+    const dialog = await screen.findByRole('dialog')
+    const statusSelect = dialog.querySelector('select')!
+    fireEvent.change(statusSelect, { target: { value: 'false' } })
+    fireEvent.click(screen.getByText('Salva'))
+
+    await waitFor(() => {
+      expect(calls.some(c => c.url === '/api/members/1' && c.init?.method === 'PUT')).toBe(true)
+    })
+    const body = JSON.parse(calls.find(c => c.init?.method === 'PUT')!.init!.body as string)
+    expect(body.active).toBe(false)
+    expect(body.street).toBe('Via Roma 1') // precompilato dall'iscritto esistente
+    expect(await screen.findByText('Iscritto aggiornato')).toBeInTheDocument()
   })
 
   it('RIFIUTA un email non valida (validazione client)', async () => {

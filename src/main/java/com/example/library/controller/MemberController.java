@@ -58,7 +58,8 @@ public class MemberController {
     }
 
     // POST /api/members - crea un nuovo iscritto
-    @Operation(summary = "Crea un iscritto", description = "firstName, lastName ed email (valida) sono obbligatori; di default attivo=true e registrationDate=oggi.")
+    // S48: street/zipCode/city/province opzionali (indirizzo di domicilio)
+    @Operation(summary = "Crea un iscritto", description = "firstName, lastName ed email (valida) sono obbligatori; street/zipCode/city/province opzionali (indirizzo di domicilio); di default attivo=true e registrationDate=oggi.")
     @PostMapping
     public ResponseEntity<MemberResponse> createMember(@Valid @RequestBody MemberRequest member) {
         MemberResponse saved = memberService.save(member);
@@ -66,14 +67,12 @@ public class MemberController {
     }
 
     // PUT /api/members/{id} - aggiorna un iscritto
-    @Operation(summary = "Aggiorna un iscritto")
+    // S48: aggiorna anche l'indirizzo di domicilio e il flag `active` (opzionale: assente → invariato)
+    @Operation(summary = "Aggiorna un iscritto", description = "Aggiorna firstName/lastName/email/phone e l'indirizzo di domicilio (street/zipCode/city/province, opzionali); `active` opzionale per attivare/disattivare l'iscritto (assente → invariato).")
     @PutMapping("/{id}")
     public ResponseEntity<MemberResponse> updateMember(@PathVariable Long id,
                                                          @Valid @RequestBody MemberRequest member) {
-        MemberResponse updated = memberService.update(id, member.firstName(),
-                                                        member.lastName(),
-                                                        member.email(),
-                                                        member.phone());
+        MemberResponse updated = memberService.update(id, member);
         return ResponseEntity.ok(updated);
     }
 

@@ -13,7 +13,10 @@ export interface paths {
         };
         /** Iscritto per ID */
         get: operations["getMemberById"];
-        /** Aggiorna un iscritto */
+        /**
+         * Aggiorna un iscritto
+         * @description Aggiorna firstName/lastName/email/phone e l'indirizzo di domicilio (street/zipCode/city/province, opzionali); `active` opzionale per attivare/disattivare l'iscritto (assente → invariato).
+         */
         put: operations["updateMember"];
         post?: never;
         /**
@@ -21,6 +24,28 @@ export interface paths {
          * @description 400 se l'iscritto ha prestiti PENDING (in corso).
          */
         delete: operations["deleteMember"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/locations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Posizione per ID */
+        get: operations["getLocationById"];
+        /** Aggiorna una posizione */
+        put: operations["updateLocation"];
+        post?: never;
+        /**
+         * Elimina una posizione
+         * @description 400 se ci sono libri posizionati sulla posizione.
+         */
+        delete: operations["deleteLocation"];
         options?: never;
         head?: never;
         patch?: never;
@@ -129,12 +154,12 @@ export interface paths {
         };
         /**
          * Impostazioni avanzate correnti
-         * @description Durata predefinita del prestito in giorni (default 14). Solo Administrator.
+         * @description Durata predefinita del prestito in giorni (default 14) e separatore di colonne CSV (default `,`). Solo Administrator.
          */
         get: operations["get"];
         /**
          * Aggiorna le impostazioni avanzate
-         * @description body: loanDays (≥ 1). Solo Administrator; il nuovo valore è attivo per i check-out senza scadenza esplicita.
+         * @description body: loanDays (≥ 1) e csvDelimiter opzionale (carattere singolo, diverso da " e dai spazi/a capo; assente → invariato). Solo Administrator; il nuovo valore è attivo per i check-out senza scadenza esplicita e per l'export/import CSV.
          */
         put: operations["put"];
         post?: never;
@@ -159,9 +184,33 @@ export interface paths {
         put?: never;
         /**
          * Crea un iscritto
-         * @description firstName, lastName ed email (valida) sono obbligatori; di default attivo=true e registrationDate=oggi.
+         * @description firstName, lastName ed email (valida) sono obbligatori; street/zipCode/city/province opzionali (indirizzo di domicilio); di default attivo=true e registrationDate=oggi.
          */
         post: operations["createMember"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/locations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Elenco posizioni (paginato)
+         * @description Filtro q: sottoset case-insensitive su nome o corridio. Parametri di pagina: page (default 0), size (default 10).
+         */
+        get: operations["getAllLocations"];
+        put?: never;
+        /**
+         * Crea una posizione
+         * @description name è obbligatoria (es. "Scaffale 3"); corridor opzionale (es. "Corridoio A").
+         */
+        post: operations["createLocation"];
         delete?: never;
         options?: never;
         head?: never;
@@ -177,7 +226,7 @@ export interface paths {
         };
         /**
          * Elenco prestiti (paginato)
-         * @description Filtri: status (PENDING, RETURNED), overdue=true (solo PENDING con dueDate nel passato), q (sottoset case-insensitive su titolo/autore del libro o nome/cognome dell'iscritto). Ordine: sort=campo oppure sort=campo,asc|desc (campi: id, checkoutDate, dueDate, returnDate, status; campo non ordinabile → 400). Parametri di pagina: page (default 0), size (default 10).
+         * @description Filtri: status (PENDING, RETURNED), overdue=true (solo PENDING con dueDate nel passato), q (sottoset case-insensitive su titolo/autore del libro o nome/cognome dell'iscritto). Ordine: sort=campo oppure sort=campo,asc|desc (campi: id, checkoutDate, dueDate, returnDate, status; campo non ordinabile → 400). Parametri di pagina: page (default 0), size (default 10). Ogni prestito è arricchito con `bookTitle`, `memberName` e `locationName` (display della posizione del libro, AM7; null se il libro non ne ha).
          */
         get: operations["getAllLoans"];
         put?: never;
@@ -232,6 +281,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/import/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Importa iscritti da un CSV
+         * @description Multipart con la parte `file` (CSV UTF-8, con o senza BOM). Atomico: se anche una riga è invalida → 400 con il dettaglio per riga ("Riga N: motivo", la riga 1 è l'intestazione) e nessun dato viene importato. Colonne: `firstName`, `lastName` e `email` obbligatorie; `active` (true/false, case-insensitive; vuoto → true), `registrationDate` (ISO-8601; vuoto → oggi). Le colonne extra (es. `id`) sono ignorate.
+         */
+        post: operations["importMembers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/import/books": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Importa libri da un CSV
+         * @description Multipart con la parte `file` (CSV UTF-8, con o senza BOM). Atomico: se anche una riga è invalida → 400 con il dettaglio per riga ("Riga N: motivo", la riga 1 è l'intestazione) e nessun dato viene importato. Colonne: `title` e `author` obbligatorie; `isbn`, `publishedDate` (ISO-8601), `genre`, `language`, `copies` (intero ≥ 1), `status` (AVAILABLE/CHECKED_OUT/RETURNED, case-insensitive; vuoto → AVAILABLE), `description` (max 4000 caratteri), `location` (display esatto di una posizione esistente; vuoto → nessuna). Le colonne extra (es. `id`) sono ignorate.
+         */
+        post: operations["importBooks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/books": {
         parameters: {
             query?: never;
@@ -241,13 +330,13 @@ export interface paths {
         };
         /**
          * Elenco libri (paginato)
-         * @description Filtri: title e language (sottoset, case-insensitive), status. Ordine: sort=campo oppure sort=campo,asc|desc (campi: title, author, publishedDate, status; campo non ordinabile → 400). Parametri di pagina: page (default 0), size (default 10).
+         * @description Filtri: title, language e genre (sottoset, case-insensitive), status e locationId (ID esatto della posizione). Ordine: sort=campo oppure sort=campo,asc|desc (campi: title, author, publishedDate, genre, status; campo non ordinabile → 400). Parametri di pagina: page (default 0), size (default 10).
          */
         get: operations["getAllBooks"];
         put?: never;
         /**
          * Crea un libro
-         * @description title e author sono obbligatori; status di default AVAILABLE; publishedDate in formato ISO-8601 (yyyy-MM-dd); FE7: copies opzionale (≥ 1, default 1); FE8: language opzionale (es. "Italiano", "English").
+         * @description title e author sono obbligatori; status di default AVAILABLE; publishedDate in formato ISO-8601 (yyyy-MM-dd); FE7: copies opzionale (≥ 1, default 1); FE8: language opzionale (es. "Italiano", "English"); AM6: description opzionale (riassunto/recensione, max 4000 caratteri); AM7: locationId opzionale (posizione esistente, altrimenti 400).
          */
         post: operations["createBook"];
         delete?: never;
@@ -340,6 +429,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reset del database
+         * @description Elimina tutti i dati di business (prestiti, libri, iscritti, utenti) e ricrea l'utente di default `admin`/`admin`, subito loggabile. La configurazione in file (data/amelilib-settings.json, data/amelilib-advanced.json) resta invariata. Tutti i token di sessione vengono invalidati. Solo Administrator: 403 per gli altri ruoli, 401 senza token valido. Ritorna i conteggi dei record eliminati.
+         */
+        post: operations["reset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/backup/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Importa un backup JSON
+         * @description Atomico: se anche una sola riga è invalida → 400 con il dettaglio per riga e nessun dato viene importato. Le entità vengono create con gli ID assegnati dal database; i riferimenti dei prestiti (bookId/memberId) sono rimappati sugli ID importati, quindi l'import può avvenire anche su un database non vuoto (i libri/iscritti/prestiti vengono aggiunti, mai sovrascritti). Gli utenti sono identificati dall'username: se esiste già nel database viene aggiornato (salt/hash/ruolo/attivo/avatar/createdAt) — necessario per la migrazione tra engine.
+         */
+        post: operations["importData"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/members/{id}/loans": {
         parameters: {
             query?: never;
@@ -369,9 +498,69 @@ export interface paths {
         };
         /**
          * Prestito per ID
-         * @description Arricchito con titolo del libro, nome dell'iscritto e flag overdue.
+         * @description Arricchito con titolo del libro, nome dell'iscritto, posizione del libro (`locationName`, null se assente) e flag overdue.
          */
         get: operations["getLoanById"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/export/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Esporta tutti gli iscritti in CSV
+         * @description CSV UTF-8 con BOM, tutte le righe (no paginazione), ordinate per ID. Colonne: firstName, lastName, email, active, registrationDate. Separatore di colonne configurabile nelle impostazioni avanzate (default virgola).
+         */
+        get: operations["exportMembers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/export/loans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Esporta tutti i prestiti in CSV
+         * @description CSV UTF-8 con BOM, tutte le righe (no paginazione), ordinate per ID. Colonne: bookId, memberId, checkoutDate, dueDate, returnDate, status. (Solo export: l'import dei prestiti non è previsto.)
+         */
+        get: operations["exportLoans"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/export/books": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Esporta tutti i libri in CSV
+         * @description CSV UTF-8 con BOM, tutte le righe (no paginazione), ordinate per ID. Colonne: title, author, isbn, publishedDate, genre, language, copies, status, description, location — `location` è il display composto della posizione (vuoto se il libro non ce l'ha). Separatore di colonne configurabile nelle impostazioni avanzate (default virgola).
+         */
+        get: operations["exportBooks"];
         put?: never;
         post?: never;
         delete?: never;
@@ -400,6 +589,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/backup/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Esporta un backup completo dei dati
+         * @description JSON con tutte le entità (books, members, loans, users) e i loro ID: i prestiti riferiscono gli ID del backup. Gli utenti includono salt e hash SHA-256 della password (mai in chiaro) e l'eventuale avatar.
+         */
+        get: operations["export"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -409,6 +618,10 @@ export interface components {
             lastName: string;
             email: string;
             phone?: string;
+            street?: string;
+            zipCode?: string;
+            city?: string;
+            province?: string;
             /** Format: date */
             registrationDate?: string;
             active?: boolean;
@@ -420,9 +633,24 @@ export interface components {
             lastName?: string;
             email?: string;
             phone?: string;
+            street?: string;
+            zipCode?: string;
+            city?: string;
+            province?: string;
             /** Format: date */
             registrationDate?: string;
             active?: boolean;
+        };
+        LocationRequest: {
+            name: string;
+            corridor?: string;
+        };
+        LocationResponse: {
+            /** Format: int64 */
+            id?: number;
+            name?: string;
+            corridor?: string;
+            display?: string;
         };
         BookRequest: {
             title: string;
@@ -436,6 +664,9 @@ export interface components {
             /** Format: int32 */
             copies?: number;
             language?: string;
+            description?: string;
+            /** Format: int64 */
+            locationId?: number;
         };
         BookResponse: {
             /** Format: int64 */
@@ -453,6 +684,10 @@ export interface components {
             /** Format: int32 */
             availableCopies?: number;
             language?: string;
+            description?: string;
+            /** Format: int64 */
+            locationId?: number;
+            locationName?: string;
         };
         AvatarRequest: {
             avatar: string;
@@ -496,10 +731,12 @@ export interface components {
         AdvancedSettingsRequest: {
             /** Format: int32 */
             loanDays: number;
+            csvDelimiter?: string;
         };
         AdvancedSettingsResponse: {
             /** Format: int32 */
             loanDays?: number;
+            csvDelimiter?: string;
         };
         LoanRequest: {
             /** Format: int64 */
@@ -518,6 +755,7 @@ export interface components {
             bookId?: number;
             bookTitle?: string;
             memberName?: string;
+            locationName?: string;
             /** Format: date */
             checkoutDate?: string;
             /** Format: date */
@@ -531,6 +769,10 @@ export interface components {
         LoanExtendRequest: {
             /** Format: date */
             dueDate: string;
+        };
+        CsvImportResponse: {
+            /** Format: int32 */
+            imported?: number;
         };
         ChangePasswordRequest: {
             oldPassword: string;
@@ -554,17 +796,93 @@ export interface components {
             /** @enum {string} */
             role: "ADMIN" | "OPERATOR";
         };
+        ResetResponse: {
+            /** Format: int64 */
+            loans?: number;
+            /** Format: int64 */
+            books?: number;
+            /** Format: int64 */
+            members?: number;
+            /** Format: int64 */
+            users?: number;
+        };
+        BackupImportRequest: {
+            books?: components["schemas"]["BookImport"][];
+            members?: components["schemas"]["MemberImport"][];
+            loans?: components["schemas"]["LoanImport"][];
+            users?: components["schemas"]["UserImport"][];
+        };
+        BookImport: {
+            /** Format: int64 */
+            id?: number;
+            title?: string;
+            author?: string;
+            isbn?: string;
+            publishedDate?: string;
+            genre?: string;
+            status?: string;
+            /** Format: int32 */
+            copies?: number;
+            language?: string;
+        };
+        LoanImport: {
+            /** Format: int64 */
+            id?: number;
+            /** Format: int64 */
+            bookId?: number;
+            /** Format: int64 */
+            memberId?: number;
+            checkoutDate?: string;
+            dueDate?: string;
+            returnDate?: string;
+            status?: string;
+        };
+        MemberImport: {
+            /** Format: int64 */
+            id?: number;
+            firstName?: string;
+            lastName?: string;
+            email?: string;
+            phone?: string;
+            street?: string;
+            zipCode?: string;
+            city?: string;
+            province?: string;
+            registrationDate?: string;
+            active?: boolean;
+        };
+        UserImport: {
+            /** Format: int64 */
+            id?: number;
+            username?: string;
+            role?: string;
+            active?: boolean;
+            salt?: string;
+            passwordHash?: string;
+            avatar?: string;
+            createdAt?: string;
+        };
+        BackupImportResponse: {
+            /** Format: int32 */
+            books?: number;
+            /** Format: int32 */
+            members?: number;
+            /** Format: int32 */
+            loans?: number;
+            /** Format: int32 */
+            users?: number;
+        };
         PageMemberResponse: {
             /** Format: int32 */
             totalPages?: number;
             /** Format: int64 */
             totalElements?: number;
-            first?: boolean;
-            last?: boolean;
-            /** Format: int32 */
-            numberOfElements?: number;
             /** Format: int32 */
             number?: number;
+            /** Format: int32 */
+            numberOfElements?: number;
+            first?: boolean;
+            last?: boolean;
             /** Format: int32 */
             size?: number;
             content?: components["schemas"]["MemberResponse"][];
@@ -590,17 +908,35 @@ export interface components {
             property?: string;
             ignoreCase?: boolean;
         };
+        PageLocationResponse: {
+            /** Format: int32 */
+            totalPages?: number;
+            /** Format: int64 */
+            totalElements?: number;
+            /** Format: int32 */
+            number?: number;
+            /** Format: int32 */
+            numberOfElements?: number;
+            first?: boolean;
+            last?: boolean;
+            /** Format: int32 */
+            size?: number;
+            content?: components["schemas"]["LocationResponse"][];
+            sort?: components["schemas"]["SortObject"][];
+            pageable?: components["schemas"]["PageableObject"];
+            empty?: boolean;
+        };
         PageLoanResponse: {
             /** Format: int32 */
             totalPages?: number;
             /** Format: int64 */
             totalElements?: number;
-            first?: boolean;
-            last?: boolean;
-            /** Format: int32 */
-            numberOfElements?: number;
             /** Format: int32 */
             number?: number;
+            /** Format: int32 */
+            numberOfElements?: number;
+            first?: boolean;
+            last?: boolean;
             /** Format: int32 */
             size?: number;
             content?: components["schemas"]["LoanResponse"][];
@@ -613,12 +949,12 @@ export interface components {
             totalPages?: number;
             /** Format: int64 */
             totalElements?: number;
-            first?: boolean;
-            last?: boolean;
-            /** Format: int32 */
-            numberOfElements?: number;
             /** Format: int32 */
             number?: number;
+            /** Format: int32 */
+            numberOfElements?: number;
+            first?: boolean;
+            last?: boolean;
             /** Format: int32 */
             size?: number;
             content?: components["schemas"]["BookResponse"][];
@@ -637,18 +973,87 @@ export interface components {
             totalPages?: number;
             /** Format: int64 */
             totalElements?: number;
-            first?: boolean;
-            last?: boolean;
-            /** Format: int32 */
-            numberOfElements?: number;
             /** Format: int32 */
             number?: number;
+            /** Format: int32 */
+            numberOfElements?: number;
+            first?: boolean;
+            last?: boolean;
             /** Format: int32 */
             size?: number;
             content?: components["schemas"]["UserResponse"][];
             sort?: components["schemas"]["SortObject"][];
             pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
+        };
+        BackupExportResponse: {
+            /** Format: int32 */
+            version?: number;
+            /** Format: date-time */
+            exportedAt?: string;
+            books?: components["schemas"]["BookDto"][];
+            members?: components["schemas"]["MemberDto"][];
+            loans?: components["schemas"]["LoanDto"][];
+            users?: components["schemas"]["UserDto"][];
+        };
+        BookDto: {
+            /** Format: int64 */
+            id?: number;
+            title?: string;
+            author?: string;
+            isbn?: string;
+            /** Format: date */
+            publishedDate?: string;
+            genre?: string;
+            /** @enum {string} */
+            status?: "AVAILABLE" | "CHECKED_OUT" | "RETURNED";
+            /** Format: int32 */
+            copies?: number;
+            language?: string;
+        };
+        LoanDto: {
+            /** Format: int64 */
+            id?: number;
+            /** Format: int64 */
+            bookId?: number;
+            /** Format: int64 */
+            memberId?: number;
+            /** Format: date */
+            checkoutDate?: string;
+            /** Format: date */
+            dueDate?: string;
+            /** Format: date */
+            returnDate?: string;
+            /** @enum {string} */
+            status?: "PENDING" | "RETURNED";
+        };
+        MemberDto: {
+            /** Format: int64 */
+            id?: number;
+            firstName?: string;
+            lastName?: string;
+            email?: string;
+            phone?: string;
+            street?: string;
+            zipCode?: string;
+            city?: string;
+            province?: string;
+            /** Format: date */
+            registrationDate?: string;
+            active?: boolean;
+        };
+        UserDto: {
+            /** Format: int64 */
+            id?: number;
+            username?: string;
+            /** @enum {string} */
+            role?: "ADMIN" | "OPERATOR";
+            active?: boolean;
+            salt?: string;
+            passwordHash?: string;
+            avatar?: string;
+            /** Format: date-time */
+            createdAt?: string;
         };
     };
     responses: never;
@@ -708,6 +1113,74 @@ export interface operations {
         };
     };
     deleteMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getLocationById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LocationResponse"];
+                };
+            };
+        };
+    };
+    updateLocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LocationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LocationResponse"];
+                };
+            };
+        };
+    };
+    deleteLocation: {
         parameters: {
             query?: never;
             header?: never;
@@ -1024,6 +1497,54 @@ export interface operations {
             };
         };
     };
+    getAllLocations: {
+        parameters: {
+            query?: {
+                q?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageLocationResponse"];
+                };
+            };
+        };
+    };
+    createLocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LocationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LocationResponse"];
+                };
+            };
+        };
+    };
     getAllLoans: {
         parameters: {
             query?: {
@@ -1123,12 +1644,68 @@ export interface operations {
             };
         };
     };
+    importMembers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CsvImportResponse"];
+                };
+            };
+        };
+    };
+    importBooks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CsvImportResponse"];
+                };
+            };
+        };
+    };
     getAllBooks: {
         parameters: {
             query?: {
                 title?: string;
                 language?: string;
+                genre?: string;
                 status?: "AVAILABLE" | "CHECKED_OUT" | "RETURNED";
+                locationId?: number;
                 sort?: string;
                 page?: number;
                 size?: number;
@@ -1290,6 +1867,50 @@ export interface operations {
             };
         };
     };
+    reset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ResetResponse"];
+                };
+            };
+        };
+    };
+    importData: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupImportRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["BackupImportResponse"];
+                };
+            };
+        };
+    };
     getLoansByMember: {
         parameters: {
             query?: never;
@@ -1334,6 +1955,66 @@ export interface operations {
             };
         };
     };
+    exportMembers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description CSV */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+        };
+    };
+    exportLoans: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description CSV */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+        };
+    };
+    exportBooks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description CSV */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+        };
+    };
     me: {
         parameters: {
             query?: never;
@@ -1352,6 +2033,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["MeResponse"];
+                };
+            };
+        };
+    };
+    export: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["BackupExportResponse"];
                 };
             };
         };

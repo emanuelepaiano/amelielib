@@ -6,9 +6,11 @@ import com.example.library.exception.BusinessException;
 import com.example.library.exception.ResourceNotFoundException;
 import com.example.library.model.Book;
 import com.example.library.model.BookStatus;
+import com.example.library.model.Location;
 import com.example.library.model.Loan;
 import com.example.library.model.LoanStatus;
 import com.example.library.repository.BookRepository;
+import com.example.library.repository.LocationRepository;
 import com.example.library.repository.LoanRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -45,6 +47,8 @@ class BookServiceTest {
     private BookRepository bookRepository;
     @Mock
     private LoanRepository loanRepository;
+    @Mock
+    private LocationRepository locationRepository;
 
     @InjectMocks
     private BookService bookService;
@@ -96,7 +100,7 @@ class BookServiceTest {
 
         BookResponse response = bookService.save(
                 new BookRequest("Dune", "Frank Herbert", "123",
-                        LocalDate.of(1965, 8, 1), "Fantasy", BookStatus.AVAILABLE, 2, null));
+                        LocalDate.of(1965, 8, 1), "Fantasy", BookStatus.AVAILABLE, 2, null, null, null));
 
         assertThat(response.title()).isEqualTo("Dune");
         assertThat(response.status()).isEqualTo(BookStatus.AVAILABLE);
@@ -113,7 +117,7 @@ class BookServiceTest {
 
         BookResponse response = bookService.update(1L,
                 new BookRequest("New", "New Author", "999",
-                        LocalDate.of(2000, 1, 1), "Sci-Fi", BookStatus.AVAILABLE, null, null));
+                        LocalDate.of(2000, 1, 1), "Sci-Fi", BookStatus.AVAILABLE, null, null, null, null));
 
         assertThat(response.title()).isEqualTo("New");
         assertThat(response.author()).isEqualTo("New Author");
@@ -126,7 +130,7 @@ class BookServiceTest {
     void update_inesistente_lanciaResourceNotFound() {
         when(bookRepository.findById(99L)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> bookService.update(99L,
-                new BookRequest("X", "Y", null, null, null, BookStatus.AVAILABLE, null, null)))
+                new BookRequest("X", "Y", null, null, null, BookStatus.AVAILABLE, null, null, null, null)))
                 .isInstanceOf(ResourceNotFoundException.class);
     }
 
@@ -143,7 +147,7 @@ class BookServiceTest {
         when(bookRepository.findAll(any(Specification.class), eq(PageRequest.of(0, 10))))
                 .thenReturn(new PageImpl<>(List.of(book), PageRequest.of(0, 10), 1));
 
-        var page = bookService.findAll("dune", null, BookStatus.AVAILABLE, 0, 10, null);
+        var page = bookService.findAll("dune", null, null, BookStatus.AVAILABLE, null, 0, 10, null);
 
         assertThat(page.getTotalElements()).isEqualTo(1);
         assertThat(page.getContent().get(0).id()).isEqualTo(1L);
@@ -154,7 +158,7 @@ class BookServiceTest {
         when(bookRepository.findAll(any(Specification.class), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 10), 0));
 
-        var page = bookService.findAll(null, null, null, 0, 10, null);
+        var page = bookService.findAll(null, null, null, null, null, 0, 10, null);
 
         assertThat(page.getTotalElements()).isZero();
     }
@@ -166,7 +170,7 @@ class BookServiceTest {
         when(bookRepository.findAll(any(Specification.class), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 10), 0));
 
-        bookService.findAll(null, null, null, 0, 10, "title,desc");
+        bookService.findAll(null, null, null, null, null, 0, 10, "title,desc");
 
         verify(bookRepository).findAll(any(Specification.class),
                 eq(PageRequest.of(0, 10, Sort.by(Sort.Direction.DESC, "title"))));
@@ -174,13 +178,13 @@ class BookServiceTest {
 
     @Test
     void findAll_conCampoNonOrdinabile_lanciaBusinessException() {
-        assertThatThrownBy(() -> bookService.findAll(null, null, null, 0, 10, "isbn,asc"))
+        assertThatThrownBy(() -> bookService.findAll(null, null, null, null, null, 0, 10, "isbn,asc"))
                 .isInstanceOf(BusinessException.class);
     }
 
     @Test
     void findAll_conDirezioneNonValida_lanciaBusinessException() {
-        assertThatThrownBy(() -> bookService.findAll(null, null, null, 0, 10, "title,mega"))
+        assertThatThrownBy(() -> bookService.findAll(null, null, null, null, null, 0, 10, "title,mega"))
                 .isInstanceOf(BusinessException.class);
     }
 
@@ -191,7 +195,7 @@ class BookServiceTest {
         when(bookRepository.save(any(Book.class))).thenAnswer(inv -> inv.getArgument(0));
 
         BookResponse response = bookService.save(
-                new BookRequest("T", "A", null, null, null, BookStatus.AVAILABLE, null, null));
+                new BookRequest("T", "A", null, null, null, BookStatus.AVAILABLE, null, null, null, null));
 
         assertThat(response.copies()).isEqualTo(1);
         assertThat(response.availableCopies()).isEqualTo(1);
@@ -217,7 +221,7 @@ class BookServiceTest {
         when(bookRepository.save(book)).thenReturn(book);
 
         bookService.update(1L, new BookRequest("New", "A", null, null, null,
-                BookStatus.AVAILABLE, 3, null));
+                BookStatus.AVAILABLE, 3, null, null, null));
 
         assertThat(book.getCopies()).isEqualTo(3);
     }
@@ -230,7 +234,7 @@ class BookServiceTest {
         when(bookRepository.save(book)).thenReturn(book);
 
         bookService.update(1L, new BookRequest("New", "A", null, null, null,
-                BookStatus.AVAILABLE, null, null));
+                BookStatus.AVAILABLE, null, null, null, null));
 
         assertThat(book.getCopies()).isEqualTo(2);
     }
@@ -243,7 +247,7 @@ class BookServiceTest {
 
         BookResponse response = bookService.save(
                 new BookRequest("Dune", "Frank Herbert", null, null, null,
-                        BookStatus.AVAILABLE, null, "English"));
+                        BookStatus.AVAILABLE, null, "English", null, null));
 
         assertThat(response.language()).isEqualTo("English");
     }
@@ -254,7 +258,7 @@ class BookServiceTest {
 
         BookResponse response = bookService.save(
                 new BookRequest("Dune", "Frank Herbert", null, null, null,
-                        BookStatus.AVAILABLE, null, null));
+                        BookStatus.AVAILABLE, null, null, null, null));
 
         assertThat(response.language()).isNull();
     }
@@ -267,9 +271,146 @@ class BookServiceTest {
 
         BookResponse response = bookService.update(1L,
                 new BookRequest("New", "A", null, null, null,
-                        BookStatus.AVAILABLE, null, "Italiano"));
+                        BookStatus.AVAILABLE, null, "Italiano", null, null));
 
         assertThat(book.getLanguage()).isEqualTo("Italiano");
         assertThat(response.language()).isEqualTo("Italiano");
+    }
+
+    // ---- AM6 (TAM6.3): descrizione del libro -------------------------------------
+
+    @Test
+    void save_conDescrizione_salvaIlCampo() {
+        when(bookRepository.save(any(Book.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        BookResponse response = bookService.save(
+                new BookRequest("Dune", "Frank Herbert", null, null, null,
+                        BookStatus.AVAILABLE, null, null, "Un pianeta spezzato dalla guerra.", null));
+
+        assertThat(response.description()).isEqualTo("Un pianeta spezzato dalla guerra.");
+    }
+
+    @Test
+    void save_senzaDescrizione_lasciaIlCampoVuoto() {
+        when(bookRepository.save(any(Book.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        BookResponse response = bookService.save(
+                new BookRequest("Dune", "Frank Herbert", null, null, null,
+                        BookStatus.AVAILABLE, null, null, null, null));
+
+        assertThat(response.description()).isNull();
+    }
+
+    @Test
+    void update_conDescrizione_aggiornaIlCampo() {
+        Book book = book(1L, "Old", BookStatus.AVAILABLE);
+        when(bookRepository.findById(1L)).thenReturn(Optional.of(book));
+        when(bookRepository.save(book)).thenReturn(book);
+
+        BookResponse response = bookService.update(1L,
+                new BookRequest("New", "A", null, null, null,
+                        BookStatus.AVAILABLE, null, null, "Descrizione aggiornata.", null));
+
+        assertThat(book.getDescription()).isEqualTo("Descrizione aggiornata.");
+        assertThat(response.description()).isEqualTo("Descrizione aggiornata.");
+    }
+
+    @Test
+    void findAll_conSortGenere_costruiscePageableConSort() {
+        when(bookRepository.findAll(any(Specification.class), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 10), 0));
+
+        bookService.findAll(null, null, null, null, null, 0, 10, "genre,desc");
+
+        verify(bookRepository).findAll(any(Specification.class),
+                eq(PageRequest.of(0, 10, Sort.by(Sort.Direction.DESC, "genre"))));
+    }
+
+    // ---- AM7 (TAM7.3): posizione del libro -------------------------------------
+
+    private Location location(String name, String corridor) {
+        Location location = new Location();
+        location.setId(7L);
+        location.setName(name);
+        location.setCorridor(corridor);
+        return location;
+    }
+
+    @Test
+    void save_conPosizioneValida_salvaILocationIdEIlDisplayName() {
+        when(locationRepository.existsById(7L)).thenReturn(true);
+        when(bookRepository.save(any(Book.class))).thenAnswer(inv -> {
+            Book saved = inv.getArgument(0);
+            saved.setId(50L);
+            return saved;
+        });
+        when(locationRepository.findById(7L)).thenReturn(Optional.of(location("Scaffale 3", "Corridoio A")));
+
+        BookResponse response = bookService.save(
+                new BookRequest("T", "A", null, null, null, BookStatus.AVAILABLE, null, null, null, 7L));
+
+        assertThat(response.locationId()).isEqualTo(7L);
+        assertThat(response.locationName()).isEqualTo("Corridoio A · Scaffale 3");
+    }
+
+    @Test
+    void save_conPosizioneInesistente_lanciaBusinessException() {
+        when(locationRepository.existsById(99L)).thenReturn(false);
+
+        assertThatThrownBy(() -> bookService.save(
+                new BookRequest("T", "A", null, null, null, BookStatus.AVAILABLE, null, null, null, 99L)))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("La posizione con ID 99 non esiste");
+    }
+
+    @Test
+    void update_conPosizioneInesistente_lanciaBusinessException() {
+        when(bookRepository.findById(1L)).thenReturn(Optional.of(book(1L, "Old", BookStatus.AVAILABLE)));
+        when(locationRepository.existsById(88L)).thenReturn(false);
+
+        assertThatThrownBy(() -> bookService.update(1L,
+                new BookRequest("New", "A", null, null, null, BookStatus.AVAILABLE, null, null, null, 88L)))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("La posizione con ID 88 non esiste");
+    }
+
+    @Test
+    void update_senzaPosizione_rimuoveLaPosizione() {
+        Book book = book(1L, "Old", BookStatus.AVAILABLE);
+        book.setLocationId(7L);
+        when(bookRepository.findById(1L)).thenReturn(Optional.of(book));
+        when(bookRepository.save(book)).thenReturn(book);
+
+        bookService.update(1L,
+                new BookRequest("New", "A", null, null, null, BookStatus.AVAILABLE, null, null, null, null));
+
+        assertThat(book.getLocationId()).isNull();
+    }
+
+    @Test
+    void findAll_conPosizione_arricchisceConIlDisplayName() {
+        Book book = book(1L, "Dune", BookStatus.AVAILABLE);
+        book.setLocationId(7L);
+        when(bookRepository.findAll(any(Specification.class), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(book), PageRequest.of(0, 10), 1));
+        when(locationRepository.findAllById(List.of(7L)))
+                .thenReturn(List.of(location("Scaffale 3", "Corridoio A")));
+
+        var page = bookService.findAll(null, null, null, null, 7L, 0, 10, null);
+
+        assertThat(page.getContent().get(0).locationId()).isEqualTo(7L);
+        assertThat(page.getContent().get(0).locationName()).isEqualTo("Corridoio A · Scaffale 3");
+    }
+
+    @Test
+    void findById_conPosizione_arricchisceConIlDisplayName() {
+        Book book = book(1L, "Dune", BookStatus.AVAILABLE);
+        book.setLocationId(7L);
+        when(bookRepository.findById(1L)).thenReturn(Optional.of(book));
+        when(locationRepository.findById(7L)).thenReturn(Optional.of(location("Scaffale 3", "Corridoio A")));
+
+        BookResponse response = bookService.findById(1L);
+
+        assertThat(response.locationName()).isEqualTo("Corridoio A · Scaffale 3");
     }
 }

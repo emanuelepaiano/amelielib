@@ -29,14 +29,15 @@ public class AdvancedController {
 
     @GetMapping
     @Operation(summary = "Impostazioni avanzate correnti",
-            description = "Durata predefinita del prestito in giorni (default 14). Solo Administrator.")
+            description = "Durata predefinita del prestito in giorni (default 14) e separatore di colonne CSV (default `,`). Solo Administrator.")
     public AdvancedSettingsResponse get() {
         return advancedSettingsService.current();
     }
 
     @PutMapping
     @Operation(summary = "Aggiorna le impostazioni avanzate",
-            description = "body: loanDays (≥ 1). Solo Administrator; il nuovo valore è attivo per i check-out senza scadenza esplicita.")
+            description = "body: loanDays (≥ 1) e csvDelimiter opzionale (carattere singolo, diverso da \" e dai spazi/a capo; assente → invariato). "
+                    + "Solo Administrator; il nuovo valore è attivo per i check-out senza scadenza esplicita e per l'export/import CSV.")
     public AdvancedSettingsResponse put(@Valid @RequestBody AdvancedSettingsRequest request) {
         return advancedSettingsService.save(request);
     }

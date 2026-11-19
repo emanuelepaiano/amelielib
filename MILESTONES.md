@@ -15,6 +15,9 @@ FE6 ordini ──► FE7 copie ──► FE8 lingua ──► FE9 login ──�
 
 Fase v2.0 (pianificata S25):
 AM1 rename ──► AM2 ruoli/authz ──► AM3 multi-DB ──► AM4 impostazioni UI ──► AM5 backup+release v2.0.0
+
+Fase v2.1 (pianificata S42):
+AM6 descrizione+genere ──► AM7 posizioni ──► AM8 notifica posizione ──► AM9 dashboard ──► AM10 CSV ──► AM11 reset ──► AM12 separatore CSV
 ```
 
 ---
@@ -347,7 +350,7 @@ AM1 rename ──► AM2 ruoli/authz ──► AM3 multi-DB ──► AM4 impost
 
 ## Fase v2.0 — "Amelielib" (AM1–AM5)
 
-> Stato: **In corso** (pianificata S25, 2026-11-16): **AM1** chiusa (S26), **AM2** chiusa (S27–S29), **AM3** chiusa (S30–S31), **AM4** chiusa (S32–S34); resta **AM5** (backup + release `v2.0.0`). Regime identico alle fasi precedenti: branch `features/implementazione_amX` staccato da `develop`, commit solo lì, merge in `develop` solo a criteri di accettazione verificati, `PROGRESS.md` aggiornato a fine sessione. A chiusura si tagga **`v2.0.0`** su `develop`.
+> Stato: **COMPLETATA** (pianificata S25, 2026-11-16): **AM1** chiusa (S26), **AM2** chiusa (S27–S29), **AM3** chiusa (S30–S31), **AM4** chiusa (S32–S34), **AV1** chiusa (S37), **LE1** chiusa (S39), **AM5** chiusa (S43); **tag `v2.0.0` su `develop`**. Regime identico alle fasi precedenti: branch `features/implementazione_amX` staccato da `develop`, commit solo lì, merge in `develop` solo a criteri di accettazione verificati, `PROGRESS.md` aggiornato a fine sessione. A chiusura si tagga **`v2.0.0`** su `develop`.
 
 **Decisioni di design (chiusure S25; dettagli in `PROGRESS.md`)**:
 - **Rename**: solo nome applicativo/jar/doc/UI. Il package Java `com.example.library` resta invariato (decisione esplicita).
@@ -355,6 +358,7 @@ AM1 rename ──► AM2 ruoli/authz ──► AM3 multi-DB ──► AM4 impost
 - **Config DB fuori dal database di business**: `data/amelilib-settings.json` (sovrascrivibile via env per Docker), letto all'avvio.
 - **Ruoli**: enum `Role {ADMIN, OPERATOR}` — Operator = CRUD libri/iscritti/prestiti + cambio password propria; Administrator = tutto + `/api/admin/**` (CRUD utenti, config DB, avanzate, backup). Guard: ultimo ADMIN non eliminabile/retrogradabile; al cambio ruolo/delezione si invalidano i token dell'utente.
 - **"Avanzate"**: durata predefinita del prestito + config DB (+ backup in AM5). Flyway resta fuori scope; `ddl-auto=update` su tutti e 4 i DB (decisione esplicita, §8).
+- **Backup (AM5, decisione S43)**: l'import è atomico (una riga invalida → 400, nessun dato scritto) e gli ID sono riassegnati dal DB di destinazione. Gli **utenti sono identificati dall'username**: se esiste già nel database viene aggiornato (salt/hash/ruolo/attivo/avatar/createdAt) — necessario perché la migrazione tra engine parte da un DB di destinazione che ha già l'`admin` di seed (trovato durante la verifica E2E TAM5.3). Libri/iscritti/prestiti vengono sempre aggiunti, mai sovrascritti.
 
 ### AM1 — Rename "Amelielib"
 
@@ -462,18 +466,202 @@ AM1 rename ──► AM2 ruoli/authz ──► AM3 multi-DB ──► AM4 impost
 
 **Obiettivo**: i dati si esportano/importano (anche per la migrazione tra engine di DB); release `v2.0.0`.
 
-- [ ] **TAM5.1**: `GET /api/admin/backup/export` (JSON: books, members, loans, users con ID stabili) e `POST /api/admin/backup/import` (solo ADMIN; validazione JSON → 400)
-- [ ] **TAM5.2**: frontend — tab **Backup** in Impostazioni (download file JSON, upload file, conferma)
-- [ ] **TAM5.3**: flusso di migrazione DB: export → cambio engine (restart) → import — verificato E2E (es. H2 → SQLite o PostgreSQL)
-- [ ] **TAM5.4**: release `v2.0.0` — tag su `develop`, versione pom, README/AGENTS/PROGRESS allineati, rebuild Docker + verifica health
+- [x] **TAM5.1**: `GET /api/admin/backup/export` (JSON: books, members, loans, users con ID stabili) e `POST /api/admin/backup/import` (solo ADMIN; validazione JSON → 400) ✅ S43
+- [x] **TAM5.2**: frontend — tab **Backup** in Impostazioni (download file JSON, upload file, conferma) ✅ S43
+- [x] **TAM5.3**: flusso di migrazione DB: export → cambio engine (restart) → import — verificato E2E (es. H2 → SQLite o PostgreSQL) ✅ S43
+- [x] **TAM5.4**: release `v2.0.0` — tag su `develop`, versione pom, README/AGENTS/PROGRESS allineati, rebuild Docker + verifica health ✅ S43
 
 **Criteri di accettazione**
-- [ ] Export → cambio engine → import conserva i dati (verificato E2E)
-- [ ] Clone → `docker compose up --build` → UP; `mvn verify` + `npm test` + build verdi
+- [x] Export → cambio engine → import conserva i dati (verificato E2E)
+- [x] Clone → `docker compose up --build` → UP; `mvn verify` + `npm test` + build verdi
+
+> **Milestone AM5: CHIUSA** (S43, 2026-11-17: TAM5.1/TAM5.2 export/import atomico + tab Backup; TAM5.3 migrazione E2E H2→SQLite verificata live — 2 libri/2 iscritti/1 prestito/2 utenti conservati, salt/hash migrati (login operatore OK), riferimenti prestiti rimappati, fix upsert username (decisione di design: il DB di destinazione ha già l'`admin` di seed); TAM5.4 release **`v2.0.0`** — pom `2.0.0`, Dockerfile/compose allineati, doc allineate, tag `v2.0.0` su `develop`, rebuild Docker + health verificati. **Fase v2.0 "Amelielib": COMPLETATA**).
 
 **Dipendenze**: AM3, AM4. **Stima**: 1-2 sessioni.
 
 > **Totale fase v2.0: ~8-11 sessioni → chiusura con tag `v2.0.0`.**
+
+---
+
+## Fase v2.1 — Nuove funzionalità (richieste a S42, 2026-11-17)
+
+> Stato: **COMPLETATA** (pianificata S42, dopo la chiusura di AM5 — tag `v2.0.0`): **AM6 chiusa (S44), AM7 chiusa (S45), AM8 chiusa (S46), AM9 chiusa (S47), AM10 chiusa (S50), AM11 chiusa (S55–S56), AM12 chiusa (S53)**. Regime identico alle fasi precedenti: branch `features/implementazione_amX` staccato da `develop`, commit solo lì, merge in `develop` solo a criteri di accettazione verificati, `PROGRESS.md` aggiornato a fine sessione. Ordine proposto: **AM5 → AM6 → AM7 → AM8 → AM9 → AM10 → AM11 → AM12** (AM8 dipende da AM7; AM10 dopo AM6/AM7 perché il CSV deve includere i nuovi campi; AM11 prima di AM12, essendo l'operazione più distruttiva; AM12 dipende da AM10). A chiusura della fase si propone il tag **`v2.1.0`**.
+>
+> **Decisioni di design per i punti 6 e 7 — CHIUSE in S42 con l'utente**: posizione **nullable senza record di default** (AM7); notifica al checkout via **pulsante "Localizza"** sulla riga del prestito (AM8). Ruoli CSV (AM10): export/import disponibili a tutti i ruoli autenticati.
+
+### AM6 — Descrizione del libro e ricerca per genere
+
+**Obiettivo**: (1) nuovo campo opzionale `description` (riassunto/recensione) sul libro, modificabile e mostrato; (2) ricerca/filtro dei libri per genere.
+
+Nota di contesto: `Book.genre` esiste già (entità, DTO, colonna e campo form in UI) — manca solo il filtro API. `description` è completamente nuovo.
+
+- [x] **TAM6.1** (backend): `Book.description` `String` opzionale (`@Size(max = 4000)`, colonna `@Column(length = 4000)`), presente nei DTO request/response; nuovo filtro `GET /api/books?genre=` (sottoset case-insensitive, stesso pattern di `language`); `genre` aggiunto alla whitelist sort; spec springdoc e README aggiornati ✅ S44
+- [x] **TAM6.2** (frontend): textarea "Descrizione" nel form libro (create/edit, max 4000 caratteri client-side); colonna "Descrizione" in tabella (testo troncato con ellipsis + tooltip, `hidden mob:table-cell`); filtro **Genere** nell'header della pagina Libri (sottoset, debounce 300 ms come lingua); i18n it/en; tipi client rigenerati da `/v3/api-docs` ✅ S44
+- [x] **TAM6.3**: test (CRUD con description, `@Size` oltre 4000 → 400; filtro `genre` case-insensitive, combinabile con `title`; sort `genre`; frontend: campo nel form, colonna, filtro) + doc ✅ S44
+
+**Criteri di accettazione**
+- [x] CRUD libri con `description`; i libri senza descrizione restano NULL e la UI mostra "—"
+- [x] `GET /api/books?genre=fant` restituisce i libri Fantasy; combinabile con gli altri filtri
+- [x] `mvn verify` + `npm test` + build verdi
+
+> **Milestone AM6: CHIUSA** (S44, 2026-11-18: `Book.description` (max 4000, NULL se assente) nei DTO + colonna troncata in UI, filtro `GET /api/books?genre=` (sottoset case-insensitive) + `genre` ordinabile, textarea nel form libro; `mvn verify` verde — **215 test** (gate JaCoCo OK), `npm test` **89/89** + build verde; verifica live: `genre=fant` (2 match), `genre=fantasc` case-insensitive, `sort=genre,desc`, CRUD description via API).
+
+**Dipendenze**: AM5. **Stima**: 1 sessione.
+
+### AM7 — Posizioni dei libri (scaffali/corridoi)
+
+**Obiettivo**: nuova tabella `Location` (posizione: scaffale/corridio) in associazione **molti-a-uno** con i libri, utile per biblioteche grandi; per le piccole biblioteche l'uso è opzionale.
+
+**Decisioni di design (proposte S42, da validare in apertura di milestone)**:
+- Entità `Location` (tabella `location`): `id`, `name` (obbligatoria, es. "Scaffale 3"), `corridor` (opzionale, es. "Corridoio A"); display composto **"Corridoio A · Scaffale 3"**.
+- `Book.locationId` **nullable — decisione chiusa (S42)**: **nessun record generico di default**; i libri esistenti restano senza posizione (display "—"). Alternative scartate: auto-creare "Area generale" all'avvio (dati inventati da migrare) o posizione obbligatoria (frizione per le piccole biblioteche).
+- `BookRequest.locationId` opzionale; `BookResponse.locationName` = stringa composta (`null` se il libro non ha posizione).
+- CRUD posizioni: `GET /api/locations?q=&page=&size=` (sottoset su name/corridor), `POST /api/locations`, `PUT /api/locations/{id}`, `DELETE /api/locations/{id}` (**400 se libri si riferiscono** — stesso guard pattern di libri/iscritti). Ruoli: **entrambi** (l'OPERATOR piazza i libri in scaffale).
+- Filtro libri per posizione: `GET /api/books?locationId=` (id esatto; UI: combobox posizioni, riuso del componente `combobox.tsx`).
+- UI: voce nav **Posizioni** (tabella paginata + dialog CRUD); pagina Libri: colonna "Posizione" + combobox nel form (opzione "—").
+
+- [x] **TAM7.1** (backend): entità `Location` + repository, `Book.locationId`, CRUD `/api/locations` (400 delete con libri posizionati), `locationName` derivata in `BookResponse`, filtro `locationId` su `GET /api/books` + spec springdoc e README ✅ S45
+- [x] **TAM7.2** (frontend): pagina **Posizioni** (CRUD) + voce nav; Libri: colonna "Posizione" + combobox nel form; i18n it/en; tipi rigenerati da `/v3/api-docs` ✅ S45
+- [x] **TAM7.3**: test (CRUD posizioni, delete con libri → 400, libro con/senza posizione, filtro `locationId`; frontend: pagina Posizioni + colonna/form) + doc ✅ S45
+
+**Criteri di accettazione**
+- [x] CRUD posizioni via API e UI; delete di una posizione con libri → 400
+- [x] Libro con posizione: la colonna mostra "Corridoio A · Scaffale 3"; senza: "—"
+- [x] `GET /api/books?locationId=1` filtra correttamente
+- [x] `mvn verify` + `npm test` + build verdi
+
+> **Milestone AM7: CHIUSA** (S45, 2026-11-18: entità `Location` (tabella `location`, `name` obbligatoria + `corridor` opzionale, display composto "Corridoio A · Scaffale 3"), `Book.locationId` nullable senza record di default, CRUD `/api/locations` (filtro `q` su nome/corridio, delete con guard 400), `locationId`/`locationName` in `BookResponse` + filtro `GET /api/books?locationId=`; frontend: pagina **Posizioni** (CRUD + search `q` debounced), voce nav a entrambi i ruoli, colonna "Posizione" in Libri + combobox nel form; `mvn verify` verde — **242 test** (gate JaCoCo OK), `npm test` **97/97** + build verdi; verifica live: CRUD posizioni, delete con libri → 400, display composto, filtro `locationId`, `q` case-insensitive su nome e corridio. Fix test S45: filtro `q` positions reso ermetico (dati univoci, B-30) + build TS (tipi opzionali `LocationResponse`).)
+
+**Dipendenze**: AM5. **Stima**: 2 sessioni.
+
+### AM8 — Notifica della posizione al check-out
+
+**Obiettivo**: dopo il prestito di un libro con posizione (AM7), l'operatore sa subito dove trovarlo senza cercare.
+
+**Decisione di design (chiusa S42 con l'utente)**: nessun toast né colonna automatica — **pulsante "Localizza" sulla riga del prestito** che apre un popover con la posizione ("Corridoio A · Scaffale 3") oppure il messaggio "Posizione non registrata" se il libro non ce l'ha. Per alimentare il popover, `LoanResponse.locationName` viene comunque arricchita in lettura (stesso pattern di `bookTitle`/`memberName`, `null` se assente).
+
+- [x] **TAM8.1** (backend): enrichment `locationName` in `LoanResponse` (listing e dettaglio) + test ✅ S46
+- [x] **TAM8.2** (frontend): pulsante "Localizza" sulle righe di Prestiti + popover (posizione o "Posizione non registrata"); i18n it/en; tipi rigenerati + test UI ✅ S46
+
+**Criteri di accettazione**
+- [x] `GET /api/loans` restituisce `locationName` quando il libro ce l'ha, `null` altrimenti
+- [x] Il pulsante "Localizza" mostra la posizione nel popover; libro senza posizione → messaggio "Posizione non registrata"
+- [x] `mvn verify` + `npm test` + build verdi
+
+> **Milestone AM8: CHIUSA** (S46, 2026-11-18: `LoanResponse.locationName` arricchito in listing e dettaglio (stesso pattern batch di `bookTitle`/`memberName`, null se il libro non ha posizione; `LoanService` dipende da `LocationRepository`), `@Operation` e README aggiornati; frontend: pulsante **Localizza** su ogni riga di Prestiti + popover (posizione o "Posizione non registrata") via nuovo `components/ui/popover.tsx` (chiudi a click fuori/Escape), i18n it/en (4 chiavi `loans.localize*`), tipi rigenerati da `/v3/api-docs` live; `mvn verify` verde — **246 test** (gate JaCoCo OK), `npm test` **99/99** + build verdi; verifica live (istanza :8090): checkout con posizione → `locationName: "Corridoio Z · Scaffale Z"` in POST/GET/listing, libro senza posizione → null. Nota: durante la sessione `mvn verify` ha dato sporadici `NoClassDefFoundError` causati dal Eclipse JDT Language Server (VS Code) che riscrive `target/classes` in parallelo al surefire — fattore ambientale, risolto con un riesecuzione; nessun difetto di codice.)
+
+**Dipendenze**: AM7. **Stima**: 1 sessione.
+
+### AM9 — Dashboard: i riquadri sono scorciatoie
+
+**Obiettivo**: i widget della dashboard funzionano da pulsanti che portano alla tabella corrispondente con il filtro già impostato (es. click su "Disponibili" → tabella Libri con filtro Stato = Disponibile).
+
+**Decisioni di design (proposte S42)**:
+- Navigazione via **URL search params** (HashRouter): il filtro diventa parte dell'URL → condivisibile, persistente e testabile.
+- Mappatura: "Libri in catalogo" → `/libri`; "Disponibili" → `/libri?status=AVAILABLE`; "Prestiti in corso" → `/prestiti?status=PENDING`; "Scaduti" → `/prestiti?status=PENDING&overdue=true`; pannello "Prestiti recenti" → `/prestiti`; pannello "Da richiamare" → `/prestiti?status=PENDING&overdue=true`.
+- `BooksPage`/`LoansPage`: i filtri `status` (e `overdue` su Prestiti) derivano dai **URL params** (fonte di verità unica; il cambio filtro dalla pagina aggiorna l'URL, reset della pagina al cambio); la ricerca testuale resta locale. Le card/pannelli diventano `<button>` con affordance visiva (hover + freccia).
+
+- [x] **TAM9.1**: card dashboard cliccabili (4 card + 2 pannelli) con le navigazioni sopra; affordance visiva ✅ S47
+- [x] **TAM9.2**: `BooksPage`/`LoansPage` leggono/scrivono `status`/`overdue` da `useSearchParams` (sync con i filtri esistenti) ✅ S47
+- [x] **TAM9.3**: i18n + test UI (click card → naviga con i params; pagina applica il filtro letto dall'URL) ✅ S47
+
+**Criteri di accettazione**
+- [x] Click "Disponibili" → tabella Libri con il filtro Stato = Disponibile già applicato; il filtro cambiato in pagina riflette l'URL
+- [x] `npm test` + build verdi
+
+> **Milestone AM9: CHIUSA** (S47, 2026-11-18: le 4 card e i 2 pannelli della Dashboard sono cliccabili (affordance hover + freccia `IconArrowUpRight`): "Libri in catalogo" → `/libri`, "Disponibili" → `/libri?status=AVAILABLE`, "Prestiti in corso" → `/prestiti?status=PENDING`, "Scaduti" → `/prestiti?status=PENDING&overdue=true`, pannello "Prestiti recenti" → `/prestiti`, pannello "Attenzione" → `/prestiti?status=PENDING&overdue=true`; `BooksPage`/`LoansPage`: filtri `status` (+ `overdue` su Prestiti) derivati da `useSearchParams` — l'URL è la fonte di verità unica, il cambio filtro aggiorna l'URL (parametro rimosso se "tutti") e la pagina applica il filtro letto dall'URL; ricerca testuale resta locale; nessuna nuova stringa per l'utente (i18n invariato); test: 5 nuovi (3 navigazioni dashboard + 2 sync bidirezionale URL↔filtri, probe `useLocation`) e render pagine avvolte in `MemoryRouter`; `npm test` **106/106** + build verdi; verifica live: SPA servita e endpoint target verificati).
+
+**Dipendenze**: nessuna (frontend puro). **Stima**: 1 sessione.
+
+### FIX S48 — Indirizzo di domicilio iscritti e ricerca per descrizione (fuori roadmap, richiesta a S48)
+
+**Obiettivo**: (1) campi opzionali per l'indirizzo di domicilio degli iscritti (`street`, `zipCode`, `city`, `province`); (2) il flag `active` dell'iscritto, presente nel modello ma non modificabile, diventa modificabile via `PUT /api/members/{id}`; (3) la ricerca dei libri (`GET /api/books?title=`) matcha anche il campo `description`.
+
+- [x] **T48.1** (backend): `Member.street/zipCode/city/province` opzionali (entità + DTO, `@Size` 200/10/100/10); `MemberService.update` accetta il `MemberRequest` completo — indirizzo opzionale (assente/null → svuotato) e `active` modificabile (assente → invariato); backup export/import (AM5) portato ai nuovi campi; filtro `title` dei libri = OR title/description (sottoset case-insensitive); `@Operation` springdoc + README ✅ S48
+- [x] **T48.2** (frontend): Iscritti — sezione "Indirizzo di domicilio (facoltativo)" nel form create/edit + selettore **Stato** (Attivo/Inattivo) + colonna **Indirizzo** (display composto, "—" se assente); placeholder/aria ricerca Libri → "Cerca per titolo o descrizione"; i18n it/en; tipi rigenerati da `/v3/api-docs` ✅ S48
+- [x] **T48.3**: test — backend +7 (unit `MemberService` ×3, slice `BookRepository` ×2, integrazione ×2) → **253 test** `mvn verify` verde (gate JaCoCo OK); frontend +3 (`MembersPage.test.tsx`) → **112 test** verdi + build verde; verifica live su istanza :8081 ✅ S48
+
+**Criteri di accettazione**
+- [x] Iscritto creato/modificato con indirizzo opzionale; `active` attivabile/disattivabile via UI e API (assente → invariato)
+- [x] `GET /api/books?title=<termine>` restituisce i libri che lo contengono nel titolo **o** nella descrizione
+- [x] `mvn verify` + `npm test` + build verdi (S48: 253 / 112 / verde)
+
+> **Fix S48: CHIUSO** (S48, 2026-11-18: branch `feature/member-address-active` — backend della sessione precedente interrotta completato e verificato, frontend + test + doc aggiunti; merge in `develop`).
+
+**Dipendenze**: nessuna. **Stima**: 1 sessione.
+
+### AM10 — Esportazione CSV e importazione tabelle
+
+**Obiettivo**: esportare le tabelle (libri, iscritti, prestiti) in singoli file CSV e importare singoli CSV per libri e iscritti.
+
+**Decisioni di design (ruoli chiusi S42: export/import a tutti i ruoli autenticati)**:
+- **Export** (tutti i ruoli autenticati): `GET /api/export/books`, `GET /api/export/members`, `GET /api/export/loans` → `Content-Type: text/csv`, **UTF-8 con BOM** (compatibilità Excel con accenti), tutte le righe (no paginazione), streaming.
+- **Import** (tutti i ruoli; conferma esplicita in UI): `POST /api/import/books`, `POST /api/import/members` (multipart `file`). **Atomico**: tutte le righe o nessuna; errore → 400 con dettaglio per riga ("Riga N: motivo"). La colonna `id` è ignorata (righe nuove); date ISO-8601; `status`/`active` case-insensitive.
+- **Colonne = nomi canonici in inglese, stabili e non tradotti** (round-trip identico in entrambe le lingue UI):
+  - books: `title, author, isbn, publishedDate, genre, language, copies, status, description, location` — `location` = stringa composta "Corridoio A · Scaffale 3"; all'import: match esatto, riga in errore se la posizione non esiste
+  - members: `firstName, lastName, email, active, registrationDate`
+  - loans (solo export): `bookId, memberId, checkoutDate, dueDate, returnDate, status`
+- **UI**: toolbar in Libri/Iscritti/Prestiti — pulsante **Esporta CSV** (download blob client-side) su tutte e 3 le pagine; pulsante **Importa CSV** (file input + dialog di conferma con conteggio righe, toast di successo/errore) **solo su Libri e Iscritti**. i18n it/en.
+
+- [x] **TAM10.1** (backend): endpoint export (3) + import (2) con parsing e validazione riga-per-riga, risposta CSV in streaming; `@Operation` springdoc + README ✅ S50
+- [x] **TAM10.2** (frontend): pulsanti Esporta/Importa, download client-side, dialog import con conferma, toast; i18n it/en ✅ S50
+- [x] **TAM10.3**: test (export: header + righe + BOM; import: file valido, riga invalida → 400 con la riga indicata e nessun dato importato, file vuoto → 400, round-trip books; frontend: export genera il download, import con/esito errore) + doc ✅ S50
+
+**Criteri di accettazione**
+- [x] I 3 export restituiscono CSV UTF-8 con header e tutte le righe, apribili in Excel senza problemi di encoding (S50: BOM `\uFEFF` + `text/csv;charset=UTF-8` + escaping RFC-4180 verificati dai test)
+- [x] Import CSV libri/iscritti funzionante; riga invalida → nessun dato importato + messaggio che indica la riga (S50: import atomico `@Transactional`, 400 con "Riga N: motivo" e max 10 errori nel messaggio)
+- [x] `mvn verify` + `npm test` + build verdi (S50: `mvn verify` **284 test** gate JaCoCo OK, `npm test` **124/124**, build verde)
+
+**Dipendenze**: AM6, AM7 (le colonne CSV includono i nuovi campi `description` e `location`). **Stima**: 2 sessioni.
+
+> **Milestone AM10: CHIUSA** (S50, 2026-11-18: ripresa della sessione interrotta — backend `CsvService`/`CsvController` già scritto, aggiunti il fix dei test e i mancanti: export CSV UTF-8 con BOM (tutte le righe, ordinate per ID, escaping RFC-4180, allegato `books/members/loans-<data>.csv`) su `GET /api/export/books|members|loans`; import atomico multipart su `POST /api/import/books|members` (validazione riga-per-riga, 400 "Riga N: motivo" max 10 errori, `location` = match esatto sul display, colonne extra ignorate, multipart 10 MB); handler `MissingServletRequestPartException` → 400; frontend: `CsvToolbar` (pulsanti Esporta/Importa CSV, download client-side, dialog import con conteggio righe, toasts) su Libri/Iscritti/Prestiti (import solo Libri e Iscritti), `countCsvRows` + `apiText`/FormData nel wrapper `api.ts`, i18n it/en; tipi rigenerati da `/v3/api-docs` live; `mvn verify` verde — **284 test** (gate JaCoCo OK), `npm test` **124/124** + build verdi).
+
+### AM11 — Reset del database (Impostazioni → Database)
+
+**Obiettivo**: l'amministratore può azzerare tutti i dati dal pannello Impostazioni → tab Database, in un contenitore a parte, con warning esplicito; dopo il reset l'unico utente è `admin`/`admin`.
+
+**Decisioni di design (proposte S42)**:
+- `POST /api/admin/reset` (**solo ADMIN**; 403 per gli altri ruoli, 401 senza token): `@Transactional` — elimina i dati di business in ordine `loans → books → members → users`, poi **ricrea l'utente `admin` con password `admin`** (nuovo salt/hash, stessa logica del `DataSeeder`) nella stessa transazione → subito loggabile. La configurazione (file `data/amelilib-settings.json` / `data/amelilib-advanced.json`) è **fuori** dal database di business e non viene toccata.
+- **UI**: tab Database, contenitore separato **"Zona a rischio"** (bordo rosso): tasto rosso **Reset database** → dialog di warning (elenca cosa viene cancellato, inclusi gli utenti) + **conferma digitando "RESET"** → toast di successo. i18n it/en.
+
+- [x] **TAM11.1** (backend): `POST /api/admin/reset` + `@Operation` springdoc + README (403 Operator documentato) ✅ S55
+- [x] **TAM11.2** (frontend): zona a rischio nella tab Database, dialog con digitazione di "RESET", toast; i18n it/en ✅ S55
+- [x] **TAM11.3**: test (reset → 200 + tabelle business vuote + login `admin`/`admin` immediato; OPERATOR → 403; senza token → 401) + doc ✅ S56 (backend: `ResetApiIntegrationTest` 3 test — 200 con conteggi + tabelle business vuote + unico utente `admin` + token pre-reset invalidi + login `admin`/`admin` immediato, OPERATOR → 403, senza token → 401; frontend: `SettingsPage.test.tsx` +3 — zona a rischio, doppia conferma (pulsante disabilitato finché non digiti "RESET"), 200 → toast + dialog chiuso, errore → toast + dialog aperto)
+
+**Criteri di accettazione**
+- [x] Dopo il reset: nessun libro/iscritto/prestito/utente residuo; login `admin`/`admin` funziona subito (S56: `resetDaAdmin_200ETableBusinessVuoteEAdminSubitoLoggabile` — totalElements 0 su books/members/loans, unico utente `admin`, token pre-reset → 401, login immediato OK; utenti eliminati non si autenticano)
+- [x] L'azione richiede doppia conferma (dialog + digitazione) e solo l'ADMIN può vederla e avviarla (S56: frontend — pulsante conferma disabilitato finché non digiti "RESET", solo nella tab Database raggiungibile dagli ADMIN (guard `RequireAdmin` + 403 testati in S32/S34); backend — OPERATOR → 403, senza token → 401)
+- [x] `mvn verify` + `npm test` + build verdi (S56: `mvn verify` **300 test** gate JaCoCo OK, `npm test` **133/133**, build verde)
+
+> **Milestone AM11: CHIUSA** (S56, 2026-11-19: TAM11.3 — `ResetApiIntegrationTest` (3 test: 200 + conteggi + tabelle business vuote + unico utente `admin` subito loggabile + token pre-reset invalidati, OPERATOR → 403, senza token → 401) + test UI della zona a rischio (doppia conferma con digitazione "RESET", 200 → toast + dialog chiuso, errore → toast + dialog aperto). **Fase v2.1: tutti i task AM6–AM12 completati → tag `v2.1.0` proposto su `develop` (in attesa di conferma).**
+
+**Dipendenze**: AM5 (per ultima, a sistema stabile). **Stima**: 1 sessione.
+
+### AM12 — Separatore CSV configurabile (impostazioni avanzate)
+
+**Obiettivo**: il carattere separatore di colonne dell'export/import CSV (oggi virgola hardcodata in `CsvService`) diventa configurabile dalle impostazioni avanzate, così da importare/esportare CSV con un separatore diverso (es. `;`, comune in Excel e nelle localizzazioni).
+
+**Decisioni di design (da validare in apertura di milestone)**:
+- Nuovo campo `csvDelimiter` in `GET/PUT /api/admin/advanced`: carattere singolo, esclusi `"` e spazi/a capo (il quoting RFC-4180 resta basato su `"`); default `,` (backward-compatibile: senza il campo l'export non cambia).
+- `CsvService` usa il separatore dalle avanzate sia per l'**export** (writer) sia per l'**import** (parser) → il round-trip export→import resta sempre coerente dentro la stessa app.
+- Nessun cambio di `Content-Type`, BOM, nomi di allegato o regole di validazione dell'import; le colonne restano canoniche.
+- UI (tab Avanzate, solo Admin): campo separatore CSV (input carattere singolo o select `,`/`;`/tab); i18n it/en; tipi rigenerati da `/v3/api-docs`.
+- PUT: `csvDelimiter` opzionale (assente → invariato, stesso pattern di `active`/campi utente).
+
+- [x] **TAM12.1** (backend): `csvDelimiter` in `AdvancedSettings` (default `,`) + validazione (1 carattere, ≠ `"`/whitespace); `CsvService` export/import usano il valore delle avanzate; `@Operation` springdoc + README ✅ S53
+- [x] **TAM12.2** (frontend): tab Avanzate — campo separatore CSV (select virgola/punto e virgola + validazione client carattere singolo), i18n it/en, tipi rigenerati ✅ S53
+- [x] **TAM12.3**: test (backend: PUT avanzate con `;` → 200, export con `;`, import di file `;` funzionante, delimitatore invalido → 400, default `,` quando assente; frontend: campo nella tab Avanzate) + doc ✅ S53
+
+**Criteri di accettazione**
+- [x] `PUT /api/admin/advanced` con `csvDelimiter` valida (e con o senza `loanDays`) → 200; separatore invalido → 400 (S53: test di integrazione `adminSalvaCsvDelimiter_200EExportImportLoUsano` + `adminSalvaCsvDelimiterNonValido_400`)
+- [x] Con `csvDelimiter=";"`: gli export CSV usano `;` e l'import di un file `;` funziona (atomico, stesse regole); senza campo il formato resta virgola (esportazioni esistenti invariate) (S53: round-trip export→import con `;` nei test unit)
+- [x] `mvn verify` + `npm test` + build verdi (S53: `mvn verify` **297 test** gate JaCoCo OK, `npm test` **130/130**, build verde)
+
+**Dipendenze**: AM10. **Stima**: 1 sessione.
+
+> **Milestone AM12: CHIUSA** (S53, 2026-11-18: `csvDelimiter` in `GET/PUT /api/admin/advanced` (default `,`; carattere singolo ≠ `"`/whitespace, 400 se invalido; assente nel PUT → invariato), nuova interfaccia `CsvConfigProvider` (stesso pattern di `LoanPeriodProvider`) implementata da `AdvancedSettingsService`; `CsvService` writer+parser usano il separatore configurato (round-trip export→import coerente); frontend: select virgola/punto e virgola nella tab Avanzate (il tab è escluso: il server rifiuta i whitespace), i18n it/en, tipi rigenerati da spec live; `mvn verify` verde — **297 test** (gate JaCoCo OK), `npm test` **130/130** + build verde).
+
+> **Totale fase v2.1: ~9 sessioni (AM6 1 + AM7 2 + AM8 1 + AM9 1 + AM10 2 + AM11 1 + AM12 1), dopo la chiusura di AM5 (tag `v2.0.0`) → chiusura con il tag proposto `v2.1.0`.**
 
 ---
 
@@ -503,9 +691,18 @@ AM1 rename ──► AM2 ruoli/authz ──► AM3 multi-DB ──► AM4 impost
 | AM4 Pannello impostazioni+profilo ✅ | — | 2-3 sessioni | UI per ruolo, tab Utenti/Database/Avanzate |
 | AV1 Avatar utente ✅ | — | 1-2 sessioni | avatar opzionale per utente (self-service) |
 | LE1 Estensione prestito ✅ | — | 1 sessione | `POST /api/loans/{id}/extend` + dialog Estendi in Prestiti |
-| AM5 Backup + release v2.0.0 ⏳ | — | 1-2 sessioni | export/import + tag `v2.0.0` |
+| AM5 Backup + release v2.0.0 ✅ | — | 1-2 sessioni | export/import + tag `v2.0.0` |
+| AM6 Descrizione libro + filtro genere ✅ | — | 1 sessione | campo `description` + `GET /api/books?genre=` |
+| AM7 Posizioni libri ✅ | — | 2 sessioni | entità `Location` 1-a-molti + `Book.locationId` |
+| AM8 Notifica posizione al checkout ✅ | — | 1 sessione | `locationName` in `LoanResponse` + pulsante "Localizza" |
+| AM9 Dashboard scorciatoie ✅ | — | 1 sessione | card/pannelli cliccabili → filtri via URL params |
+| AM10 Export/Import CSV ✅ | — | 2 sessioni | export 3 tabelle + import CSV libri/iscritti |
+| AM11 Reset database ✅ | — | 1 sessione | `POST /api/admin/reset` + zona a rischio UI |
+| AM12 Separatore CSV (avanzate) ✅ | — | 1 sessione | `csvDelimiter` via `/api/admin/advanced` (writer + parser) |
 
 **Totale: 6-9 sessioni (M0–M5, chiuse) + 5 sessioni per la fase Frontend (S13–S17, completata) + ~8-9 sessioni per la fase v1.1 (FE6–FE10, pianificata in S18) → chiusura con tag `v1.1.0`.**
+
+**Fase v2.0: COMPLETATA (tag `v2.0.0` su `develop`). Fase v2.1 (AM6–AM12, pianificata S42, AM12 aggiunta S53): COMPLETATA — AM6 (S44), AM7 (S45), AM8 (S46), AM9 (S47), AM10 (S50), AM11 (S55–S56) e AM12 (S53) chiuse → chiusura con il tag proposto `v2.1.0` (in attesa di conferma, S56).**
 
 ### Regole operative
 - Una sessione = un massimo di 2 task; mai saltare milestone (le dipendenze sono reali: il test di M3 presuppone gli enum di M1).

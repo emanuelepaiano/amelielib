@@ -30,4 +30,32 @@ describe('Pagination', () => {
     render(<Pagination page={3} pages={3} from={11} to={12} total={12} onPage={() => {}} />)
     expect(screen.getByRole('button', { name: 'Pagina successiva' })).toBeDisabled()
   })
+
+  // ---- selettore del numero di righe per pagina (props size/onSizeChange) ----
+
+  it('MOSTRA il selettore delle righe per pagina e invoca onSizeChange', () => {
+    const onSizeChange = vi.fn()
+    render(
+      <Pagination
+        page={1}
+        pages={2}
+        from={1}
+        to={5}
+        total={12}
+        onPage={() => {}}
+        size={5}
+        onSizeChange={onSizeChange}
+      />
+    )
+
+    const select = screen.getByLabelText('Elementi per pagina')
+    expect(select).toHaveValue('5')
+    fireEvent.change(select, { target: { value: '25' } })
+    expect(onSizeChange).toHaveBeenCalledWith(25)
+  })
+
+  it('NASCONDE il selettore delle righe per pagina senza size/onSizeChange', () => {
+    render(<Pagination page={1} pages={3} from={1} to={5} total={12} onPage={() => {}} />)
+    expect(screen.queryByLabelText('Elementi per pagina')).toBeNull()
+  })
 })

@@ -13,6 +13,15 @@ public class Member {
     private String lastName;
     private String email;
     private String phone;
+    // S48: indirizzo di domicilio, opzionale (tutti i campi null se non specificato)
+    @Column(length = 200)
+    private String street;
+    @Column(length = 10)
+    private String zipCode;
+    @Column(length = 100)
+    private String city;
+    @Column(length = 10)
+    private String province;
     private LocalDate registrationDate;
     private boolean active;
 
@@ -43,6 +52,18 @@ public class Member {
 
     public String getPhone() { return phone; }
     public void setPhone(String phone) { this.phone = phone; }
+
+    public String getStreet() { return street; }
+    public void setStreet(String street) { this.street = street; }
+
+    public String getZipCode() { return zipCode; }
+    public void setZipCode(String zipCode) { this.zipCode = zipCode; }
+
+    public String getCity() { return city; }
+    public void setCity(String city) { this.city = city; }
+
+    public String getProvince() { return province; }
+    public void setProvince(String province) { this.province = province; }
 
     public LocalDate getRegistrationDate() { return registrationDate; }
     public void setRegistrationDate(LocalDate registrationDate) { this.registrationDate = registrationDate; }

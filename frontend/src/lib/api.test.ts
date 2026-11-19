@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { api, ApiError } from './api'
+import { api, apiText, ApiError } from './api'
 
 type FetchCall = { url: string; init?: RequestInit }
 
@@ -107,5 +107,66 @@ describe('api (wrapper fetch)', () => {
     mockFetch(() => ({ status: 401, body: { message: 'Credenziali non valide' } }))
     await expect(api('/api/auth/login', { method: 'POST', body: '{}' })).rejects.toThrow('Credenziali non valide')
     expect(window.location.hash).toBe('#/login')
+  })
+})
+
+// ---- B-31: Response a lettura singola (semantica reale del browser) --------
+
+/**
+ * B-31: risposta il cui corpo si può leggere UNA sola volta, come un
+ * `Response` reale del browser. Il finto object di `mockFetch` con `json()`
+ * ri-chiamabile nascondeva il bug di doppia lettura del corpo.
+ */
+function singleReadResponse(status: number, body: unknown): Response {
+  let consumed = false
+  const consume = () => {
+    if (consumed) throw new TypeError('Body has already been read')
+    consumed = true
+  }
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    json: async () => {
+      consume()
+      return body
+    },
+    text: async () => {
+      consume()
+      return typeof body === 'string' ? body : JSON.stringify(body)
+    }
+  } as unknown as Response
+}
+
+describe('api — Response a lettura singola (B-31)', () => {
+  beforeEach(() => {
+    localStorage.clear()
+  })
+
+  it('PARSA il JSON 200 da una Response a lettura singola (non restituisce null)', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => singleReadResponse(200, { token: 'tok-1', username: 'admin', role: 'ADMIN' })))
+    const data = await api<{ token: string; username: string; role: string }>('/api/auth/login', { method: 'POST', body: '{}' })
+    expect(data).toEqual({ token: 'tok-1', username: 'admin', role: 'ADMIN' })
+  })
+
+  it('LANCIA ApiError con il message del body per 400 da una Response a lettura singola', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => singleReadResponse(400, { message: 'Libro non disponibile' })))
+    await expect(api('/api/loans', { method: 'POST', body: '{}' })).rejects.toThrow(ApiError)
+    try {
+      await api('/api/loans', { method: 'POST', body: '{}' })
+    } catch (e) {
+      expect((e as ApiError).status).toBe(400)
+      expect((e as ApiError).message).toBe('Libro non disponibile')
+    }
+  })
+
+  it('apiText RESTITUISCE il corpo testuale da una Response a lettura singola (export CSV)', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => singleReadResponse(200, 'title,author\nDune,Herbert')))
+    const text = await apiText('/api/export/books')
+    expect(text).toBe('title,author\nDune,Herbert')
+  })
+
+  it('apiText LANCIA ApiError con il message del body per 400 da una Response a lettura singola', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => singleReadResponse(400, { message: 'Export non disponibile' })))
+    await expect(apiText('/api/export/books')).rejects.toThrow('Export non disponibile')
   })
 })

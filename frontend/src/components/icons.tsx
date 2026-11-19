@@ -166,3 +166,37 @@ export const IconMoon = ({ className, size = 16 }: P & { size?: number }) => (
     <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
   </Svg>
 )
+
+// AM7: icona posizione (pin mappa)
+export const IconMapPin = ({ className, size = 18 }: P & { size?: number }) => (
+  <Svg className={className} size={size}>
+    <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
+    <circle cx="12" cy="10" r="3" />
+  </Svg>
+)
+
+// AM9: freccia di navigazione (affordance "la card è un link")
+export const IconArrowUpRight = ({ className, size = 14 }: P & { size?: number }) => (
+  <Svg className={className} size={size} strokeWidth={2.2}>
+    <path d="M7 17 17 7" />
+    <path d="M8 7h9v9" />
+  </Svg>
+)
+
+// AM10: export/import CSV
+export const IconDownload = ({ className, size = 14 }: P & { size?: number }) => (
+  <Svg className={className} size={size}>
+    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+    <polyline points="7 10 12 15 17 10" />
+    <line x1="12" y1="15" x2="12" y2="3" />
+  </Svg>
+)
+
+// AM10: import CSV (upload del file)
+export const IconUpload = ({ className, size = 14 }: P & { size?: number }) => (
+  <Svg className={className} size={size}>
+    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+    <polyline points="17 8 12 3 7 8" />
+    <line x1="12" y1="3" x2="12" y2="15" />
+  </Svg>
+)

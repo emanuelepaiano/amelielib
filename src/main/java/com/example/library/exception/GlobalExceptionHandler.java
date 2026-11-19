@@ -2,10 +2,12 @@ package com.example.library.exception;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.time.LocalDateTime;
@@ -49,6 +51,19 @@ public class GlobalExceptionHandler {
                 .map(fe -> fe.getField() + " (" + fe.getDefaultMessage() + ")")
                 .collect(Collectors.joining(", "));
         return buildResponse(HttpStatus.BAD_REQUEST, "Dati di richiesta non validi: " + details);
+    }
+
+    // AM5 (TAM5.1): corpo di richiesta non JSON/non deserializzabile (es. import backup
+    // con body malformato) -> 400, non 500
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ErrorResponse> handleUnreadable(HttpMessageNotReadableException ex) {
+        return buildResponse(HttpStatus.BAD_REQUEST, "Corpo di richiesta non valido (JSON malformato)");
+    }
+
+    // AM10 (TAM10.1): import multipart senza la parte `file` -> 400, non 500
+    @ExceptionHandler(MissingServletRequestPartException.class)
+    public ResponseEntity<ErrorResponse> handleMissingPart(MissingServletRequestPartException ex) {
+        return buildResponse(HttpStatus.BAD_REQUEST, "File '" + ex.getRequestPartName() + "' mancante nella richiesta");
     }
 
     // T2.6: valore non convertibile per un parametro di query (es. status=FOO) -> 400

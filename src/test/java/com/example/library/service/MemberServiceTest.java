@@ -62,7 +62,8 @@ class MemberServiceTest {
         when(memberRepository.save(any(Member.class))).thenAnswer(inv -> inv.getArgument(0));
 
         MemberResponse response = memberService.save(
-                new MemberRequest("Mario", "Rossi", "mario@example.com", null, null, null));
+                new MemberRequest("Mario", "Rossi", "mario@example.com", null,
+                        null, null, null, null, null, null));
 
         assertThat(response.active()).isTrue();
         assertThat(response.registrationDate()).isEqualTo(LocalDate.now());
@@ -74,10 +75,25 @@ class MemberServiceTest {
 
         MemberResponse response = memberService.save(
                 new MemberRequest("Luca", "Verdi", "luca@example.com", "333",
-                        LocalDate.of(2020, 1, 1), false));
+                        null, null, null, null, LocalDate.of(2020, 1, 1), false));
 
         assertThat(response.active()).isFalse();
         assertThat(response.registrationDate()).isEqualTo(LocalDate.of(2020, 1, 1));
+    }
+
+    // S48: indirizzo di domicilio opzionale al save
+    @Test
+    void save_conIndirizzo_salvaIcampi() {
+        when(memberRepository.save(any(Member.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        MemberResponse response = memberService.save(
+                new MemberRequest("Mario", "Rossi", "mario@example.com", "333",
+                        "Via Roma 1", "00100", "Roma", "RM", null, null));
+
+        assertThat(response.street()).isEqualTo("Via Roma 1");
+        assertThat(response.zipCode()).isEqualTo("00100");
+        assertThat(response.city()).isEqualTo("Roma");
+        assertThat(response.province()).isEqualTo("RM");
     }
 
     @Test
@@ -130,11 +146,44 @@ class MemberServiceTest {
         when(memberRepository.findById(1L)).thenReturn(Optional.of(member));
         when(memberRepository.save(member)).thenReturn(member);
 
-        MemberResponse response = memberService.update(1L, "Anna", "Neri", "anna@example.com", "444");
+        MemberResponse response = memberService.update(1L,
+                new MemberRequest("Anna", "Neri", "anna@example.com", "444",
+                        null, null, null, null, null, null));
 
         assertThat(response.firstName()).isEqualTo("Anna");
         assertThat(response.lastName()).isEqualTo("Neri");
         assertThat(response.email()).isEqualTo("anna@example.com");
         assertThat(response.phone()).isEqualTo("444");
+    }
+
+    // S48: l'update accetta l'indirizzo e il flag `active`
+    @Test
+    void update_conIndirizzoEActiveFalsa_disattivaLiscrittoESalvaIndirizzo() {
+        Member member = member(1L, true);
+        when(memberRepository.findById(1L)).thenReturn(Optional.of(member));
+        when(memberRepository.save(member)).thenReturn(member);
+
+        MemberResponse response = memberService.update(1L,
+                new MemberRequest("Anna", "Neri", "anna@example.com", "444",
+                        "Via Roma 1", "00100", "Roma", "RM", null, false));
+
+        assertThat(response.active()).isFalse();
+        assertThat(response.street()).isEqualTo("Via Roma 1");
+        assertThat(response.city()).isEqualTo("Roma");
+        assertThat(response.province()).isEqualTo("RM");
+    }
+
+    @Test
+    void update_senzaActive_mantieneStatoCorrente() {
+        Member member = member(1L, false);
+        when(memberRepository.findById(1L)).thenReturn(Optional.of(member));
+        when(memberRepository.save(member)).thenReturn(member);
+
+        MemberResponse response = memberService.update(1L,
+                new MemberRequest("Anna", "Neri", "anna@example.com", "444",
+                        null, null, null, null, null, null));
+
+        // `active` assente nel body → non viene modificato
+        assertThat(response.active()).isFalse();
     }
 }
