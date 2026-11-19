@@ -663,6 +663,27 @@ Nota di contesto: `Book.genre` esiste già (entità, DTO, colonna e campo form i
 
 > **Totale fase v2.1: ~9 sessioni (AM6 1 + AM7 2 + AM8 1 + AM9 1 + AM10 2 + AM11 1 + AM12 1), dopo la chiusura di AM5 (tag `v2.0.0`) → chiusura con il tag proposto `v2.1.0`.**
 
+### FE11 — i18n: nuove lingue (fuori roadmap, richiesta in S59)
+
+**Obiettivo**: estendere l'i18n dell'interfaccia da IT/EN a **8 lingue**: francese, spagnolo, tedesco, cinese, giapponese, arabo.
+
+**Decisioni di design (S59)**:
+- Un dizionario JSON per lingua in `frontend/src/i18n/` (`fr.json`/`es.json`/`de.json`/`zh.json`/`ja.json`/`ar.json`), stesse 391 chiavi di `it.json` (dizionario di riferimento); completezza garantita dal tipo `Record<Lang, Record<MessageKey, string>>` (la build tsc fallisce se manca una chiave).
+- `Lang` a 8 valori e `LANGS` a 8 voci in `index.tsx` con esonimi nativi (Italiano/English/Français/Español/Deutsch/中文/日本語/العربية); `getStoredLang` valida il valore persistito in `lib-lang` contro `LANGS`.
+- `fmtDate` locale-aware per tutte le lingue (`LOCALES`: `it-IT`, `en-GB`, `fr-FR`, `es-ES`, `de-DE`, `zh-CN`, `ja-JP`, `ar-u-nu-latn` — l'arabo usa la numerazione latina per coerenza con le altre lingue UI).
+- Nessun cambio API; il selettore in topbar è invariato nel codice (si amplia da solo con `LANGS`). **Il layout RTL per l'arabo non è implementato** (follow-up opzionale).
+
+- [x] **TFE11.1**: 6 nuovi dizionari (391 chiavi ciascuno, allineati su `it.json`) ✅ S59
+- [x] **TFE11.2**: `index.tsx` (`Lang`, `LANGS`, `DICTS`, `getStoredLang`), `format.ts` (map `LOCALES`), `SettingsPage.tsx` (prop `lang: Lang`) ✅ S59
+- [x] **TFE11.3**: test (selettore fr/de, persistenza `ja`, `getStoredLang` valore invalido, `translate` in 8 lingue, locale date fr/es/de/zh/ja/ar) + doc README/AGENTS/PROGRESS ✅ S59
+
+**Criteri di accettazione**
+- [x] UI disponibile in tutte le 8 lingue con selettore e persistenza funzionanti; `npm test` **137/137** verdi + `npm run build` verde (S59)
+
+> **Milestone FE11: CHIUSA** (S59, 2026-11-19: 8 lingue UI (IT/EN/FR/ES/DE/中文/日本語/العربية) — 6 dizionari nuovi (391 chiavi ciascuno), `Lang`/`LANGS`/`getStoredLang` aggiornati, `fmtDate` locale-aware per tutte le lingue (arabo con numerazione latina); `npm test` **137/137** + build verdi; nessun cambio API; branch `features/implementazione_fe11`). **Nota**: layout RTL arabo non implementato (follow-up opzionale).
+
+**Dipendenze**: FE10. **Stima**: 1 sessione (effettiva: 1).
+
 ---
 
 ## Piano operativo
@@ -699,10 +720,13 @@ Nota di contesto: `Book.genre` esiste già (entità, DTO, colonna e campo form i
 | AM10 Export/Import CSV ✅ | — | 2 sessioni | export 3 tabelle + import CSV libri/iscritti |
 | AM11 Reset database ✅ | — | 1 sessione | `POST /api/admin/reset` + zona a rischio UI |
 | AM12 Separatore CSV (avanzate) ✅ | — | 1 sessione | `csvDelimiter` via `/api/admin/advanced` (writer + parser) |
+| FE11 i18n nuove lingue (FR/ES/DE/ZH/JA/AR) ✅ | — | 1 sessione | 8 lingue UI (dizionari + selettore + date locale-aware), nessun cambio API |
 
 **Totale: 6-9 sessioni (M0–M5, chiuse) + 5 sessioni per la fase Frontend (S13–S17, completata) + ~8-9 sessioni per la fase v1.1 (FE6–FE10, pianificata in S18) → chiusura con tag `v1.1.0`.**
 
 **Fase v2.0: COMPLETATA (tag `v2.0.0` su `develop`). Fase v2.1 (AM6–AM12, pianificata S42, AM12 aggiunta S53): COMPLETATA — AM6 (S44), AM7 (S45), AM8 (S46), AM9 (S47), AM10 (S50), AM11 (S55–S56) e AM12 (S53) chiuse → **release `v2.1.0`** (S57: pom `2.1.0`, Dockerfile/compose allineati, tag `v2.1.0` su `develop`, rebuild Docker + verifica health).**
+
+**FE11 (fuori fase, richiesta in S59): CHIUSA (S59)** — i18n a 8 lingue (IT/EN/FR/ES/DE/中文/日本語/العربية), nessun cambio API, branch `features/implementazione_fe11`; layout RTL arabo non implementato (follow-up opzionale).
 
 ### Regole operative
 - Una sessione = un massimo di 2 task; mai saltare milestone (le dipendenze sono reali: il test di M3 presuppone gli enum di M1).

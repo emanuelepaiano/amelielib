@@ -13,7 +13,7 @@ import { clearSession } from '../lib/auth'
 import { downloadJson } from '../lib/download'
 import { useToast } from '../lib/toast'
 import { fmtDate } from '../lib/format'
-import { useI18n } from '../i18n'
+import { useI18n, type Lang } from '../i18n'
 import type { components } from '../client/types'
 import { useUsers, useUserMutations, type User, type UserCreateReq, type UserUpdateReq } from '../hooks/use-users'
 import { usePageSize } from '../hooks/use-page-size'
@@ -336,7 +336,7 @@ function UsersTable({
   onDelete
 }: {
   t: ReturnType<typeof useI18n>['t']
-  lang: 'it' | 'en'
+  lang: Lang
   rows: User[]
   isPending: boolean
   qInput: string
