@@ -633,7 +633,7 @@ Nota di contesto: `Book.genre` esiste già (entità, DTO, colonna e campo form i
 - [x] L'azione richiede doppia conferma (dialog + digitazione) e solo l'ADMIN può vederla e avviarla (S56: frontend — pulsante conferma disabilitato finché non digiti "RESET", solo nella tab Database raggiungibile dagli ADMIN (guard `RequireAdmin` + 403 testati in S32/S34); backend — OPERATOR → 403, senza token → 401)
 - [x] `mvn verify` + `npm test` + build verdi (S56: `mvn verify` **300 test** gate JaCoCo OK, `npm test` **133/133**, build verde)
 
-> **Milestone AM11: CHIUSA** (S56, 2026-11-19: TAM11.3 — `ResetApiIntegrationTest` (3 test: 200 + conteggi + tabelle business vuote + unico utente `admin` subito loggabile + token pre-reset invalidati, OPERATOR → 403, senza token → 401) + test UI della zona a rischio (doppia conferma con digitazione "RESET", 200 → toast + dialog chiuso, errore → toast + dialog aperto). **Fase v2.1: tutti i task AM6–AM12 completati → tag `v2.1.0` proposto su `develop` (in attesa di conferma).**
+> **Milestone AM11: CHIUSA** (S56, 2026-11-19: TAM11.3 — `ResetApiIntegrationTest` (3 test: 200 + conteggi + tabelle business vuote + unico utente `admin` subito loggabile + token pre-reset invalidati, OPERATOR → 403, senza token → 401) + test UI della zona a rischio (doppia conferma con digitazione "RESET", 200 → toast + dialog chiuso, errore → toast + dialog aperto). **Fase v2.1: tutti i task AM6–AM12 completati → release `v2.1.0` (S57: pom `2.1.0`, Dockerfile/compose allineati, tag `v2.1.0` su `develop`).**
 
 **Dipendenze**: AM5 (per ultima, a sistema stabile). **Stima**: 1 sessione.
 
@@ -702,7 +702,7 @@ Nota di contesto: `Book.genre` esiste già (entità, DTO, colonna e campo form i
 
 **Totale: 6-9 sessioni (M0–M5, chiuse) + 5 sessioni per la fase Frontend (S13–S17, completata) + ~8-9 sessioni per la fase v1.1 (FE6–FE10, pianificata in S18) → chiusura con tag `v1.1.0`.**
 
-**Fase v2.0: COMPLETATA (tag `v2.0.0` su `develop`). Fase v2.1 (AM6–AM12, pianificata S42, AM12 aggiunta S53): COMPLETATA — AM6 (S44), AM7 (S45), AM8 (S46), AM9 (S47), AM10 (S50), AM11 (S55–S56) e AM12 (S53) chiuse → chiusura con il tag proposto `v2.1.0` (in attesa di conferma, S56).**
+**Fase v2.0: COMPLETATA (tag `v2.0.0` su `develop`). Fase v2.1 (AM6–AM12, pianificata S42, AM12 aggiunta S53): COMPLETATA — AM6 (S44), AM7 (S45), AM8 (S46), AM9 (S47), AM10 (S50), AM11 (S55–S56) e AM12 (S53) chiuse → **release `v2.1.0`** (S57: pom `2.1.0`, Dockerfile/compose allineati, tag `v2.1.0` su `develop`, rebuild Docker + verifica health).**
 
 ### Regole operative
 - Una sessione = un massimo di 2 task; mai saltare milestone (le dipendenze sono reali: il test di M3 presuppone gli enum di M1).
