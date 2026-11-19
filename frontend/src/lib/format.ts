@@ -21,7 +21,7 @@ export function addDaysISO(days: number): string {
   return toISO(d)
 }
 
-/** Mappatura lingua UI → BCP-47 locale (FE10, estesa in FE11). */
+/** Mappatura lingua UI → BCP-47 locale (FE10, estesa in FE11/FE12). */
 const LOCALES: Record<Lang, string> = {
   it: 'it-IT',
   en: 'en-GB',
@@ -30,14 +30,17 @@ const LOCALES: Record<Lang, string> = {
   de: 'de-DE',
   zh: 'zh-CN',
   ja: 'ja-JP',
-  // ar: numerazione latina per coerenza con le altre lingue UI
-  ar: 'ar-u-nu-latn'
+  // ar: numerazione latina per coerenza con le altre lingue UI;
+  // fa: calendario gregoriano (il default è il calendario jalali persiano) + numerazione latina
+  ar: 'ar-u-nu-latn',
+  fa: 'fa-IR-u-ca-gregory-nu-latn',
+  ru: 'ru-RU'
 }
 
 /**
- * Formatta una data ISO-8601 (yyyy-MM-dd) secondo la locale UI (FE10/FE11):
- * `it`/`en`/`fr`/`es`/`ar` → gg/mm/aaaa, `de` → gg.mm.aaaa, `zh`/`ja` → aaaa/mm/gg
- * (en-GB/en day-first per coerenza). Null/undef → "—".
+ * Formatta una data ISO-8601 (yyyy-MM-dd) secondo la locale UI (FE10/FE11/FE12):
+ * `it`/`en`/`fr`/`es`/`ar` → gg/mm/aaaa, `de`/`ru` → gg.mm.aaaa, `zh`/`ja`/`fa` → aaaa/mm/gg
+ * (en-GB/en day-first per coerenza; fa: calendario gregoriano, numerazione latina). Null/undef → "—".
  */
 export function fmtDate(iso: string | null | undefined, locale: Lang = 'it'): string {
   if (!iso) return '—'
