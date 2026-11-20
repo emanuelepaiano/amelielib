@@ -750,6 +750,29 @@ Nota di contesto: `Book.genre` esiste già (entità, DTO, colonna e campo form i
 
 ---
 
+### UX1 — Ottimizzazioni UX: tab Avanzate + voce ESCI in sidebar (fuori roadmap, richiesta in S63)
+
+**Obiettivo**: migliorare l'usabilità della SPA — (1) riorganizzare il form Impostazioni → Avanzate in sezioni container con il tasto Salva in basso, (2) trasformare il pulsante **Esci** del footer sidebar in una voce di menù con icona sotto la voce Impostazioni.
+
+**Decisioni di design (S63)**:
+- **Tab Avanzate**: due sezioni in container — **Prestiti e CSV** (durata predefinita del prestito + separatore colonne CSV) e **Identità dell'app** (nome, slogan, logo) — con un solo tasto **Salva** in fondo alla pagina che valida e invia tutti i campi (prima il tasto stava a metà form, davanti ai campi di identità che però il PUT già includeva).
+- **ESCI**: `<button>` nella zona utente della sidebar (sotto Impostazioni, stesso stile delle voci secondarie: icona log-out + etichetta; solo icona sotto `side` non estesa), rimosso dal footer che resta con avatar/username/ruolo. Non entra in `NAV_ITEMS`/`MobileNav`: è un'azione, non una rotta.
+- i18n: 2 chiavi nuove `settings.adv.section.loansCsv`/`settings.adv.section.identity` in tutte le 10 lingue (400 chiavi/dizionario); l'etichetta ESCI riusa la chiave esistente `common.logout`.
+- Nessun cambio API.
+
+- [x] **TUX1.1**: frontend — `SettingsPage.tsx` `AdvancedTab` in 2 sezioni container + Salva unico in basso, i18n ×10 ✅ S63
+- [x] **TUX1.2**: frontend — `IconLogout` in `icons.tsx` + `LogoutRow` in `sidebar.tsx` sotto Impostazioni, pulsante rimosso dal footer ✅ S63
+- [x] **TUX1.3**: test + doc — +3 test frontend (sezioni Avanzate; ESCI renderizzato nella zona utente; click → `POST /api/auth/logout`), README/AGENTS/MILESTONES/PROGRESS allineati ✅ S63
+
+**Criteri di accettazione**
+- [x] Form Avanzate organizzato in sezioni con Salva in basso; ESCI voce di menù con icona sotto Impostazioni; `npm test` **151/151** + build verdi (S63)
+
+> **Milestone UX1: CHIUSA** (S63, 2026-11-20: lavoro frontend-only, nessun cambio API; frontend **151 test** verdi, build verde; branch `features/implementazione_ux1`).
+
+**Dipendenze**: nessuna. **Stima**: 1 sessione (effettiva: 1).
+
+---
+
 ## Piano operativo
 
 | Milestone | Defetti risolti | Stima | Gate (DoD) |
@@ -788,6 +811,7 @@ Nota di contesto: `Book.genre` esiste già (entità, DTO, colonna e campo form i
 | FE12 i18n nuove lingue (RU/FA) ✅ | — | 1 sessione | 10 lingue UI, nessun cambio API |
 | AM13 Identità app (nome/slogan/logo) ✅ | — | 1 sessione | brand dinamico in sidebar + nome/slogan/logo PNG via avanzate |
 | AM14 Identità app in login ✅ | — | 1 sessione | logo/nome configurati visibili nella schermata di login (`GET /api/brand` pubblico) |
+| UX1 Ottimizzazioni UX (Avanzate + ESCI) ✅ | — | 1 sessione | form Avanzate in sezioni con Salva in basso + ESCI voce di menù in sidebar |
 
 **Totale: 6-9 sessioni (M0–M5, chiuse) + 5 sessioni per la fase Frontend (S13–S17, completata) + ~8-9 sessioni per la fase v1.1 (FE6–FE10, pianificata in S18) → chiusura con tag `v1.1.0`.**
 
@@ -800,6 +824,8 @@ Nota di contesto: `Book.genre` esiste già (entità, DTO, colonna e campo form i
 **AM13 (fuori fase, richiesta in S61): CHIUSA (S61)** — identità dell'app: nome/slogan configurabili in Impostazioni → Avanzate (default `Amelielib` / `la libreria di amelie`) mostrati sotto il logo nella sidebar dopo il login (`GET /api/brand`), logo personalizzabile con PNG (max 256 KB, `DELETE /api/admin/advanced/logo`), `name` in `frontend/package.json` → `amelilib-frontend`; backend 315 + frontend 146 test verdi; branch `features/implementazione_am13`.
 
 **AM14 (fuori fase, richiesta in S62): CHIUSA (S62)** — identità dell'app nella schermata di login: `GET /api/brand` **pubblico** (nessun token, whitelist `AuthFilter`) e la schermata di login mostra il logo personalizzato (o icona di default) e il nome dell'app configurati in Impostazioni → Avanzate, anche prima dell'autenticazione; backend 315 + frontend 148 test verdi, build verdi; branch `features/implementazione_am14`.
+
+**UX1 (fuori fase, richiesta in S63): CHIUSA (S63)** — ottimizzazioni UX frontend-only: tab Avanzate riorganizzata in 2 sezioni container (Prestiti e CSV; Identità dell'app) con il tasto Salva unico in basso; ESCI trasformato in voce di menù con icona log-out nella zona utente della sidebar (sotto Impostazioni), rimosso dal footer; i18n 10 lingue (400 chiavi/dizionario); frontend 151 test verdi, build verde; branch `features/implementazione_ux1`.
 
 ### Regole operative
 - Una sessione = un massimo di 2 task; mai saltare milestone (le dipendenze sono reali: il test di M3 presuppone gli enum di M1).

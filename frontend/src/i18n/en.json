@@ -310,6 +310,8 @@
   "settings.db.restartWarning": "Switching the database requires restarting the app.",
   "settings.db.missingTitle": "Incomplete configuration",
   "settings.db.missingMsg": "Postgres/MySQL need host, database name, username and password (or the JDBC URL).",
+  "settings.adv.section.loansCsv": "Loans and CSV",
+  "settings.adv.section.identity": "App identity",
   "settings.adv.loanDays": "Default loan period (days)",
   "settings.adv.hint": "Applies to new loans without an explicit due date (default 14).",
   "settings.adv.csvDelimiter": "CSV column separator",

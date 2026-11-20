@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { Sidebar } from './sidebar'
 import { renderWithProviders, page } from '../test/test-utils'
@@ -70,5 +70,28 @@ describe('Sidebar (AM13: brand dinamico da GET /api/brand)', () => {
     expect(container.querySelector('img')).toHaveAttribute('src', logo)
     expect(screen.getByText('Biblioteca Amalia')).toBeInTheDocument()
     expect(screen.getByText('il mio catalogo')).toBeInTheDocument()
+  })
+})
+
+describe('Sidebar (UX: ESCI come voce di menù con icona)', () => {
+  it('RENDER "Esci" nella zona utente, sotto Impostazioni', async () => {
+    mockFetch({ name: 'Amelielib', tagline: 'la libreria di amelie', logo: null })
+    renderSidebar()
+
+    const esci = await screen.findByText('Esci')
+    // stessa zona utente della voce Impostazioni (la precede in ordine di rendering)
+    const impostazioni = screen.getByText('Impostazioni')
+    expect(esci.parentElement?.parentElement).toBe(impostazioni.parentElement?.parentElement)
+  })
+
+  it('INVOC il logout (POST /api/auth/logout) al click sulla voce Esci', async () => {
+    const calls = mockFetch({ name: 'Amelielib', tagline: 'la libreria di amelie', logo: null })
+    renderSidebar()
+
+    fireEvent.click(await screen.findByText('Esci'))
+
+    await waitFor(() => {
+      expect(calls.some(c => c.url === '/api/auth/logout' && c.init?.method === 'POST')).toBe(true)
+    })
   })
 })

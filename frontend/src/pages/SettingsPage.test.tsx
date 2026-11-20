@@ -287,6 +287,20 @@ describe('SettingsPage (AM4, TAM4.3: tab Database e Avanzate)', () => {
     })
     expect(await screen.findByText('Impostazioni avanzate aggiornate')).toBeInTheDocument()
   })
+
+  it('RENDER la tab Avanzate in sezioni container con il Salva unico in basso (UX)', async () => {
+    mockFetch(settingsHandler())
+    renderSettings()
+
+    fireEvent.click(await screen.findByText('Avanzate'))
+
+    // le due sezioni sono intitolate e distinguibili
+    expect(await screen.findByText('Prestiti e CSV')).toBeInTheDocument()
+    expect(screen.getByText('Identità dell\'app')).toBeInTheDocument()
+    // un solo tasto Salva, comune a tutte le sezioni
+    const saveButtons = screen.getAllByText('Salva')
+    expect(saveButtons).toHaveLength(1)
+  })
 })
 
 /** AM13: handler per la tab Avanzate con identità app (nome/slogan/logo). */

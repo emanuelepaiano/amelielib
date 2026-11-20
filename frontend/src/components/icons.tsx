@@ -192,6 +192,15 @@ export const IconDownload = ({ className, size = 14 }: P & { size?: number }) =>
   </Svg>
 )
 
+// UX: ESCI come voce di menù nella sidebar (log-out)
+export const IconLogout = ({ className }: P) => (
+  <Svg className={className}>
+    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+    <polyline points="16 17 21 12 16 7" />
+    <line x1="21" y1="12" x2="9" y2="12" />
+  </Svg>
+)
+
 // AM10: import CSV (upload del file)
 export const IconUpload = ({ className, size = 14 }: P & { size?: number }) => (
   <Svg className={className} size={size}>

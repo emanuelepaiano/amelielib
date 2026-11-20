@@ -310,6 +310,8 @@
   "settings.db.restartWarning": "تغيير قاعدة البيانات يتطلب إعادة تشغيل التطبيق.",
   "settings.db.missingTitle": "إعدادات غير مكتملة",
   "settings.db.missingMsg": "لـ postgres/mysql تحتاج إلى المضيف واسم قاعدة البيانات واسم المستخدم وكلمة المرور (أو عنوان JDBC).",
+  "settings.adv.section.loansCsv": "الإعارات وملفات CSV",
+  "settings.adv.section.identity": "هوية التطبيق",
   "settings.adv.loanDays": "المدة الافتراضية للإعارة (بالأيام)",
   "settings.adv.hint": "تُطبّق على الإعارات الجديدة دون تاريخ استحقاق صريح (الافتراضي 14).",
   "settings.adv.csvDelimiter": "فاصل أعمدة CSV",

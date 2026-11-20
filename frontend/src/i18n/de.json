@@ -310,6 +310,8 @@
   "settings.db.restartWarning": "Ein Datenbankwechsel erfordert einen Neustart der App.",
   "settings.db.missingTitle": "Unvollständige Konfiguration",
   "settings.db.missingMsg": "Für postgres/mysql werden Host, Datenbankname, Benutzername und Passwort (oder die JDBC-URL) benötigt.",
+  "settings.adv.section.loansCsv": "Ausleihen und CSV",
+  "settings.adv.section.identity": "App-Identität",
   "settings.adv.loanDays": "Standarddauer der Ausleihe (Tage)",
   "settings.adv.hint": "Gilt für neue Ausleihen ohne explizites Fälligkeitsdatum (Standard 14).",
   "settings.adv.csvDelimiter": "CSV-Spalentrenner",

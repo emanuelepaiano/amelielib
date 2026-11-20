@@ -310,6 +310,8 @@
   "settings.db.restartWarning": "更换数据库需要重启应用。",
   "settings.db.missingTitle": "配置不完整",
   "settings.db.missingMsg": "postgres/mysql 需要主机、数据库名、用户名和密码（或 JDBC URL）。",
+  "settings.adv.section.loansCsv": "借阅与 CSV",
+  "settings.adv.section.identity": "应用标识",
   "settings.adv.loanDays": "默认借期（天）",
   "settings.adv.hint": "适用于未指定到期日的新借阅（默认 14 天）。",
   "settings.adv.csvDelimiter": "CSV 列分隔符",

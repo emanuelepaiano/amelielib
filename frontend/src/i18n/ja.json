@@ -310,6 +310,8 @@
   "settings.db.restartWarning": "データベースの切り替えにはアプリの再起動が必要です。",
   "settings.db.missingTitle": "設定が不完全です",
   "settings.db.missingMsg": "postgres/mysql ではホスト、データベース名、ユーザー名、パスワード（または JDBC URL）が必要です。",
+  "settings.adv.section.loansCsv": "貸出と CSV",
+  "settings.adv.section.identity": "アプリのID",
   "settings.adv.loanDays": "デフォルトの貸出期間（日）",
   "settings.adv.hint": "明示的な期限のない新規貸出に適用されます（デフォルト 14）。",
   "settings.adv.csvDelimiter": "CSV の列区切り文字",

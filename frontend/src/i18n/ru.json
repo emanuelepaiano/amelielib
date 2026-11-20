@@ -310,6 +310,8 @@
   "settings.db.restartWarning": "Смена базы данных требует перезапуска приложения.",
   "settings.db.missingTitle": "Неполная конфигурация",
   "settings.db.missingMsg": "Для postgres/mysql нужны хост, имя БД, имя пользователя и пароль (или JDBC URL).",
+  "settings.adv.section.loansCsv": "Выдачи и CSV",
+  "settings.adv.section.identity": "Оформление приложения",
   "settings.adv.loanDays": "Срок выдачи по умолчанию (дней)",
   "settings.adv.hint": "Применяется к новым выдачам без явной даты срока (по умолчанию 14).",
   "settings.adv.csvDelimiter": "Разделитель столбцов CSV",

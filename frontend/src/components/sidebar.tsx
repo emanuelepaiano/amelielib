@@ -10,8 +10,7 @@ import { useLogout } from '../hooks/use-auth'
 import { useMe } from '../hooks/use-me'
 import { useBrand } from '../hooks/use-brand'
 import { Avatar } from './avatar'
-import { Button } from './ui/button'
-import { IconBook, IconDashboard, IconLibrary, IconMapPin, IconRepeat, IconSettings, IconUser, IconUsers } from './icons'
+import { IconBook, IconDashboard, IconLibrary, IconLogout, IconMapPin, IconRepeat, IconSettings, IconUser, IconUsers } from './icons'
 
 /**
  * Voci di navigazione: `label` è una chiave i18n (FE10), tradotta al render.
@@ -114,11 +113,13 @@ export function Sidebar() {
         ))}
       </nav>
 
-      {/* Zona utente (S36): Profilo/Impostazioni sopra il footer, separatore in alto. */}
+      {/* Zona utente (S36): Profilo/Impostazioni sopra il footer, separatore in alto.
+          UX: ESCI è una voce di menù con icona, sotto Impostazioni (non più nel footer). */}
       <div className="border-t border-line px-2.5 py-2 mob:px-2 mob:py-2">
         {userItems.map(item => (
           <NavRow key={item.to} {...item} secondary />
         ))}
+        <LogoutRow disabled={logout.isPending} label={t('common.logout')} onLogout={onLogout} />
       </div>
 
       <div className="hidden side:block border-t border-line px-3 py-3">
@@ -128,20 +129,30 @@ export function Sidebar() {
             <div className="truncate text-[13px] font-semibold">{session?.username}</div>
             <div className="text-[11px] text-faint">{session?.role}</div>
           </div>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={onLogout}
-            disabled={logout.isPending}
-            title={t('common.logout')}
-            aria-label={t('common.logout')}
-          >
-            {t('common.logout')}
-          </Button>
         </div>
         <div className="mt-2 text-[11px] text-faint">{t('common.apiVersion')}</div>
       </div>
     </aside>
+  )
+}
+
+/**
+ * UX: voce di menù "Esci" (azione, non rotta) — stesso stile delle voci
+ * secondarie della zona utente (icona + etichetta), sotto Impostazioni.
+ */
+function LogoutRow({ disabled, label, onLogout }: { disabled: boolean; label: string; onLogout: () => void }) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onLogout}
+      title={label}
+      aria-label={label}
+      className="mb-0.5 flex w-full items-center justify-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[12.5px] font-medium text-faint hover:bg-hover hover:text-fg side:justify-start disabled:cursor-not-allowed disabled:opacity-60"
+    >
+      <IconLogout className="shrink-0 text-faint" />
+      <span className="hidden side:inline">{label}</span>
+    </button>
   )
 }
 
