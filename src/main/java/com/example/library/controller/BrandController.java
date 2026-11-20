@@ -10,7 +10,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * AM13: identità dell'app (nome, slogan, logo) per la sidebar dopo il login.
- * Tutti i ruoli autenticati (il guard ADMIN si applica solo a /api/admin/**).
+ * AM14: endpoint PUBBLICO (nessun token) — la schermata di login mostra
+ * nome/slogan/logo anche prima dell'autenticazione.
  */
 @RestController
 @RequestMapping("/api/brand")
@@ -27,7 +28,7 @@ public class BrandController {
     @Operation(summary = "Identità dell'app (nome, slogan, logo)",
             description = "AM13: `name` e `tagline` sono sempre valorizzati (default \"Amelielib\" / \"la libreria di amelie\" "
                     + "se non configurati in Impostazioni → Avanzate); `logo` è la data URL PNG personalizzata o null. "
-                    + "Richiede autenticazione, visibile a entrambi i ruoli.")
+                    + "AM14: endpoint pubblico (nessun token): usato dalla sidebar dopo il login e dalla schermata di login prima dell'autenticazione.")
     public BrandResponse get() {
         return advancedSettingsService.brand();
     }

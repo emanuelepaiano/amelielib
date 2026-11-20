@@ -16,7 +16,8 @@ import java.io.IOException;
 import java.time.LocalDateTime;
 
 /**
- * FE9: protegge ogni endpoint `/api/**` (tranne `POST /api/auth/login`)
+ * FE9: protegge ogni endpoint `/api/**` (tranne `POST /api/auth/login` e
+ * `GET /api/brand`, AM14 — identità dell'app mostrata anche in login)
  * richiedendo l'header `Authorization: Bearer <token>`.
  * Token assente/non valido → 401 con il body JSON standard
  * `{timestamp, status, error, message}`.
@@ -54,8 +55,9 @@ public class AuthFilter extends OncePerRequestFilter {
         if (!path.startsWith("/api/")) {
             return true;
         }
-        // Il login è l'unico endpoint di auth pubblico.
-        return path.equals("/api/auth/login");
+        // Pubblici: il login e l'identità dell'app (AM14: la schermata di
+        // login mostra nome/slogan/logo prima dell'autenticazione).
+        return path.equals("/api/auth/login") || path.equals("/api/brand");
     }
 
     @Override

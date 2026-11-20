@@ -25,9 +25,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * AM13: endpoint identità dell'app ({@code GET /api/brand}, tutti i ruoli
- * autenticati) + rimozione del logo ({@code DELETE /api/admin/advanced/logo},
- * solo Administrator). Il filtro di autenticazione è ABILITATO; il file
+ * AM13/AM14: endpoint identità dell'app ({@code GET /api/brand}, pubblico
+ * dalla AM14 — usato anche dalla schermata di login) + rimozione del logo
+ * ({@code DELETE /api/admin/advanced/logo}, solo Administrator). Il filtro
+ * di autenticazione è ABILITATO; il file
  * avanzate resta isolato in {@code target/test/} (proprietà
  * {@code amelilib.advanced-file} della suite).
  */
@@ -64,12 +65,16 @@ class BrandApiIntegrationTest {
         return node.get("token").asText();
     }
 
-    // AM13: /api/brand richiede autenticazione → 401 senza token
+    // AM14: /api/brand è pubblico → 200 anche senza token (default)
     @Test
-    void brandSenzaToken_401() throws Exception {
+    void brandSenzaToken_200Pubblico() throws Exception {
+        Files.deleteIfExists(Path.of("target/test/amelilib-advanced.json"));
+
         mockMvc.perform(get("/api/brand"))
-                .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.message").value("Non autenticato: token assente o non valido"));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Amelielib"))
+                .andExpect(jsonPath("$.tagline").value("la libreria di amelie"))
+                .andExpect(jsonPath("$.logo").doesNotExist());
     }
 
     // AM13: file assente → default "Amelielib" / "la libreria di amelie", logo null
