@@ -2,6 +2,7 @@ package com.example.library.service;
 
 import com.example.library.dto.AdvancedSettingsRequest;
 import com.example.library.dto.AdvancedSettingsResponse;
+import com.example.library.dto.BrandResponse;
 import com.example.library.exception.BusinessException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
@@ -12,6 +13,8 @@ import org.springframework.stereotype.Service;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Base64;
+import java.util.regex.Pattern;
 
 /**
  * AM4 (TAM4.3): impostazioni avanzate conservate FUORI dal database di
@@ -19,10 +22,12 @@ import java.nio.file.Path;
  * path sovrascrivibile con la proprietà {@code amelilib.advanced-file}).
  * Contiene la durata predefinita del prestito in giorni
  * ({@link #loanDays()}, esposta come {@link LoanPeriodProvider} e usata dal
- * {@code LoanService} per i check-out senza {@code dueDate} esplicita) e,
- * da AM12 (TAM12.1), il carattere separatore di colonne dei CSV
+ * {@code LoanService} per i check-out senza {@code dueDate} esplicita),
+ * da AM12 (TAM12.1) il carattere separatore di colonne dei CSV
  * ({@link #csvDelimiter()}, esposto come {@link CsvConfigProvider} e usato
- * dal {@code CsvService} per export e import).
+ * dal {@code CsvService} per export e import) e, da AM13, l'identità
+ * dell'app: nome ({@link #appName()}), slogan ({@link #appTagline()}) e
+ * logo personalizzato ({@link #logo()}, data URL PNG).
  * File assente o corrotto → valore di default.
  */
 @Service
@@ -33,6 +38,25 @@ public class AdvancedSettingsService implements LoanPeriodProvider, CsvConfigPro
 
     /** Separatore di colonne CSV di default (storia: virgola). */
     public static final String DEFAULT_CSV_DELIMITER = ",";
+
+    /** AM13: nome dell'app di default (visualizzato nella sidebar). */
+    public static final String DEFAULT_APP_NAME = "Amelielib";
+
+    /** AM13: slogan dell'app di default (visualizzato sotto il nome nella sidebar). */
+    public static final String DEFAULT_APP_TAGLINE = "la libreria di amelie";
+
+    /** AM13: lunghezza massima del nome dell'app. */
+    public static final int MAX_APP_NAME_LENGTH = 100;
+
+    /** AM13: lunghezza massima dello slogan. */
+    public static final int MAX_APP_TAGLINE_LENGTH = 200;
+
+    /** AM13: dimensione massima del logo in byte dopo il decoding (come l'avatar AV1). */
+    public static final int MAX_LOGO_BYTES = 256 * 1024;
+
+    /** AM13: solo data URL base64 di immagini PNG. */
+    private static final Pattern LOGO_DATA_URL = Pattern.compile(
+            "^data:image/png;base64,[A-Za-z0-9+/=]+$");
 
     private static final Logger log = LoggerFactory.getLogger(AdvancedSettingsService.class);
 
@@ -60,15 +84,39 @@ public class AdvancedSettingsService implements LoanPeriodProvider, CsvConfigPro
         return isValidCsvDelimiter(settings.csvDelimiter()) ? settings.csvDelimiter() : DEFAULT_CSV_DELIMITER;
     }
 
+    /** AM13: nome dell'app corrente (default se file assente). */
+    public String appName() {
+        AdvancedSettings settings = load();
+        return settings != null && settings.appName() != null ? settings.appName() : DEFAULT_APP_NAME;
+    }
+
+    /** AM13: slogan dell'app corrente (default se file assente). */
+    public String appTagline() {
+        AdvancedSettings settings = load();
+        return settings != null && settings.appTagline() != null ? settings.appTagline() : DEFAULT_APP_TAGLINE;
+    }
+
+    /** AM13: logo personalizzato corrente (data URL PNG, o null se non configurato). */
+    public String logo() {
+        AdvancedSettings settings = load();
+        return settings != null ? settings.logo() : null;
+    }
+
+    /** AM13: identità dell'app per la sidebar (GET /api/brand, tutti i ruoli autenticati). */
+    public BrandResponse brand() {
+        return new BrandResponse(appName(), appTagline(), logo());
+    }
+
     /** Impostazioni correnti (default se file assente). */
     public AdvancedSettingsResponse current() {
-        return new AdvancedSettingsResponse(loanDays(), csvDelimiter());
+        return toResponse(loanDays(), csvDelimiter(), appName(), appTagline(), logo());
     }
 
     /**
      * Salva le impostazioni nel file JSON. Il nuovo valore è attivo per i
-     * prossimi check-out (e per l'export/import CSV). `csvDelimiter`
-     * opzionale: assente → mantiene il valore corrente (default virgola).
+     * prossimi check-out (e per l'export/import CSV). I campi
+     * {@code csvDelimiter}, {@code appName}, {@code appTagline} e
+     * {@code logo} sono opzionali: assenti → mantengono il valore corrente.
      */
     public AdvancedSettingsResponse save(AdvancedSettingsRequest request) {
         AdvancedSettings current = load();
@@ -78,10 +126,77 @@ public class AdvancedSettingsService implements LoanPeriodProvider, CsvConfigPro
         if (delimiter != null && !isValidCsvDelimiter(delimiter)) {
             throw new BusinessException("csvDelimiter non valido (atteso un singolo carattere diverso da \" e dai caratteri di spazio/a capo)");
         }
-        AdvancedSettings settings = new AdvancedSettings(request.loanDays(),
-                delimiter != null ? delimiter : DEFAULT_CSV_DELIMITER);
+
+        String name = request.appName() != null ? request.appName().trim() : null;
+        if (name != null && name.isEmpty()) {
+            throw new BusinessException("Nome app non valido: valore vuoto");
+        }
+        if (name != null && name.length() > MAX_APP_NAME_LENGTH) {
+            throw new BusinessException("Nome app non valido: massimo " + MAX_APP_NAME_LENGTH + " caratteri");
+        }
+        String tagline = request.appTagline() != null ? request.appTagline().trim() : null;
+        if (tagline != null && tagline.isEmpty()) {
+            throw new BusinessException("Slogan non valido: valore vuoto");
+        }
+        if (tagline != null && tagline.length() > MAX_APP_TAGLINE_LENGTH) {
+            throw new BusinessException("Slogan non valido: massimo " + MAX_APP_TAGLINE_LENGTH + " caratteri");
+        }
+        String logo;
+        if (request.logo() != null) {
+            if (!isValidLogo(request.logo())) {
+                throw new BusinessException("Logo non valido: immagine PNG richiesta (data URL), massimo 256 KB");
+            }
+            logo = request.logo();
+        } else {
+            logo = current != null ? current.logo() : null;
+        }
+
+        AdvancedSettings settings = new AdvancedSettings(
+                request.loanDays(),
+                delimiter != null ? delimiter : DEFAULT_CSV_DELIMITER,
+                name != null ? name : (current != null ? current.appName() : null),
+                tagline != null ? tagline : (current != null ? current.appTagline() : null),
+                logo);
         write(settings);
-        return new AdvancedSettingsResponse(settings.loanDays(), settings.csvDelimiter());
+        return current();
+    }
+
+    /**
+     * AM13: rimuove il logo personalizzato (torna al logo predefinito);
+     * gli altri campi restano invariati. Idempotente (204 anche se già assente).
+     */
+    public AdvancedSettingsResponse removeLogo() {
+        AdvancedSettings current = load();
+        AdvancedSettings settings = new AdvancedSettings(
+                current != null ? current.loanDays() : DEFAULT_LOAN_PERIOD_DAYS,
+                current != null && current.csvDelimiter() != null && isValidCsvDelimiter(current.csvDelimiter())
+                        ? current.csvDelimiter() : DEFAULT_CSV_DELIMITER,
+                current != null ? current.appName() : null,
+                current != null ? current.appTagline() : null,
+                null);
+        write(settings);
+        return current();
+    }
+
+    /**
+     * AM13: logo valido — data URL base64 di un'immagine PNG con dimensioni
+     * (dopo il decoding) non oltre 256 KB.
+     */
+    static boolean isValidLogo(String dataUrl) {
+        if (dataUrl == null || !LOGO_DATA_URL.matcher(dataUrl).matches()) {
+            return false;
+        }
+        try {
+            byte[] bytes = Base64.getDecoder().decode(dataUrl.substring(dataUrl.indexOf(',') + 1));
+            return bytes.length > 0 && bytes.length <= MAX_LOGO_BYTES;
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+    }
+
+    private static AdvancedSettingsResponse toResponse(int loanDays, String csvDelimiter,
+                                                      String appName, String appTagline, String logo) {
+        return new AdvancedSettingsResponse(loanDays, csvDelimiter, appName, appTagline, logo);
     }
 
     /**
@@ -111,8 +226,9 @@ public class AdvancedSettingsService implements LoanPeriodProvider, CsvConfigPro
         }
     }
 
-    /** Record serializzato nel file JSON. */
-    public record AdvancedSettings(int loanDays, String csvDelimiter) {
+    /** Record serializzato nel file JSON (AM13: + nome app, slogan e logo). */
+    public record AdvancedSettings(int loanDays, String csvDelimiter,
+                                  String appName, String appTagline, String logo) {
     }
 
     private void write(AdvancedSettings settings) {
