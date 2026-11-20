@@ -1,21 +1,26 @@
 import { type ReactNode, useEffect, useRef } from 'react'
+import { cn } from '../../lib/cn'
 
 /**
  * Popover leggero (AM8): si ancorà al trigger e si chiude al click fuori
  * o con Escape. Riusabile per pannelli informativi senza dialog.
+ * UX1b: `direction` — 'up' (default, come AM8) oppure 'down' per i trigger
+ * in alto (es. topbar), dove l'apertura verso l'alto uscirebbe dal viewport.
  */
 export function Popover({
   open,
   onClose,
   content,
   trigger,
-  label
+  label,
+  direction = 'up'
 }: {
   open: boolean
   onClose: () => void
   content: ReactNode
   trigger: ReactNode
   label?: string
+  direction?: 'up' | 'down'
 }) {
   const ref = useRef<HTMLDivElement>(null)
 
@@ -42,7 +47,10 @@ export function Popover({
         <div
           role="dialog"
           aria-label={label}
-          className="absolute bottom-full right-0 z-20 mb-1.5 w-max max-w-[280px] rounded-lg border border-line bg-card px-3 py-2 text-sm shadow-card"
+          className={cn(
+            'absolute right-0 z-20 w-max max-w-[280px] rounded-lg border border-line bg-card px-3 py-2 text-sm shadow-card',
+            direction === 'up' ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
+          )}
         >
           {content}
         </div>
