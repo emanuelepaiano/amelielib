@@ -773,6 +773,28 @@ Nota di contesto: `Book.genre` esiste già (entità, DTO, colonna e campo form i
 
 ---
 
+### UX1b — Menu utente in topbar: logout mobile (fuori roadmap, richiesta in S64)
+
+**Obiettivo**: dare un punto di accesso al **logout nella versione mobile/compatta** — sotto i 861px il footer della sidebar (dove UX1 ha messo la voce Esci) non è visibile e il bottom bar contiene solo rotte.
+
+**Decisioni di design (S64)**:
+- **Menu utente dall'avatar in topbar** (opzione scelta dall'utente tra topbar/bottom bar/profilo): avatar `h-8 w-8` (componente `Avatar` AV1) come trigger, visibile solo sotto la sidebar estesa (`side:hidden` — sopra gli 861px il footer sidebar mostra già utente + Esci, nessuna duplicazione).
+- Il menu (`Popover`) mostra username/ruolo (come il footer) + righe **Profilo**, **Impostazioni** (solo ADMIN) ed **Esci** (separata da una riga, stesso stile delle voci secondarie sidebar).
+- `popover.tsx`: nuova prop `direction: 'up' | 'down'` — default `'up'` (comportamento AM8 invariato); `'down'` per i trigger in alto, dove l'apertura verso l'alto uscirebbe dal viewport.
+- Nessuna chiave i18n nuova: riusate `nav.profile`, `nav.settings`, `common.logout`, `common.menu`.
+
+- [x] **TUX1b.1**: frontend — `topbar.tsx` menu utente dall'avatar (Profilo/Impostazioni/Esci) + `popover.tsx` prop `direction` ✅ S64
+- [x] **TUX1b.2**: test + doc — `topbar.test.tsx` nuovo (+3: menu ADMIN completo, OPERATOR senza Impostazioni, click Esci → `POST /api/auth/logout`), README/AGENTS/MILESTONES/PROGRESS allineati ✅ S64
+
+**Criteri di accettazione**
+- [x] Logout raggiungibile in versione mobile via menu topbar; `npm test` **154/154** + build verdi (S64)
+
+> **Milestone UX1b: CHIUSA** (S64, 2026-11-20: frontend-only, nessun cambio API; frontend **154 test** verdi, build verde; branch `features/implementazione_ux1b`).
+
+**Dipendenze**: UX1 (voce Esci in sidebar), AV1 (avatar). **Stima**: 1 sessione (effettiva: 1).
+
+---
+
 ## Piano operativo
 
 | Milestone | Defetti risolti | Stima | Gate (DoD) |
@@ -812,6 +834,7 @@ Nota di contesto: `Book.genre` esiste già (entità, DTO, colonna e campo form i
 | AM13 Identità app (nome/slogan/logo) ✅ | — | 1 sessione | brand dinamico in sidebar + nome/slogan/logo PNG via avanzate |
 | AM14 Identità app in login ✅ | — | 1 sessione | logo/nome configurati visibili nella schermata di login (`GET /api/brand` pubblico) |
 | UX1 Ottimizzazioni UX (Avanzate + ESCI) ✅ | — | 1 sessione | form Avanzate in sezioni con Salva in basso + ESCI voce di menù in sidebar |
+| UX1b Menu utente in topbar (logout mobile) ✅ | — | 1 sessione | avatar in topbar → Profilo/Impostazioni/Esci, visibile sotto la sidebar estesa |
 
 **Totale: 6-9 sessioni (M0–M5, chiuse) + 5 sessioni per la fase Frontend (S13–S17, completata) + ~8-9 sessioni per la fase v1.1 (FE6–FE10, pianificata in S18) → chiusura con tag `v1.1.0`.**
 
@@ -826,6 +849,8 @@ Nota di contesto: `Book.genre` esiste già (entità, DTO, colonna e campo form i
 **AM14 (fuori fase, richiesta in S62): CHIUSA (S62)** — identità dell'app nella schermata di login: `GET /api/brand` **pubblico** (nessun token, whitelist `AuthFilter`) e la schermata di login mostra il logo personalizzato (o icona di default) e il nome dell'app configurati in Impostazioni → Avanzate, anche prima dell'autenticazione; backend 315 + frontend 148 test verdi, build verdi; branch `features/implementazione_am14`.
 
 **UX1 (fuori fase, richiesta in S63): CHIUSA (S63)** — ottimizzazioni UX frontend-only: tab Avanzate riorganizzata in 2 sezioni container (Prestiti e CSV; Identità dell'app) con il tasto Salva unico in basso; ESCI trasformato in voce di menù con icona log-out nella zona utente della sidebar (sotto Impostazioni), rimosso dal footer; i18n 10 lingue (400 chiavi/dizionario); frontend 151 test verdi, build verde; branch `features/implementazione_ux1`.
+
+**UX1b (fuori fase, richiesta in S64): CHIUSA (S64)** — logout raggiungibile in versione mobile: menu utente dall'avatar in topbar (visibile solo sotto la sidebar estesa) con username/ruolo + Profilo, Impostazioni (solo ADMIN) ed Esci; `popover.tsx` + prop `direction` (`up`/`down`); nessuna chiave i18n nuova; frontend 154 test verdi, build verde; branch `features/implementazione_ux1b`.
 
 ### Regole operative
 - Una sessione = un massimo di 2 task; mai saltare milestone (le dipendenze sono reali: il test di M3 presuppone gli enum di M1).
