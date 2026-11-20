@@ -22,6 +22,7 @@ import {
   useSaveDbSettings,
   useAdvanced,
   useSaveAdvanced,
+  useRemoveLogo,
   useResetDb,
   DB_TYPES,
   type DbType,
@@ -34,7 +35,7 @@ import { EmptyRow, Table, TBody, Td, THead, Th, Tr } from '../components/ui/tabl
 import { Pagination } from '../components/ui/pagination'
 import { Input } from '../components/ui/input'
 import { Select } from '../components/ui/select'
-import { IconPencil, IconPlus, IconSearch, IconTrash } from '../components/icons'
+import { IconLibrary, IconPencil, IconPlus, IconSearch, IconTrash } from '../components/icons'
 
 /** AM4 (TAM4.3) + AM5 (TAM5.2): tab della pagina Impostazioni. */
 type SettingsTab = 'users' | 'database' | 'advanced' | 'backup'
@@ -671,16 +672,24 @@ function DatabaseTab() {
  * (`PUT /api/admin/advanced`). Si applica ai check-out senza scadenza esplicita.
  * AM12 (TAM12.2): + separatore di colonne CSV (`csvDelimiter`), usato da
  * export e import CSV.
+ * AM13: + identità dell'app — nome, slogan e logo PNG (visualizzati nella
+ * sidebar, `GET /api/brand`).
  */
 function AdvancedTab() {
   const { t } = useI18n()
   const { toast } = useToast()
   const { data, isPending, isError, error } = useAdvanced()
   const save = useSaveAdvanced()
+  const removeLogo = useRemoveLogo()
   useForbiddenRedirect(isError, error)
 
   const [days, setDays] = useState('')
   const [delimiter, setDelimiter] = useState(',')
+  const [appName, setAppName] = useState('')
+  const [tagline, setTagline] = useState('')
+  // AM13: data URL del PNG selezionato (inviato solo con Salva)
+  const [logo, setLogo] = useState<string | null>(null)
+  const logoRef = useRef<HTMLInputElement>(null)
   const loaded = useRef(false)
 
   useEffect(() => {
@@ -688,7 +697,30 @@ function AdvancedTab() {
     loaded.current = true
     setDays(String(data.loanDays ?? 14))
     setDelimiter(data.csvDelimiter ?? ',')
+    setAppName(data.appName ?? 'Amelielib')
+    setTagline(data.appTagline ?? 'la libreria di amelie')
   }, [data])
+
+  function onLogoFile(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    e.target.value = '' // consente di selezionare di nuovo lo stesso file
+    if (!file) return
+    // Validazione client-side (l'API rifà la stessa: PNG, max 256 KB)
+    if (file.type !== 'image/png' || file.size > 256 * 1024) {
+      toast(t('settings.adv.logoInvalid'))
+      return
+    }
+    const reader = new FileReader()
+    reader.onload = () => setLogo(typeof reader.result === 'string' ? reader.result : null)
+    reader.readAsDataURL(file)
+  }
+
+  function onRemoveLogo() {
+    removeLogo.mutate(undefined, {
+      onSuccess: () => toast(t('settings.adv.logoRemoved'), t('settings.adv.logoRemovedMsg')),
+      onError: e => toast(t('common.error'), e instanceof ApiError ? e.message : errMsg(e, t('common.unexpected')), 'error')
+    })
+  }
 
   function submit() {
     const n = Number(days)
@@ -700,10 +732,22 @@ function AdvancedTab() {
       toast(t('settings.adv.missingTitle'), t('settings.adv.delimiterMsg'), 'error')
       return
     }
-    save.mutate({ loanDays: n, csvDelimiter: delimiter }, {
-      onSuccess: () => toast(t('settings.adv.savedToast'), t('settings.adv.savedMsg')),
-      onError: e => toast(t('common.error'), e instanceof ApiError ? e.message : errMsg(e, t('common.unexpected')), 'error')
-    })
+    save.mutate(
+      {
+        loanDays: n,
+        csvDelimiter: delimiter,
+        ...(appName.trim() ? { appName: appName.trim() } : {}),
+        ...(tagline.trim() ? { appTagline: tagline.trim() } : {}),
+        ...(logo ? { logo } : {})
+      },
+      {
+        onSuccess: () => {
+          setLogo(null)
+          toast(t('settings.adv.savedToast'), t('settings.adv.savedMsg'))
+        },
+        onError: e => toast(t('common.error'), e instanceof ApiError ? e.message : errMsg(e, t('common.unexpected')), 'error')
+      }
+    )
   }
 
   if (isPending) {
@@ -735,6 +779,53 @@ function AdvancedTab() {
         <Button disabled={save.isPending} onClick={submit}>
           {t('settings.adv.save')}
         </Button>
+
+        {/* AM13: identità dell'app (nome, slogan, logo PNG) — visibile nella sidebar */}
+        <div className="mt-6">
+          <Field label={t('settings.adv.appName')}>
+            <Input
+              value={appName}
+              onChange={e => setAppName(e.target.value)}
+              aria-label={t('settings.adv.appName')}
+            />
+          </Field>
+          <Field label={t('settings.adv.appTagline')}>
+            <Input
+              value={tagline}
+              onChange={e => setTagline(e.target.value)}
+              aria-label={t('settings.adv.appTagline')}
+            />
+          </Field>
+          <Field label={t('settings.adv.logo')} hint={t('settings.adv.logoHint')}>
+            <div className="flex flex-wrap items-center gap-3">
+              {data?.logo ? (
+                <img src={data.logo} alt="" className="h-10 w-10 shrink-0 rounded-[9px] object-cover" />
+              ) : (
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[9px] bg-primary text-white">
+                  <IconLibrary />
+                </div>
+              )}
+              <div className="flex flex-wrap gap-1.5">
+                <Button variant="outline" size="sm" onClick={() => logoRef.current?.click()}>
+                  {t('settings.adv.logoSelect')}
+                </Button>
+                {data?.logo && (
+                  <Button variant="ghost" size="sm" disabled={removeLogo.isPending} onClick={onRemoveLogo}>
+                    {t('settings.adv.logoRemove')}
+                  </Button>
+                )}
+              </div>
+              <input
+                ref={logoRef}
+                type="file"
+                accept="image/png"
+                className="hidden"
+                aria-label={t('settings.adv.logoSelect')}
+                onChange={onLogoFile}
+              />
+            </div>
+          </Field>
+        </div>
       </div>
     </div>
   )

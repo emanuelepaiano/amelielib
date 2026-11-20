@@ -705,6 +705,27 @@ Nota di contesto: `Book.genre` esiste già (entità, DTO, colonna e campo form i
 
 **Dipendenze**: FE11. **Stima**: 1 sessione (effettiva: 1).
 
+### AM13 — Identità dell'app: nome, slogan e logo configurabili (fuori roadmap, richiesta in S61)
+
+**Obiettivo**: dopo il login la sidebar mostra sotto il logo un **nome** e una **slogan** dell'app, configurabili in Impostazioni → Avanzate (default `Amelielib` / `la libreria di amelie`), e dà la possibilità di **cambiare il logo con una PNG**. Il nome `spring-controller` residuo nel `frontend/package.json` viene rinominato in `amelilib-frontend`.
+
+**Decisioni di design (S61)**:
+- I brand restano nelle impostazioni avanzate (`data/amelilib-advanced.json`, fuori dal DB di business): `appName`/`appTagline` (assenti nel PUT → invariati; validati dal service: non vuoti, max 100/200 caratteri) e `logo` (data URL **PNG** solo, max 256 KB dopo il decoding — stesso limite dell'avatar AV1).
+- **`GET /api/brand`** (tutti i ruoli autenticati, NON `/api/admin/**`) restituisce `{name, tagline, logo}` con i default applicati server-side: la sidebar lo usa dopo il login (l'endpoint richiede autenticazione, quindi la schermata di login resta con l'identità i18n di sempre).
+- **`DELETE /api/admin/advanced/logo`** (solo ADMIN) rimuove il logo (204 idempotente, come `DELETE /api/auth/avatar`); gli altri campi restano invariati.
+- Frontend: `useBrand()` (query `['brand']`) nella sidebar (logo `<img>` se configurato, altrimenti icona predefinita; nome/slogan con fallback `Amelielib`/`la libreria di amelie` durante il caricamento); tab Avanzate: campi Nome app/Slogan + upload PNG (validazione client PNG + 256 KB) + tasto Rimuovi logo; `useSaveAdvanced`/`useRemoveLogo` invalidano anche la query `['brand']`. Le chiavi i18n `common.brand`/`common.brandTagline` sono rimosse (sostituite dai dati dinamici); +9 chiavi `settings.adv.*` per le 10 lingue (398 chiavi/dizionario).
+
+- [x] **TAM13.1**: backend — `AdvancedSettingsService` (`appName`/`appTagline`/`logo`/`removeLogo`/`brand()`, default `Amelielib`/`la libreria di amelie`, `MAX_LOGO_BYTES` 256 KB, `isValidLogo`), DTO `AdvancedSettingsRequest`/`Response` + `BrandResponse`, `BrandController` (`GET /api/brand`), `AdvancedController` (`DELETE /api/admin/advanced/logo`), spec springdoc aggiornata ✅ S61
+- [x] **TAM13.2**: test — `AdvancedSettingsServiceTest` (+7: brand default, round-trip, preservazione, validazioni nome/slogan/logo, removeLogo) + `BrandApiIntegrationTest` (+4: 401 senza token, 200 default, 200 per OPERATOR, rimozione logo idempotente) + `AdvancedApiIntegrationTest` (+1: logo non valido 400; assert brand nei default) ✅ S61
+- [x] **TAM13.3**: frontend — sidebar brand dinamico, `use-brand.ts`/`useRemoveLogo`, tab Avanzate (nome/slogan/logo PNG + rimozione), i18n 10 lingue, `frontend/package.json` → `amelilib-frontend`, tipi rigenerati da `/v3/api-docs` (istanza temporanea :8090 in-memory), test (+7: sidebar brand ×2, Avanzate ×5) + doc README/AGENTS/MILESTONES/PROGRESS ✅ S61
+
+**Criteri di accettazione**
+- [x] Sidebar mostra `Amelielib` / `la libreria di amelie` di default e riflette nome/slogan/logo salvati in Impostazioni → Avanzate (tutti i ruoli); upload PNG max 256 KB con rimozione; logo non PNG/oversize → 400; `mvn verify` **315 test** verdi (gate JaCoCo OK), `npm test` **146/146** + build verdi (S61)
+
+> **Milestone AM13: CHIUSA** (S61, 2026-11-20: `appName`/`appTagline`/`logo` in `GET/PUT /api/admin/advanced` (default `Amelielib` / `la libreria di amelie`; logo data URL PNG max 256 KB), `DELETE /api/admin/advanced/logo`, `GET /api/brand` (tutti i ruoli autenticati); sidebar con logo/nome/slogan dinamici, tab Avanzate con nome/slogan + upload/rimozione logo PNG, i18n 10 lingue (398 chiavi/dizionario), `name` in `frontend/package.json` → `amelilib-frontend`; `mvn verify` **315 test** verdi + `npm test` **146/146** + build verdi; branch `features/implementazione_am13`).
+
+**Dipendenze**: AM4 (impostazioni avanzate), AV1 (pattern data URL). **Stima**: 1 sessione (effettiva: 1).
+
 ---
 
 ## Piano operativo
@@ -743,6 +764,7 @@ Nota di contesto: `Book.genre` esiste già (entità, DTO, colonna e campo form i
 | AM12 Separatore CSV (avanzate) ✅ | — | 1 sessione | `csvDelimiter` via `/api/admin/advanced` (writer + parser) |
 | FE11 i18n nuove lingue (FR/ES/DE/ZH/JA/AR) ✅ | — | 1 sessione | 8 lingue UI (dizionari + selettore + date locale-aware), nessun cambio API |
 | FE12 i18n nuove lingue (RU/FA) ✅ | — | 1 sessione | 10 lingue UI, nessun cambio API |
+| AM13 Identità app (nome/slogan/logo) ✅ | — | 1 sessione | brand dinamico in sidebar + nome/slogan/logo PNG via avanzate |
 
 **Totale: 6-9 sessioni (M0–M5, chiuse) + 5 sessioni per la fase Frontend (S13–S17, completata) + ~8-9 sessioni per la fase v1.1 (FE6–FE10, pianificata in S18) → chiusura con tag `v1.1.0`.**
 
@@ -751,6 +773,8 @@ Nota di contesto: `Book.genre` esiste già (entità, DTO, colonna e campo form i
 **FE11 (fuori fase, richiesta in S59): CHIUSA (S59)** — i18n a 8 lingue (IT/EN/FR/ES/DE/中文/日本語/العربية), nessun cambio API, branch `features/implementazione_fe11`; layout RTL arabo non implementato (follow-up opzionale).
 
 **FE12 (fuori fase, richiesta in S60): CHIUSA (S60)** — i18n a 10 lingue (+ Русский/فارسی), nessun cambio API, branch `features/implementazione_fe12`; layout RTL arabo/persiano non implementato (follow-up opzionale).
+
+**AM13 (fuori fase, richiesta in S61): CHIUSA (S61)** — identità dell'app: nome/slogan configurabili in Impostazioni → Avanzate (default `Amelielib` / `la libreria di amelie`) mostrati sotto il logo nella sidebar dopo il login (`GET /api/brand`), logo personalizzabile con PNG (max 256 KB, `DELETE /api/admin/advanced/logo`), `name` in `frontend/package.json` → `amelilib-frontend`; backend 315 + frontend 146 test verdi; branch `features/implementazione_am13`.
 
 ### Regole operative
 - Una sessione = un massimo di 2 task; mai saltare milestone (le dipendenze sono reali: il test di M3 presuppone gli enum di M1).
