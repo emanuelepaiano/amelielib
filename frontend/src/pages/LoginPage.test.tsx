@@ -57,6 +57,31 @@ describe('LoginPage (FE9)', () => {
     expect(screen.getByRole('button', { name: 'Accedi' })).toBeInTheDocument()
   })
 
+  it('AM14: RENDER il logo personalizzato e il nome configurati (GET /api/brand pubblico)', async () => {
+    const logo = 'data:image/png;base64,AAAABBBB'
+    mockFetch(url =>
+      url === '/api/brand'
+        ? { status: 200, body: { name: 'Biblioteca Amalia', tagline: 'il mio catalogo', logo } }
+        : { status: 401, body: { message: 'n/a' } }
+    )
+    const { container } = renderLogin()
+    expect(await screen.findByText('Biblioteca Amalia')).toBeInTheDocument()
+    const img = container.querySelector('img')
+    expect(img).not.toBeNull()
+    expect(img).toHaveAttribute('src', logo)
+  })
+
+  it('AM14: SENZA logo configurato mostra l\'icona di default e il nome i18n', () => {
+    mockFetch(url =>
+      url === '/api/brand'
+        ? { status: 200, body: { name: 'Amelielib', tagline: 'la libreria di amelie', logo: null } }
+        : { status: 401, body: { message: 'n/a' } }
+    )
+    const { container } = renderLogin()
+    expect(container.querySelector('img')).toBeNull()
+    expect(screen.getByText('Amelielib')).toBeInTheDocument()
+  })
+
   it('AL SUCCESSO salva la sessione e va alla dashboard', async () => {
     mockFetch(() => ({
       status: 200,

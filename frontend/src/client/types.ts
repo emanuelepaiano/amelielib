@@ -578,7 +578,7 @@ export interface paths {
         };
         /**
          * Identità dell'app (nome, slogan, logo)
-         * @description AM13: `name` e `tagline` sono sempre valorizzati (default "Amelielib" / "la libreria di amelie" se non configurati in Impostazioni → Avanzate); `logo` è la data URL PNG personalizzata o null. Richiede autenticazione, visibile a entrambi i ruoli.
+         * @description AM13: `name` e `tagline` sono sempre valorizzati (default "Amelielib" / "la libreria di amelie" se non configurati in Impostazioni → Avanzate); `logo` è la data URL PNG personalizzata o null. AM14: endpoint pubblico (nessun token): usato dalla sidebar dopo il login e dalla schermata di login prima dell'autenticazione.
          */
         get: operations["get"];
         put?: never;
@@ -944,8 +944,8 @@ export interface components {
             pageNumber?: number;
             /** Format: int32 */
             pageSize?: number;
-            unpaged?: boolean;
             paged?: boolean;
+            unpaged?: boolean;
         };
         SortObject: {
             direction?: string;

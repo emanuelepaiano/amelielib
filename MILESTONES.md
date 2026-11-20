@@ -728,6 +728,28 @@ Nota di contesto: `Book.genre` esiste già (entità, DTO, colonna e campo form i
 
 ---
 
+### AM14 — Identità dell'app nella schermata di login (fuori roadmap, richiesta in S62)
+
+**Obiettivo**: il logo personalizzato e il nome dell'app configurati in Impostazioni → Avanzate (AM13) sono visibili anche nella **schermata di login**, prima di entrare nell'app.
+
+**Decisioni di design (S62)**:
+- **`GET /api/brand` diventa pubblico** (nessun token): il brand non contiene dati sensibili (nome/slogan/logo dell'app, già esposti nella sidebar) e la schermata di login li mostra prima dell'autenticazione. Whitelist `AuthFilter`: `/api/auth/login` + `/api/brand`.
+- Frontend: `LoginPage` usa l'hook esistente `useBrand()` (il wrapper `api()` allega `Authorization` solo se c'è una sessione): logo personalizzato come `<img>` (altrimenti icona predefinita) e titolo `brand.name` con fallback `t('login.title')` durante il caricamento/in caso di errore; il sottotitolo resta la stringa i18n "Accedi per continuare".
+- Nessun nuovo endpoint né cambio di schema: cambia solo la description di `GET /api/brand` nella spec springdoc (tipi frontend rigenerati).
+
+- [x] **TAM14.1**: backend — `AuthFilter` (whitelist `/api/brand`), `BrandController` javadoc/description springdoc aggiornati ✅ S62
+- [x] **TAM14.2**: test — `BrandApiIntegrationTest` (il test 401 senza token sostituito da `brandSenzaToken_200Pubblico`) ✅ S62
+- [x] **TAM14.3**: frontend — `LoginPage` con logo/nome dinamici, test (+2: logo custom, fallback icona di default) + doc README/AGENTS/MILESTONES/PROGRESS ✅ S62
+
+**Criteri di accettazione**
+- [x] Logo personalizzato (Impostazioni → Avanzate) e nome configurati visibili nella schermata di login prima dell'ingresso; `mvn test` **315 test** verdi, `npm test` **148/148** + build verdi (S62)
+
+> **Milestone AM14: CHIUSA** (S62, 2026-11-20: `GET /api/brand` pubblico (nessun token) — la schermata di login mostra il logo personalizzato (o icona di default) e il nome dell'app configurato; backend **315 test** + frontend **148 test** verdi, build verdi; branch `features/implementazione_am14`).
+
+**Dipendenze**: AM13 (identità dell'app). **Stima**: 1 sessione (effettiva: 1).
+
+---
+
 ## Piano operativo
 
 | Milestone | Defetti risolti | Stima | Gate (DoD) |
@@ -765,6 +787,7 @@ Nota di contesto: `Book.genre` esiste già (entità, DTO, colonna e campo form i
 | FE11 i18n nuove lingue (FR/ES/DE/ZH/JA/AR) ✅ | — | 1 sessione | 8 lingue UI (dizionari + selettore + date locale-aware), nessun cambio API |
 | FE12 i18n nuove lingue (RU/FA) ✅ | — | 1 sessione | 10 lingue UI, nessun cambio API |
 | AM13 Identità app (nome/slogan/logo) ✅ | — | 1 sessione | brand dinamico in sidebar + nome/slogan/logo PNG via avanzate |
+| AM14 Identità app in login ✅ | — | 1 sessione | logo/nome configurati visibili nella schermata di login (`GET /api/brand` pubblico) |
 
 **Totale: 6-9 sessioni (M0–M5, chiuse) + 5 sessioni per la fase Frontend (S13–S17, completata) + ~8-9 sessioni per la fase v1.1 (FE6–FE10, pianificata in S18) → chiusura con tag `v1.1.0`.**
 
@@ -775,6 +798,8 @@ Nota di contesto: `Book.genre` esiste già (entità, DTO, colonna e campo form i
 **FE12 (fuori fase, richiesta in S60): CHIUSA (S60)** — i18n a 10 lingue (+ Русский/فارسی), nessun cambio API, branch `features/implementazione_fe12`; layout RTL arabo/persiano non implementato (follow-up opzionale).
 
 **AM13 (fuori fase, richiesta in S61): CHIUSA (S61)** — identità dell'app: nome/slogan configurabili in Impostazioni → Avanzate (default `Amelielib` / `la libreria di amelie`) mostrati sotto il logo nella sidebar dopo il login (`GET /api/brand`), logo personalizzabile con PNG (max 256 KB, `DELETE /api/admin/advanced/logo`), `name` in `frontend/package.json` → `amelilib-frontend`; backend 315 + frontend 146 test verdi; branch `features/implementazione_am13`.
+
+**AM14 (fuori fase, richiesta in S62): CHIUSA (S62)** — identità dell'app nella schermata di login: `GET /api/brand` **pubblico** (nessun token, whitelist `AuthFilter`) e la schermata di login mostra il logo personalizzato (o icona di default) e il nome dell'app configurati in Impostazioni → Avanzate, anche prima dell'autenticazione; backend 315 + frontend 148 test verdi, build verdi; branch `features/implementazione_am14`.
 
 ### Regole operative
 - Una sessione = un massimo di 2 task; mai saltare milestone (le dipendenze sono reali: il test di M3 presuppone gli enum di M1).
