@@ -310,6 +310,8 @@
   "settings.db.restartWarning": "Le changement de base de données nécessite un redémarrage de l'application.",
   "settings.db.missingTitle": "Configuration incomplète",
   "settings.db.missingMsg": "Pour postgres/mysql, il faut un hôte, un nom de base de données, un nom d'utilisateur et un mot de passe (ou l'URL JDBC).",
+  "settings.adv.section.loansCsv": "Prêts et CSV",
+  "settings.adv.section.identity": "Identité de l'app",
   "settings.adv.loanDays": "Durée par défaut du prêt (jours)",
   "settings.adv.hint": "S'applique aux nouveaux prêts sans échéance explicite (défaut 14).",
   "settings.adv.csvDelimiter": "Séparateur de colonnes CSV",

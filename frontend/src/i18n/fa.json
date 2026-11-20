@@ -310,6 +310,8 @@
   "settings.db.restartWarning": "تغییر پایگاه داده نیاز به راه‌اندازی مجدد برنامه دارد.",
   "settings.db.missingTitle": "پیکربندی ناقص",
   "settings.db.missingMsg": "برای postgres/mysql باید نام میزبان، نام پایگاه داده، نام کاربری و رمز عبور (یا URL JDBC) را بدهید.",
+  "settings.adv.section.loansCsv": "قرض‌ها و CSV",
+  "settings.adv.section.identity": "هویت اپلیکیشن",
   "settings.adv.loanDays": "مدت پیش‌فرض قرض (روز)",
   "settings.adv.hint": "برای قرض‌های جدید بدون سقف مشخص اعمال می‌شود (پیش‌فرض 14).",
   "settings.adv.csvDelimiter": "جداکننده ستون‌های CSV",

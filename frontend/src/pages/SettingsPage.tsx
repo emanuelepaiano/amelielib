@@ -674,6 +674,8 @@ function DatabaseTab() {
  * export e import CSV.
  * AM13: + identità dell'app — nome, slogan e logo PNG (visualizzati nella
  * sidebar, `GET /api/brand`).
+ * UX: form riorganizzato in sezioni container ("Prestiti e CSV" e
+ * "Identità dell'app") con il tasto Salva unico in basso.
  */
 function AdvancedTab() {
   const { t } = useI18n()
@@ -756,75 +758,89 @@ function AdvancedTab() {
 
   return (
     <div className="px-[18px] py-5">
-      <div className="max-w-[320px]">
-        <Field label={t('settings.adv.loanDays')} hint={t('settings.adv.hint')}>
-          <Input
-            type="number"
-            min={1}
-            value={days}
-            onChange={e => setDays(e.target.value)}
-            aria-label={t('settings.adv.loanDays')}
-          />
-        </Field>
-        <Field label={t('settings.adv.csvDelimiter')} hint={t('settings.adv.csvDelimiterHint')}>
-          <Select
-            value={delimiter}
-            onChange={e => setDelimiter(e.target.value)}
-            aria-label={t('settings.adv.csvDelimiter')}
-          >
-            <option value=",">{t('settings.adv.delim.comma')}</option>
-            <option value=";">{t('settings.adv.delim.semicolon')}</option>
-          </Select>
-        </Field>
-        <Button disabled={save.isPending} onClick={submit}>
-          {t('settings.adv.save')}
-        </Button>
-
-        {/* AM13: identità dell'app (nome, slogan, logo PNG) — visibile nella sidebar */}
-        <div className="mt-6">
-          <Field label={t('settings.adv.appName')}>
-            <Input
-              value={appName}
-              onChange={e => setAppName(e.target.value)}
-              aria-label={t('settings.adv.appName')}
-            />
-          </Field>
-          <Field label={t('settings.adv.appTagline')}>
-            <Input
-              value={tagline}
-              onChange={e => setTagline(e.target.value)}
-              aria-label={t('settings.adv.appTagline')}
-            />
-          </Field>
-          <Field label={t('settings.adv.logo')} hint={t('settings.adv.logoHint')}>
-            <div className="flex flex-wrap items-center gap-3">
-              {data?.logo ? (
-                <img src={data.logo} alt="" className="h-10 w-10 shrink-0 rounded-[9px] object-cover" />
-              ) : (
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[9px] bg-primary text-white">
-                  <IconLibrary />
-                </div>
-              )}
-              <div className="flex flex-wrap gap-1.5">
-                <Button variant="outline" size="sm" onClick={() => logoRef.current?.click()}>
-                  {t('settings.adv.logoSelect')}
-                </Button>
-                {data?.logo && (
-                  <Button variant="ghost" size="sm" disabled={removeLogo.isPending} onClick={onRemoveLogo}>
-                    {t('settings.adv.logoRemove')}
-                  </Button>
-                )}
-              </div>
-              <input
-                ref={logoRef}
-                type="file"
-                accept="image/png"
-                className="hidden"
-                aria-label={t('settings.adv.logoSelect')}
-                onChange={onLogoFile}
+      {/* UX: form organizzato in sezioni container, con il tasto Salva unico in basso */}
+      <div className="max-w-[420px] space-y-4">
+        {/* Sezione: prestiti e CSV (durata predefinita + separatore colonne) */}
+        <section className="rounded-xl border border-line bg-background px-4 py-4">
+          <h3 className="text-[13px] font-semibold">{t('settings.adv.section.loansCsv')}</h3>
+          <div className="mt-3">
+            <Field label={t('settings.adv.loanDays')} hint={t('settings.adv.hint')}>
+              <Input
+                type="number"
+                min={1}
+                value={days}
+                onChange={e => setDays(e.target.value)}
+                aria-label={t('settings.adv.loanDays')}
               />
-            </div>
-          </Field>
+            </Field>
+            <Field label={t('settings.adv.csvDelimiter')} hint={t('settings.adv.csvDelimiterHint')}>
+              <Select
+                value={delimiter}
+                onChange={e => setDelimiter(e.target.value)}
+                aria-label={t('settings.adv.csvDelimiter')}
+              >
+                <option value=",">{t('settings.adv.delim.comma')}</option>
+                <option value=";">{t('settings.adv.delim.semicolon')}</option>
+              </Select>
+            </Field>
+          </div>
+        </section>
+
+        {/* AM13: sezione identità dell'app (nome, slogan, logo PNG) — visibile nella sidebar */}
+        <section className="rounded-xl border border-line bg-background px-4 py-4">
+          <h3 className="text-[13px] font-semibold">{t('settings.adv.section.identity')}</h3>
+          <div className="mt-3">
+            <Field label={t('settings.adv.appName')}>
+              <Input
+                value={appName}
+                onChange={e => setAppName(e.target.value)}
+                aria-label={t('settings.adv.appName')}
+              />
+            </Field>
+            <Field label={t('settings.adv.appTagline')}>
+              <Input
+                value={tagline}
+                onChange={e => setTagline(e.target.value)}
+                aria-label={t('settings.adv.appTagline')}
+              />
+            </Field>
+            <Field label={t('settings.adv.logo')} hint={t('settings.adv.logoHint')}>
+              <div className="flex flex-wrap items-center gap-3">
+                {data?.logo ? (
+                  <img src={data.logo} alt="" className="h-10 w-10 shrink-0 rounded-[9px] object-cover" />
+                ) : (
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[9px] bg-primary text-white">
+                    <IconLibrary />
+                  </div>
+                )}
+                <div className="flex flex-wrap gap-1.5">
+                  <Button variant="outline" size="sm" onClick={() => logoRef.current?.click()}>
+                    {t('settings.adv.logoSelect')}
+                  </Button>
+                  {data?.logo && (
+                    <Button variant="ghost" size="sm" disabled={removeLogo.isPending} onClick={onRemoveLogo}>
+                      {t('settings.adv.logoRemove')}
+                    </Button>
+                  )}
+                </div>
+                <input
+                  ref={logoRef}
+                  type="file"
+                  accept="image/png"
+                  className="hidden"
+                  aria-label={t('settings.adv.logoSelect')}
+                  onChange={onLogoFile}
+                />
+              </div>
+            </Field>
+          </div>
+        </section>
+
+        {/* Salva unico in fondo alla pagina: valida e invia tutti i campi */}
+        <div className="flex items-center gap-3">
+          <Button disabled={save.isPending} onClick={submit}>
+            {t('settings.adv.save')}
+          </Button>
         </div>
       </div>
     </div>
