@@ -239,7 +239,13 @@ describe('SettingsPage (AM4, TAM4.3: tab Database e Avanzate)', () => {
       expect(calls.some(c => c.url === '/api/admin/advanced' && c.init?.method === 'PUT')).toBe(true)
     })
     const body = JSON.parse(calls.find(c => c.init?.method === 'PUT')!.init!.body as string)
-    expect(body).toEqual({ loanDays: 21, csvDelimiter: ',' })
+    // AM13: il body include anche nome/slogan (i default mostrati nei campi)
+    expect(body).toEqual({
+      loanDays: 21,
+      csvDelimiter: ',',
+      appName: 'Amelielib',
+      appTagline: 'la libreria di amelie'
+    })
     expect(await screen.findByText('Impostazioni avanzate aggiornate')).toBeInTheDocument()
   })
 
@@ -273,8 +279,133 @@ describe('SettingsPage (AM4, TAM4.3: tab Database e Avanzate)', () => {
       expect(calls.some(c => c.url === '/api/admin/advanced' && c.init?.method === 'PUT')).toBe(true)
     })
     const body = JSON.parse(calls.find(c => c.init?.method === 'PUT')!.init!.body as string)
-    expect(body).toEqual({ loanDays: 14, csvDelimiter: ';' })
+    expect(body).toEqual({
+      loanDays: 14,
+      csvDelimiter: ';',
+      appName: 'Amelielib',
+      appTagline: 'la libreria di amelie'
+    })
     expect(await screen.findByText('Impostazioni avanzate aggiornate')).toBeInTheDocument()
+  })
+})
+
+/** AM13: handler per la tab Avanzate con identità app (nome/slogan/logo). */
+function advancedHandler(
+  brand?: { appName: string; appTagline: string; logo: string | null }
+) {
+  return (url: string, init?: RequestInit) => {
+    if (url === '/api/admin/advanced' && init?.method !== 'PUT') {
+      return {
+        status: 200,
+        body: {
+          loanDays: 14,
+          csvDelimiter: ',',
+          appName: brand?.appName ?? 'Amelielib',
+          appTagline: brand?.appTagline ?? 'la libreria di amelie',
+          logo: brand?.logo ?? null
+        }
+      }
+    }
+    if (url === '/api/admin/advanced' && init?.method === 'PUT') {
+      return { status: 200, body: JSON.parse(init.body as string) }
+    }
+    if (url === '/api/admin/advanced/logo' && init?.method === 'DELETE') {
+      return { status: 204 }
+    }
+    return undefined
+  }
+}
+
+/** Stub FileReader deterministico (stesso pattern del test avatar AV1). */
+function stubFileReader(result: string) {
+  vi.stubGlobal(
+    'FileReader',
+    class {
+      onload: (() => void) | null = null
+      result: unknown = result
+      readAsDataURL = vi.fn(() => setTimeout(() => this.onload?.(), 0))
+    }
+  )
+}
+
+describe('SettingsPage (AM13: tab Avanzate — identità app)', () => {
+  it('RENDER i campi nome/slogan e il selettore logo PNG (senza logo configurato)', async () => {
+    mockFetch(settingsHandler(advancedHandler()))
+    renderSettings()
+
+    fireEvent.click(await screen.findByText('Avanzate'))
+
+    const name = (await screen.findByLabelText('Nome app')) as HTMLInputElement
+    const tagline = screen.getByLabelText('Slogan') as HTMLInputElement
+    expect(name.value).toBe('Amelielib')
+    expect(tagline.value).toBe('la libreria di amelie')
+    expect(screen.getByText('Scegli PNG')).toBeInTheDocument()
+    expect(screen.queryByText('Rimuovi logo')).not.toBeInTheDocument()
+  })
+
+  it('SALVA nome e slogan configurati (PUT /api/admin/advanced con appName/appTagline)', async () => {
+    const { calls } = mockFetch(settingsHandler(advancedHandler()))
+    renderSettings()
+
+    fireEvent.click(await screen.findByText('Avanzate'))
+    fireEvent.change(await screen.findByLabelText('Nome app'), { target: { value: 'Biblioteca Amalia' } })
+    fireEvent.change(screen.getByLabelText('Slogan'), { target: { value: 'il mio catalogo' } })
+    fireEvent.click(screen.getByText('Salva'))
+
+    await waitFor(() => {
+      expect(calls.some(c => c.url === '/api/admin/advanced' && c.init?.method === 'PUT')).toBe(true)
+    })
+    const body = JSON.parse(calls.find(c => c.init?.method === 'PUT')!.init!.body as string)
+    expect(body.appName).toBe('Biblioteca Amalia')
+    expect(body.appTagline).toBe('il mio catalogo')
+    expect(await screen.findByText('Impostazioni avanzate aggiornate')).toBeInTheDocument()
+  })
+
+  it('SALVA un logo PNG (upload → data URL nel PUT /api/admin/advanced)', async () => {
+    stubFileReader('data:image/png;base64,AAAABBBB')
+    const { calls } = mockFetch(settingsHandler(advancedHandler()))
+    renderSettings()
+
+    fireEvent.click(await screen.findByText('Avanzate'))
+    // l'input file è nascosto (display:none) → include gli elementi hidden
+    const input = (await screen.findByLabelText('Scegli PNG', { ignore: 'none' })) as HTMLInputElement
+    const file = new File([new Uint8Array([1, 2, 3])], 'logo.png', { type: 'image/png' })
+    fireEvent.change(input, { target: { files: [file] } })
+
+    // aspetta il fire dell'onload del FileReader stubbato (data URL in state)
+    await new Promise(resolve => setTimeout(resolve, 10))
+    fireEvent.click(screen.getByText('Salva'))
+
+    await waitFor(() => {
+      expect(calls.some(c => c.url === '/api/admin/advanced' && c.init?.method === 'PUT')).toBe(true)
+    })
+    const body = JSON.parse(calls.find(c => c.init?.method === 'PUT')!.init!.body as string)
+    expect(body.logo).toBe('data:image/png;base64,AAAABBBB')
+  })
+
+  it('RIFIUTA un file che non è PNG (toast di errore, nessun upload)', async () => {
+    mockFetch(settingsHandler(advancedHandler()))
+    renderSettings()
+
+    fireEvent.click(await screen.findByText('Avanzate'))
+    // l'input file è nascosto (display:none) → include gli elementi hidden
+    const input = (await screen.findByLabelText('Scegli PNG', { ignore: 'none' })) as HTMLInputElement
+    const file = new File([new Uint8Array([1, 2, 3])], 'logo.jpg', { type: 'image/jpeg' })
+    fireEvent.change(input, { target: { files: [file] } })
+
+    expect(await screen.findByText('Logo non valido: immagine PNG richiesta, massimo 256 KB')).toBeInTheDocument()
+  })
+
+  it('RIMUOVE un logo configurato (DELETE /api/admin/advanced/logo, toast di successo)', async () => {
+    const logo = 'data:image/png;base64,AAAABBBB'
+    mockFetch(settingsHandler(advancedHandler({ appName: 'Biblioteca', appTagline: 'la mia', logo })))
+    renderSettings()
+
+    fireEvent.click(await screen.findByText('Avanzate'))
+    // il pulsante "Rimuovi logo" esiste solo se c'è un logo configurato
+    fireEvent.click(await screen.findByText('Rimuovi logo'))
+
+    expect(await screen.findByText('Logo rimosso')).toBeInTheDocument()
   })
 })
 

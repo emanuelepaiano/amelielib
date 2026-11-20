@@ -44,13 +44,29 @@ export function useSaveDbSettings() {
   })
 }
 
-/** PUT /api/admin/advanced — salva le impostazioni avanzate. */
+/** PUT /api/admin/advanced — salva le impostazioni avanzate (inclusi brand AM13). */
 export function useSaveAdvanced() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (req: AdvancedReq) =>
       api<Advanced>('/api/admin/advanced', { method: 'PUT', body: JSON.stringify(req) }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['advanced-settings'] })
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['advanced-settings'] })
+      // AM13: il brand della sidebar viene da /api/brand (stesso store di settings)
+      qc.invalidateQueries({ queryKey: ['brand'] })
+    }
+  })
+}
+
+/** AM13: DELETE /api/admin/advanced/logo — rimuove il logo personalizzato. */
+export function useRemoveLogo() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => api<void>('/api/admin/advanced/logo', { method: 'DELETE' }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['advanced-settings'] })
+      qc.invalidateQueries({ queryKey: ['brand'] })
+    }
   })
 }
 

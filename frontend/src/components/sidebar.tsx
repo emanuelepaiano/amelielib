@@ -8,6 +8,7 @@ import { useMembersTotal } from '../hooks/use-members'
 import { useLoansTotal } from '../hooks/use-loans'
 import { useLogout } from '../hooks/use-auth'
 import { useMe } from '../hooks/use-me'
+import { useBrand } from '../hooks/use-brand'
 import { Avatar } from './avatar'
 import { Button } from './ui/button'
 import { IconBook, IconDashboard, IconLibrary, IconMapPin, IconRepeat, IconSettings, IconUser, IconUsers } from './icons'
@@ -66,6 +67,7 @@ export function Sidebar() {
   const logout = useLogout()
   const navigate = useNavigate()
   const { data: me } = useMe() // AV1: avatar dell'utente corrente
+  const { data: brand } = useBrand() // AM13: nome/slogan/logo dall'identità dell'app
   const counts: Record<string, number | undefined> = {
     '/libri': books.data?.totalElements,
     '/iscritti': members.data?.totalElements,
@@ -83,13 +85,23 @@ export function Sidebar() {
 
   return (
     <aside className="hidden flex-col border-r border-line bg-card mob:flex">
+      {/* AM13: logo/nome/slogan dall'identità dell'app (GET /api/brand,
+          configurabili in Impostazioni → Avanzate; default Amelielib). */}
       <div className="flex items-center gap-2.5 border-b border-line px-4 py-[18px] mob:justify-center mob:px-2 mob:py-3.5 side:px-4 side:py-[18px]">
-        <div className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[9px] bg-primary text-white">
-          <IconLibrary />
-        </div>
+        {brand?.logo ? (
+          <img
+            src={brand.logo}
+            alt=""
+            className="h-[34px] w-[34px] shrink-0 rounded-[9px] object-cover"
+          />
+        ) : (
+          <div className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[9px] bg-primary text-white">
+            <IconLibrary />
+          </div>
+        )}
         <div className="hidden side:block">
-          <div className="text-[15px] font-bold">{t('common.brand')}</div>
-          <div className="text-[11.5px] text-muted">{t('common.brandTagline')}</div>
+          <div className="truncate text-[15px] font-bold">{brand?.name ?? 'Amelielib'}</div>
+          <div className="truncate text-[11.5px] text-muted">{brand?.tagline ?? 'la libreria di amelie'}</div>
         </div>
       </div>
 

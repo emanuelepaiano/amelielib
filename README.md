@@ -135,8 +135,15 @@ CRUD delle posizioni dei libri (scaffali/corridoi); disponibile a entrambi i ruo
 
 | Metodo | Path | Note |
 |---|---|---|
-| GET | `/api/admin/advanced` | impostazioni avanzate correnti: `loanDays` (durata predefinita del prestito in giorni, default 14), `csvDelimiter` (separatore di colonne dei CSV, default `,`) |
-| PUT | `/api/admin/advanced` | body `loanDays` (≥ 1) + `csvDelimiter` opzionale (carattere singolo, diverso da `"` e da spazi/a capo; assente → invariato); i nuovi valori sono attivi per i check-out **senza `dueDate` esplicita** e per l'export/import CSV; salvato in `data/amelilib-advanced.json` (fuori dal DB di business) |
+| GET | `/api/admin/advanced` | impostazioni avanzate correnti: `loanDays` (durata predefinita del prestito in giorni, default 14), `csvDelimiter` (separatore di colonne dei CSV, default `,`), `appName` (default `Amelielib`), `appTagline` (default `la libreria di amelie`), `logo` (data URL PNG o `null`) (AM13) |
+| PUT | `/api/admin/advanced` | body `loanDays` (≥ 1) + `csvDelimiter` opzionale (carattere singolo, diverso da `"` e da spazi/a capo; assente → invariato) + `appName`/`appTagline` opzionali (AM13: non vuoti, max 100/200 caratteri, assenti → invariati) + `logo` opzionale (AM13: data URL PNG, max 256 KB, assente → invariato, **400** se non valida); i nuovi valori sono attivi per i check-out **senza `dueDate` esplicita**, per l'export/import CSV e per la sidebar (AM13); salvato in `data/amelilib-advanced.json` (fuori dal DB di business) |
+| DELETE | `/api/admin/advanced/logo` | AM13: rimuove il logo personalizzato (torna al logo predefinito); 204 anche se già assente; gli altri campi restano invariati |
+
+### Identità dell'app (AM13, tutti i ruoli autenticati)
+
+| Metodo | Path | Note |
+|---|---|---|
+| GET | `/api/brand` | nome e slogan dell'app mostrati sotto il logo nella sidebar dopo il login — `name` (default `Amelielib`) e `tagline` (default `la libreria di amelie`), sempre valorizzati, + `logo` (data URL PNG personalizzata o `null` = logo predefinito). Configurabile in Impostazioni → Avanzate (solo Administrator) |
 
 ### Backup (AM5, solo Administrator)
 
@@ -225,7 +232,7 @@ Tutti gli errori hanno lo stesso corpo JSON:
 
 | Status | Causa |
 |---|---|
-| 400 | Validazione Bean (`Dati di richiesta non validi: campo (motivo)`); query param enum non valido (`Parametro status non valido: FOO`); regole di dominio (senza copie disponibili, iscritto inattivo, delete con prestiti in corso, doppio return); `sort` non valido (campo/direzione); guard ultimo Administrator: auto-retrogradazione o retrogradazione/delezione dell'unico ADMIN (AM2); impostazioni database invalide: `dbType` non valido o campi obbligatori mancanti per postgres/mysql (AM3) |
+| 400 | Validazione Bean (`Dati di richiesta non validi: campo (motivo)`); query param enum non valido (`Parametro status non valido: FOO`); regole di dominio (senza copie disponibili, iscritto inattivo, delete con prestiti in corso, doppio return); `sort` non valido (campo/direzione); guard ultimo Administrator: auto-retrogradazione o retrogradazione/delezione dell'unico ADMIN (AM2); impostazioni database invalide: `dbType` non valido o campi obbligatori mancanti per postgres/mysql (AM3); impostazioni avanzate: separatore CSV non valido, nome/slogan vuoti o oltre il limite, logo non PNG o oltre 256 KB (AM4/AM12/AM13) |
 | 401 | Non autenticato: token assente/invalido su un endpoint protetto, oppure credenziali errate al login (FE9), vecchia password errata nel cambio password (AM2) |
 | 403 | Ruolo insufficiente: endpoint `/api/admin/**` con un ruolo diverso da `ADMIN` (AM2) |
 | 404 | `Libro non trovato`, `Iscritto non trovato`, `Prestito non trovato`, `Utente non trovato` |
@@ -328,11 +335,16 @@ curl -X PUT localhost:8080/api/admin/settings -H "Authorization: Bearer <token>"
   -d '{"dbType":"postgres","host":"db.lab","port":5433,"name":"lib","username":"u1","password":"pw1"}'
 
 # Impostazioni avanzate (AM4, solo ADMIN): durata predefinita del prestito
-# + separatore CSV (AM12, opzionale: virgola di default)
+# + separatore CSV (AM12) + nome/slogan/logo dell'app (AM13, opzionali)
 curl 'localhost:8080/api/admin/advanced' -H "Authorization: Bearer <token>"
 curl -X PUT localhost:8080/api/admin/advanced -H "Authorization: Bearer <token>" \
   -H 'Content-Type: application/json' \
-  -d '{"loanDays":21,"csvDelimiter":";"}'
+  -d '{"loanDays":21,"csvDelimiter":";","appName":"Amelielib","appTagline":"la libreria di amelie"}'
+
+# Identità dell'app (AM13, tutti i ruoli autenticati): sidebar dopo il login
+curl 'localhost:8080/api/brand' -H "Authorization: Bearer <token>"
+# Rimuove il logo personalizzato (AM13, solo ADMIN)
+curl -X DELETE localhost:8080/api/admin/advanced/logo -H "Authorization: Bearer <token>"
 
 # Backup (AM5, solo ADMIN): esporta tutti i dati in un file JSON
 curl 'localhost:8080/api/admin/backup/export' -H "Authorization: Bearer <token>" -o backup.json
@@ -354,7 +366,7 @@ curl -X POST localhost:8080/api/import/books -H "Authorization: Bearer <token>" 
 ## Test
 
 ```bash
-mvn test        # 300 test: unit (Mockito), slice (@DataJpaTest), integrazione (@SpringBootTest + MockMvc)
+mvn test        # 315 test: unit (Mockito), slice (@DataJpaTest), integrazione (@SpringBootTest + MockMvc)
 mvn verify      # aggiunge il report JaCoCo e il check ≥ 80% line coverage sui service
 ```
 
@@ -362,7 +374,7 @@ Report di copertura: `target/site/jacoco/index.html`.
 
 ## Frontend (SPA)
 
-SPA in `frontend/` che consuma l'API: Dashboard, Libri, Iscritti, Prestiti, Posizioni (AM7) — CRUD con filtri e paginazione, ricerca in tutte le tabelle (per i prestiti via `GET /api/loans?q=`), **ordinamento per colonna** (click sull'intestazione: ciclo asc → desc → nessuno, eseguito lato API via `sort`), colonna **Copie** (`disponibili/totale`) con campo `copies` nel form libro (FE7), colonna/filtro **Lingua** (FE8), colonna **Posizione** e combobox posizione nel form libro (AM7), pagina **Posizioni** (CRUD scaffoldali/corridoi, AM7), pulsante **Localizza** sulla riga del prestito con popover della posizione del libro (AM8), **scorciatoie dashboard** — le card e i pannelli della Dashboard navigano alla tabella corrispondente con il filtro già impostato (es. "Disponibili" → `/libri?status=AVAILABLE`; i filtri `status`/`overdue` di Libri/Prestiti sono letti e aggiornati nell'URL, condivisibili) (AM9), **righe per pagina configurabili** — selettore (5/10/25/50) nella barra di paginazione di ogni tabella, scelta condivisa e ricordata tra le sessioni, flussi check-out/return, selettori con ricerca (combobox) nella modale "Nuovo prestito" (solo libri con copie disponibili), evidenziazione overdue, tema chiaro/scuro. **FE9**: schermata di **login** (utente di default `admin`/`admin`) con token persistito in `localStorage`; senza sessione attiva l'app riporta a `#/login`, un 401 dalla API fa lo stesso; pulsante **Esci** nel footer della sidebar. **FE10**: UI **multilingua** con selettore nella topbar (vedi sotto). **FE11**: estesa a **8 lingue** — IT/EN/FR/ES/DE/中文/日本語/العربية — con date formattate per locale. **FE12**: estesa a **10 lingue** — aggiunte Русский e فارسی (persiano) — con date formattate per locale (il persiano usa il calendario gregoriano e la numerazione latina).
+SPA in `frontend/` che consuma l'API: Dashboard, Libri, Iscritti, Prestiti, Posizioni (AM7) — CRUD con filtri e paginazione, ricerca in tutte le tabelle (per i prestiti via `GET /api/loans?q=`), **ordinamento per colonna** (click sull'intestazione: ciclo asc → desc → nessuno, eseguito lato API via `sort`), colonna **Copie** (`disponibili/totale`) con campo `copies` nel form libro (FE7), colonna/filtro **Lingua** (FE8), colonna **Posizione** e combobox posizione nel form libro (AM7), pagina **Posizioni** (CRUD scaffoldali/corridoi, AM7), pulsante **Localizza** sulla riga del prestito con popover della posizione del libro (AM8), **scorciatoie dashboard** — le card e i pannelli della Dashboard navigano alla tabella corrispondente con il filtro già impostato (es. "Disponibili" → `/libri?status=AVAILABLE`; i filtri `status`/`overdue` di Libri/Prestiti sono letti e aggiornati nell'URL, condivisibili) (AM9), **righe per pagina configurabili** — selettore (5/10/25/50) nella barra di paginazione di ogni tabella, scelta condivisa e ricordata tra le sessioni, flussi check-out/return, selettori con ricerca (combobox) nella modale "Nuovo prestito" (solo libri con copie disponibili), evidenziazione overdue, tema chiaro/scuro. **FE9**: schermata di **login** (utente di default `admin`/`admin`) con token persistito in `localStorage`; senza sessione attiva l'app riporta a `#/login`, un 401 dalla API fa lo stesso; pulsante **Esci** nel footer della sidebar. **FE10**: UI **multilingua** con selettore nella topbar (vedi sotto). **FE11**: estesa a **8 lingue** — IT/EN/FR/ES/DE/中文/日本語/العربية — con date formattate per locale. **FE12**: estesa a **10 lingue** — aggiunte Русский e فارسی (persiano) — con date formattate per locale (il persiano usa il calendario gregoriano e la numerazione latina). **AM13**: **identità dell'app** — la sidebar mostra sotto il logo il nome e lo slogan dell'app (`GET /api/brand`, default `Amelielib` / `la libreria di amelie`) e il logo personalizzato se configurato (PNG); in **Impostazioni → Avanzate** l'Administrator può cambiare nome, slogan e logo (upload PNG max 256 KB, rimozione con tasto dedicato).
 
 ### Sviluppo locale
 
@@ -380,7 +392,7 @@ Apri <http://localhost:5173>.
 
 ### Lingua dell'interfaccia (FE10/FE11/FE12, i18n)
 
-Tutte le stringhe per l'utente (sidebar, topbar, pagine, form, toast, stati vuoti, paginazione, schermata di login) sono esternalizzate in **10 dizionari JSON**: `frontend/src/i18n/it.json` (di riferimento), `en.json`, `fr.json`, `es.json`, `de.json`, `zh.json`, `ja.json`, `ar.json`, `ru.json`, `fa.json` — 391 chiavi ciascuno (la completezza degli altri dizionari è verificata dalla build, che li tipa sulle chiavi di `it.json`). Il modulo `frontend/src/i18n/index.tsx` espone il provider (`I18nProvider`) e l'hook `useI18n()` → `{ lang, setLang, t }`, dove `t(key, params?)` traduce la chiave (es. `t('loans.createdMsg', { title, name, date })`, interpolazione `{{…}}`).
+Tutte le stringhe per l'utente (sidebar, topbar, pagine, form, toast, stati vuoti, paginazione, schermata di login) sono esternalizzate in **10 dizionari JSON**: `frontend/src/i18n/it.json` (di riferimento), `en.json`, `fr.json`, `es.json`, `de.json`, `zh.json`, `ja.json`, `ar.json`, `ru.json`, `fa.json` — 398 chiavi ciascuno (la completezza degli altri dizionari è verificata dalla build, che li tipa sulle chiavi di `it.json`). Il modulo `frontend/src/i18n/index.tsx` espone il provider (`I18nProvider`) e l'hook `useI18n()` → `{ lang, setLang, t }`, dove `t(key, params?)` traduce la chiave (es. `t('loans.createdMsg', { title, name, date })`, interpolazione `{{…}}`).
 
 - **Selettore**: nella topbar, accanto al toggle del tema; le opzioni mostrano l'esonimo (Italiano / English / Français / Español / Deutsch / 中文 / 日本語 / العربية / Русский / فارسی).
 - **Default**: italiano; la scelta è persistita in `localStorage` (chiave `lib-lang`, validata sul set delle 10 lingue) e sopravvive al refresh.
