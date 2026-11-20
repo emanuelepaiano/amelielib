@@ -139,11 +139,11 @@ CRUD delle posizioni dei libri (scaffali/corridoi); disponibile a entrambi i ruo
 | PUT | `/api/admin/advanced` | body `loanDays` (≥ 1) + `csvDelimiter` opzionale (carattere singolo, diverso da `"` e da spazi/a capo; assente → invariato) + `appName`/`appTagline` opzionali (AM13: non vuoti, max 100/200 caratteri, assenti → invariati) + `logo` opzionale (AM13: data URL PNG, max 256 KB, assente → invariato, **400** se non valida); i nuovi valori sono attivi per i check-out **senza `dueDate` esplicita**, per l'export/import CSV e per la sidebar (AM13); salvato in `data/amelilib-advanced.json` (fuori dal DB di business) |
 | DELETE | `/api/admin/advanced/logo` | AM13: rimuove il logo personalizzato (torna al logo predefinito); 204 anche se già assente; gli altri campi restano invariati |
 
-### Identità dell'app (AM13, tutti i ruoli autenticati)
+### Identità dell'app (AM13/AM14, pubblico)
 
 | Metodo | Path | Note |
 |---|---|---|
-| GET | `/api/brand` | nome e slogan dell'app mostrati sotto il logo nella sidebar dopo il login — `name` (default `Amelielib`) e `tagline` (default `la libreria di amelie`), sempre valorizzati, + `logo` (data URL PNG personalizzata o `null` = logo predefinito). Configurabile in Impostazioni → Avanzate (solo Administrator) |
+| GET | `/api/brand` | **pubblico (nessun token, AM14)**: nome e slogan dell'app mostrati sotto il logo nella sidebar dopo il login e nella schermata di login prima dell'autenticazione — `name` (default `Amelielib`) e `tagline` (default `la libreria di amelie`), sempre valorizzati, + `logo` (data URL PNG personalizzata o `null` = logo predefinito). Configurabile in Impostazioni → Avanzate (solo Administrator) |
 
 ### Backup (AM5, solo Administrator)
 
@@ -180,7 +180,8 @@ separatore `;`). La SPA mostra i pulsanti **Esporta CSV** (tutte e 3 le pagine
 Libri/Iscritti/Prestiti) e **Importa CSV** (solo Libri e Iscritti) con download
 client-side e dialog di conferma con il conteggio delle righe.
 
-**Tutti i `/api/**` tranne `POST /api/auth/login` richiedono l'header**
+**Tutti i `/api/**` tranne `POST /api/auth/login` e `GET /api/brand` (AM14:
+identità dell'app mostrata anche nella schermata di login) richiedono l'header**
 `Authorization: Bearer <token>` — token assente o non valido → 401 JSON standard.
 Gli endpoint `/api/admin/**` richiedono il ruolo **`ADMIN`** — gli altri ruoli
 ricevono 403 JSON standard. Cambi di ruolo, reset password, disattivazione o
@@ -341,8 +342,8 @@ curl -X PUT localhost:8080/api/admin/advanced -H "Authorization: Bearer <token>"
   -H 'Content-Type: application/json' \
   -d '{"loanDays":21,"csvDelimiter":";","appName":"Amelielib","appTagline":"la libreria di amelie"}'
 
-# Identità dell'app (AM13, tutti i ruoli autenticati): sidebar dopo il login
-curl 'localhost:8080/api/brand' -H "Authorization: Bearer <token>"
+# Identità dell'app (AM13/AM14): endpoint pubblico (nessun token) — sidebar dopo il login + schermata di login
+curl 'localhost:8080/api/brand'
 # Rimuove il logo personalizzato (AM13, solo ADMIN)
 curl -X DELETE localhost:8080/api/admin/advanced/logo -H "Authorization: Bearer <token>"
 
@@ -374,7 +375,7 @@ Report di copertura: `target/site/jacoco/index.html`.
 
 ## Frontend (SPA)
 
-SPA in `frontend/` che consuma l'API: Dashboard, Libri, Iscritti, Prestiti, Posizioni (AM7) — CRUD con filtri e paginazione, ricerca in tutte le tabelle (per i prestiti via `GET /api/loans?q=`), **ordinamento per colonna** (click sull'intestazione: ciclo asc → desc → nessuno, eseguito lato API via `sort`), colonna **Copie** (`disponibili/totale`) con campo `copies` nel form libro (FE7), colonna/filtro **Lingua** (FE8), colonna **Posizione** e combobox posizione nel form libro (AM7), pagina **Posizioni** (CRUD scaffoldali/corridoi, AM7), pulsante **Localizza** sulla riga del prestito con popover della posizione del libro (AM8), **scorciatoie dashboard** — le card e i pannelli della Dashboard navigano alla tabella corrispondente con il filtro già impostato (es. "Disponibili" → `/libri?status=AVAILABLE`; i filtri `status`/`overdue` di Libri/Prestiti sono letti e aggiornati nell'URL, condivisibili) (AM9), **righe per pagina configurabili** — selettore (5/10/25/50) nella barra di paginazione di ogni tabella, scelta condivisa e ricordata tra le sessioni, flussi check-out/return, selettori con ricerca (combobox) nella modale "Nuovo prestito" (solo libri con copie disponibili), evidenziazione overdue, tema chiaro/scuro. **FE9**: schermata di **login** (utente di default `admin`/`admin`) con token persistito in `localStorage`; senza sessione attiva l'app riporta a `#/login`, un 401 dalla API fa lo stesso; pulsante **Esci** nel footer della sidebar. **FE10**: UI **multilingua** con selettore nella topbar (vedi sotto). **FE11**: estesa a **8 lingue** — IT/EN/FR/ES/DE/中文/日本語/العربية — con date formattate per locale. **FE12**: estesa a **10 lingue** — aggiunte Русский e فارسی (persiano) — con date formattate per locale (il persiano usa il calendario gregoriano e la numerazione latina). **AM13**: **identità dell'app** — la sidebar mostra sotto il logo il nome e lo slogan dell'app (`GET /api/brand`, default `Amelielib` / `la libreria di amelie`) e il logo personalizzato se configurato (PNG); in **Impostazioni → Avanzate** l'Administrator può cambiare nome, slogan e logo (upload PNG max 256 KB, rimozione con tasto dedicato).
+SPA in `frontend/` che consuma l'API: Dashboard, Libri, Iscritti, Prestiti, Posizioni (AM7) — CRUD con filtri e paginazione, ricerca in tutte le tabelle (per i prestiti via `GET /api/loans?q=`), **ordinamento per colonna** (click sull'intestazione: ciclo asc → desc → nessuno, eseguito lato API via `sort`), colonna **Copie** (`disponibili/totale`) con campo `copies` nel form libro (FE7), colonna/filtro **Lingua** (FE8), colonna **Posizione** e combobox posizione nel form libro (AM7), pagina **Posizioni** (CRUD scaffoldali/corridoi, AM7), pulsante **Localizza** sulla riga del prestito con popover della posizione del libro (AM8), **scorciatoie dashboard** — le card e i pannelli della Dashboard navigano alla tabella corrispondente con il filtro già impostato (es. "Disponibili" → `/libri?status=AVAILABLE`; i filtri `status`/`overdue` di Libri/Prestiti sono letti e aggiornati nell'URL, condivisibili) (AM9), **righe per pagina configurabili** — selettore (5/10/25/50) nella barra di paginazione di ogni tabella, scelta condivisa e ricordata tra le sessioni, flussi check-out/return, selettori con ricerca (combobox) nella modale "Nuovo prestito" (solo libri con copie disponibili), evidenziazione overdue, tema chiaro/scuro. **FE9**: schermata di **login** (utente di default `admin`/`admin`) con token persistito in `localStorage`; senza sessione attiva l'app riporta a `#/login`, un 401 dalla API fa lo stesso; pulsante **Esci** nel footer della sidebar. **FE10**: UI **multilingua** con selettore nella topbar (vedi sotto). **FE11**: estesa a **8 lingue** — IT/EN/FR/ES/DE/中文/日本語/العربية — con date formattate per locale. **FE12**: estesa a **10 lingue** — aggiunte Русский e فارسی (persiano) — con date formattate per locale (il persiano usa il calendario gregoriano e la numerazione latina). **AM13**: **identità dell'app** — la sidebar mostra sotto il logo il nome e lo slogan dell'app (`GET /api/brand`, default `Amelielib` / `la libreria di amelie`) e il logo personalizzato se configurato (PNG); in **Impostazioni → Avanzate** l'Administrator può cambiare nome, slogan e logo (upload PNG max 256 KB, rimozione con tasto dedicato). **AM14**: **identità dell'app in login** — `GET /api/brand` è **pubblico** (nessun token) e la schermata di login mostra, prima dell'ingresso, il logo personalizzato (o l'icona di default) e il nome dell'app configurato.
 
 ### Sviluppo locale
 
