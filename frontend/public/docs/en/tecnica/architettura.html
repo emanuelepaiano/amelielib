@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Architecture — Amelielib</title>
+<link rel="stylesheet" href="../../stile.css">
+</head>
+<body>
+<nav class="nav"><div class="inner">
+  <a href="../index.html">📚 Home</a>
+  <a href="../manuale/index.html">User manual</a>
+  <a href="index.html">Technical docs</a>
+  <a href="../../index.html">Italiano</a>
+</div></nav>
+<main>
+<header class="pagina">
+  <div class="crumb">Technical documentation</div>
+  <h1>Architecture</h1>
+</header>
+
+<h2>Stack</h2>
+<table>
+  <tr><th>Component</th><th>Version</th><th>Notes</th></tr>
+  <tr><td>Java</td><td>17</td><td>target and runtime</td></tr>
+  <tr><td>Spring Boot</td><td>3.2.5</td><td>web + data-jpa + validation + actuator</td></tr>
+  <tr><td>Database</td><td>H2 (default) · SQLite · PostgreSQL · MySQL</td><td>engine from <code>data/amelilib-settings.json</code> (written by <code>PUT /api/admin/settings</code>, read at startup), Spring profile or env vars — precedence env &gt; file &gt; profile. H2 file-based <code>jdbc:h2:file:./data/librarydb</code>; in-memory in tests. Hibernate dialect auto-detected, except SQLite (<code>hibernate-community-dialects</code>)</td></tr>
+  <tr><td>API documentation</td><td>springdoc-openapi 2.5.0</td><td>Swagger UI <code>/swagger-ui.html</code>, spec <code>/v3/api-docs</code> (single source of truth)</td></tr>
+  <tr><td>Tests</td><td>spring-boot-starter-test + JaCoCo</td><td>315 backend tests; gate ≥ 80% line coverage on the service layer</td></tr>
+  <tr><td>Build/Deploy</td><td>Maven · Docker</td><td>jar via spring-boot-maven-plugin; multi-stage Dockerfile + docker-compose.yml</td></tr>
+  <tr><td>Frontend</td><td>Vite 6 · React 18 · TS</td><td>SPA in <code>frontend/</code>; Tailwind + shadcn/ui; TanStack Query; typed client from <code>/v3/api-docs</code>; in-house i18n 10 languages (<code>src/i18n/</code>); Vitest + Testing Library; in production packaged inside the jar (<code>classpath:/static</code>)</td></tr>
+</table>
+<p><strong>Known absences</strong> (future options, not blocking): CI, PostgreSQL/Flyway (schema migrations), tests inside Docker.</p>
+
+<h2>Code structure</h2>
+<pre><code>src/main/java/com/example/library/
+├── LibraryApplication.java       # entry point
+├── model/                        # Book, Member, Loan, User (active), Location
+│                                 #   + enums BookStatus, LoanStatus, Role
+├── repository/                  # JpaRepository interfaces (+ JpaSpecificationExecutor for filters)
+├── service/                    # Book/Member/Loan/User, Location, AuthService,
+│                               #   PasswordHasher, SortSpec, DbSettingsService,
+│                               #   AdvancedSettingsService + LoanPeriodProvider,
+│                               #   BackupService (atomic export/import),
+│                               #   CsvService (atomic export/import) — @Transactional on writers
+├── config/                     # DataSeeder (admin seed), AuthFilter (/api/** protection + /api/admin/** guard),
+│                               #   DbSettingsEnvironmentPostProcessor (reads data/amelilib-settings.json at startup)
+├── dto/                        # request/response records (JPA entities never leave the controllers)
+├── exception/                  # ResourceNotFoundException, BusinessException, UnauthorizedException,
+│                               #   ForbiddenException, GlobalExceptionHandler (@RestControllerAdvice)
+└── controller/                 # @RestController classes with @Operation/@Tag for springdoc
+frontend/                      # Vite + React + TS SPA (Tailwind, TanStack Query, i18n 10 languages)
+src/main/resources/            # application.properties + application-{h2,sqlite,postgres,mysql}.properties
+src/test/java/com/example/library/   # service unit tests, repository slices, API integration
+Dockerfile · docker-compose.yml       # single-container deployment (healthcheck + volume)</code></pre>
+
+<h2>Request flow</h2>
+<pre><code>HTTP ──► AuthFilter (Bearer token + role, for /api/** and /api/admin/**)
+        ──► Controller (@RestController, DTO in/record out, springdoc)
+        ──► Service (domain rules, @Transactional on writers)
+        ──► Repository (JpaRepository / JpaSpecificationExecutor)
+        ──► DB (H2 file / SQLite / PostgreSQL / MySQL)</code></pre>
+<ul>
+  <li><strong>Controllers</strong>: no domain logic, only HTTP parsing/validation and delegation; never expose JPA entities.</li>
+  <li><strong>Services</strong>: domain rules + transactions. Examples: atomic check-out (book → <code>CHECKED_OUT</code> only if no copy is available), last-administrator guard, atomic imports.</li>
+  <li><strong>Repositories</strong>: Spring Data interfaces; dynamic filters (title/genre/status/…) go through <code>JpaSpecificationExecutor</code> with composed <code>Specifications</code>; sorting is validated by <code>SortSpec</code>.</li>
+</ul>
+
+<h2>Data model</h2>
+<table>
+  <tr><th>Entity</th><th>Key fields</th><th>Notes</th></tr>
+  <tr><td><code>Book</code></td><td>title, author, isbn, publishedDate, genre, language, copies, status, description, locationId</td><td><code>status</code> is the <code>BookStatus</code> enum (AVAILABLE, CHECKED_OUT); <code>copies</code> ≥ 1 (default 1); <code>description</code> max 4000; <code>locationId</code> nullable</td></tr>
+  <tr><td><code>Member</code></td><td>firstName, lastName, email, phone, street, zipCode, city, province, active, registrationDate</td><td>default <code>active=true</code>, <code>registrationDate</code>=today; home address optional</td></tr>
+  <tr><td><code>Loan</code></td><td>bookId, memberId, checkoutDate, dueDate, returnDate, status</td><td><code>status</code> is the <code>LoanStatus</code> enum (PENDING, RETURNED); <code>LoanResponse</code> enriched with <code>bookTitle</code>, <code>memberName</code>, <code>locationName</code>, <code>overdue</code></td></tr>
+  <tr><td><code>User</code></td><td>username, passwordHash, salt, role, active, avatar, createdAt</td><td><code>role</code> is the <code>Role</code> enum (ADMIN, OPERATOR); password never in clear text; <code>avatar</code> data URL or null</td></tr>
+  <tr><td><code>Location</code></td><td>name, corridor</td><td><code>display</code> = «Corridor A · Shelf 3»; delete guarded if books are placed there</td></tr>
+</table>
+
+<h2>Authentication and authorization</h2>
+<ul>
+  <li><strong>Login</strong> (<code>POST /api/auth/login</code>): <code>username</code>/<code>password</code> → token with <strong>12-hour TTL</strong>; the password is verified with <strong>SHA-256 + salt</strong> hash (<code>app_user</code> table); seed on first startup: <code>admin</code>/<code>admin</code> (<code>DataSeeder</code>).</li>
+  <li><strong>AuthFilter</strong> (<code>config/</code>): protects every <code>/api/**</code> except <code>POST /api/auth/login</code> and <code>GET /api/brand</code> (public, AM14). Header <code>Authorization: Bearer &lt;token&gt;</code>; missing/invalid → 401 standard JSON.</li>
+  <li><strong>Roles</strong>: <code>/api/admin/**</code> requires <code>ADMIN</code>, otherwise 403. The role is read from the user in the request (in memory), not re-presented on every call.</li>
+  <li><strong>Token invalidation</strong>: logout, password change (the other tokens), role change, password reset, deactivation or deletion of a user invalidate that user's in-memory tokens. Tokens live in memory: every JVM restart requires a new login.</li>
+  <li><strong>Last-administrator guard</strong>: demoting/deleting the only <code>ADMIN</code> and self-demotion → 400.</li>
+</ul>
+
+<h2 id="errori">Errors and HTTP codes</h2>
+<p>Every error has the same JSON body, emitted by a single <code>@RestControllerAdvice</code> (<code>GlobalExceptionHandler</code>):</p>
+<pre><code>{
+  "timestamp": "2026-11-14T12:00:00.000+00:00",
+  "status": 400,
+  "error": "Bad Request",
+  "message": "Request data not valid: title (title is required)"
+}</code></pre>
+<table>
+  <tr><th>Status</th><th>Typical cause</th></tr>
+  <tr><td>400</td><td>Bean validation; invalid enum in a query param; domain rules (no copies, inactive member, delete with loans, double return, import/backup with invalid row, invalid sort, last-ADMIN guard, invalid settings)</td></tr>
+  <tr><td>401</td><td>missing/invalid token on a protected endpoint; wrong credentials at login; deactivated user; wrong old password at password change</td></tr>
+  <tr><td>403</td><td>insufficient role on <code>/api/admin/**</code></td></tr>
+  <tr><td>404</td><td><code>Book/Member/Loan/User/Location not found</code></td></tr>
+  <tr><td>500</td><td>unexpected internal error</td></tr>
+</table>
+<p>Domain exceptions: <code>ResourceNotFoundException</code> (404), <code>BusinessException</code> (400), <code>UnauthorizedException</code> (401), <code>ForbiddenException</code> (403).</p>
+
+<h2>Configuration</h2>
+<p>Configuration files <strong>outside</strong> the business database, in the <code>library-data</code> volume:</p>
+<table>
+  <tr><th>File</th><th>Written by</th><th>Contains</th></tr>
+  <tr><td><code>data/amelilib-settings.json</code></td><td><code>PUT /api/admin/settings</code></td><td>DB engine (dbType/host/port/name/username/password/jdbcUrl)</td></tr>
+  <tr><td><code>data/amelilib-advanced.json</code></td><td><code>PUT /api/admin/advanced</code></td><td><code>loanDays</code>, <code>csvDelimiter</code>, <code>appName</code>, <code>appTagline</code>, <code>logo</code></td></tr>
+</table>
+<p>These files stay unchanged even after <code>POST /api/admin/reset</code>: the reset only touches business data.</p>
+
+<h2>Links</h2>
+<ul>
+  <li><a href="api.html">Full API reference</a></li>
+  <li><a href="database.html">Database and profiles</a></li>
+  <li><a href="frontend.html">Frontend (SPA)</a></li>
+  <li><a href="convenzioni.html">Development conventions</a></li>
+</ul>
+
+<footer class="fine">Technical documentation · <a href="index.html">← Index</a></footer>
+</main>
+</body>
+</html>

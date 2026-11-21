@@ -73,6 +73,20 @@ describe('Sidebar (AM13: brand dinamico da GET /api/brand)', () => {
   })
 })
 
+describe('Sidebar (UX2: voce Guida nella zona utente)', () => {
+  it('RENDER "Guida" nella zona utente, vicino a Profilo/Impostazioni e sopra Esci', async () => {
+    mockFetch({ name: 'Amelielib', tagline: 'la libreria di amelie', logo: null })
+    renderSidebar()
+
+    const guida = await screen.findByText('Guida')
+    const profilo = screen.getByText('Profilo')
+    const esci = screen.getByText('Esci')
+    // stessa zona utente: stesso container padre (la voce è un <a>, il testo è nel <span>)
+    expect(guida.parentElement?.parentElement).toBe(profilo.parentElement?.parentElement)
+    expect(guida.parentElement?.parentElement).toBe(esci.parentElement?.parentElement)
+  })
+})
+
 describe('Sidebar (UX: ESCI come voce di menù con icona)', () => {
   it('RENDER "Esci" nella zona utente, sotto Impostazioni', async () => {
     mockFetch({ name: 'Amelielib', tagline: 'la libreria di amelie', logo: null })

@@ -10,7 +10,7 @@ import { TITLES } from './sidebar'
 import { LanguageSelect } from './language-select'
 import { Avatar } from './avatar'
 import { Popover } from './ui/popover'
-import { IconLogout, IconMoon, IconSettings, IconSun, IconUser } from './icons'
+import { IconHelp, IconLogout, IconMoon, IconSettings, IconSun, IconUser } from './icons'
 
 /**
  * Topbar allineata al mockup: titolo pagina, selettore lingua (FE10), toggle tema.
@@ -81,6 +81,8 @@ export function Topbar() {
             {session?.role === 'ADMIN' && (
               <MenuRow icon={IconSettings} label={t('nav.settings')} onClick={() => go('/impostazioni')} />
             )}
+            {/* UX2: guida — documentazione del progetto, vicino a Profilo/Impostazioni */}
+            <MenuRow icon={IconHelp} label={t('nav.guide')} onClick={() => go('/guida')} />
             <div className="my-1 border-t border-line" />
             <MenuRow icon={IconLogout} label={t('common.logout')} onClick={onLogout} />
           </div>

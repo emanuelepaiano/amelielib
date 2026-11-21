@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Settings (administrator) — Amelielib</title>
+<link rel="stylesheet" href="../../stile.css">
+</head>
+<body>
+<nav class="nav"><div class="inner">
+  <a href="../index.html">📚 Home</a>
+  <a href="index.html">User manual</a>
+  <a href="../tecnica/index.html">Technical docs</a>
+  <a href="../../index.html">Italiano</a>
+</div></nav>
+<main>
+<header class="pagina">
+  <div class="crumb">User manual</div>
+  <h1>Settings (administrator only)</h1>
+  <p>The <strong>Settings</strong> section is visible only to users with the <strong>Administrator</strong> role. It is organized in tabs: <em>Users</em>, <em>Database</em>, <em>Advanced</em> and <em>Backup</em> (with the danger zone for the <em>reset</em>).</p>
+</header>
+
+<h2>Users tab</h2>
+<p>List of every account with username, role and status. You can:</p>
+<ul>
+  <li><strong>create</strong> a user (username, password, Administrator or Operator role);</li>
+  <li><strong>change</strong> a user's role;</li>
+  <li><strong>reset</strong> a user's password (for example if they forgot it: you pick the new one and give it to them);</li>
+  <li><strong>deactivate</strong> a user: from then on they cannot sign in, but their data stays;</li>
+  <li><strong>delete</strong> a user permanently.</li>
+</ul>
+
+<div class="danger"><strong>Last administrator guard:</strong> the app never allows itself to be left without an Administrator. If you try to <strong>demote or delete the only</strong> Administrator (or to demote yourself while you are the last one), the operation is <strong>refused</strong>: «the app must always have at least one administrator». Create another Administrator before modifying the current one.</div>
+
+<h2>Database tab</h2>
+<p>Here you view and change the <strong>database engine</strong> the app runs on. Options: <strong>H2</strong> (default, local file), <strong>SQLite</strong>, <strong>PostgreSQL</strong>, <strong>MySQL</strong>. For network databases (PostgreSQL/MySQL) you fill in: host, port, database name, username and password.</p>
+<ul>
+  <li>the <strong>current database</strong> is always visible in this tab;</li>
+  <li>after saving a new configuration, the new engine becomes active <strong>after a restart</strong> of the app: it is not a «hot» switch;</li>
+  <li>the data stays in the <strong>persistence volume</strong> (the <code>library-data</code> volume in Docker): it survives restarts and <code>docker compose down/up</code>.</li>
+</ul>
+
+<div class="warn"><strong>Changing the database engine ≠ migrating the data.</strong> The Database tab only changes <em>where</em> the app looks. To <em>move the data</em> from the old engine to the new one, use the <a href="#backup">Backup → change engine → Import</a> flow below.</div>
+
+<h2>Advanced tab</h2>
+<p>Settings that change the app's behavior without touching the data:</p>
+<table>
+  <tr><th>Setting</th><th>Default</th><th>Effect</th></tr>
+  <tr><td><strong>Default loan period</strong> (days)</td><td>14</td><td>default due date for new check-outs (explicit dates always win)</td></tr>
+  <tr><td><strong>CSV separator</strong></td><td>comma <code>,</code></td><td>separator used by <em>both</em> CSV import and export; useful with Italian Excel (<code>;</code>)</td></tr>
+  <tr><td><strong>App name</strong></td><td>Amelielib</td><td>shown in the sidebar after login and on the login screen (up to 100 characters)</td></tr>
+  <tr><td><strong>Slogan</strong></td><td>la libreria di amelie</td><td>shown under the name (up to 200 characters)</td></tr>
+  <tr><td><strong>Logo</strong></td><td>default logo</td><td>PNG image up to 256 KB, uploadable from a file; can be removed at any time</td></tr>
+</table>
+<p>Name/slogan/logo changes are visible to every user after saving (and on the login screen too, which reads them without an active session).</p>
+
+<h2>Backup tab <a id="backup"></a></h2>
+<p>The tool for <strong>full safety copies</strong> and <strong>migrations</strong>. It is different from CSV: the backup is a <strong>JSON file</strong> with <em>every</em> record — books, members, loans <em>and</em> users (with the password hashed, never in clear text).</p>
+
+<h3>Export (backup)</h3>
+<p>The <strong>«Export backup»</strong> button downloads a JSON file with the entire database content. Keep it in a safe place: it is your safety copy.</p>
+
+<h3>Import (restore / migration)</h3>
+<p>The <strong>«Import backup»</strong> button loads a JSON file. Here too the import is <strong>atomic</strong>: if even one row is invalid, nothing is imported and you see the per-row detail. Behavior:</p>
+<ul>
+  <li>books, members and loans are <strong>added</strong> (loan references are remapped to the new IDs) — never overwritten;</li>
+  <li><strong>users</strong> are identified by username: if one already exists (e.g. the default <code>admin</code> of the destination database) it is <strong>updated</strong> with the backup's data, role, status, avatar and password.</li>
+</ul>
+
+<h3>Engine migration flow</h3>
+<pre><code>1. Export the backup (Backup tab)
+2. Change the engine (Database tab → save)
+3. Restart the app
+4. Import the backup (Backup tab)</code></pre>
+
+<h2>Database reset (danger zone)</h2>
+<div class="danger"><strong>Warning, irreversible.</strong> The reset <strong>deletes all business data</strong> — loans, books, members and users — and recreates the <code>admin</code> user with password <code>admin</code> (immediately loggable). All active sessions are invalidated. The <em>settings</em> (database, loan period, name/slogan/logo, CSV separator) <strong>stay</strong> unchanged. The operation requires a <strong>double confirmation</strong> before it runs, precisely to avoid accidental clicks.</div>
+<p>Use it only if you want to start from scratch (after an import disaster, for a demo, to free a test instance). Before doing it, <strong>export a backup</strong> — it is the only way to recover.</p>
+
+<h2>Quick summary: what is what</h2>
+<table>
+  <tr><th>Tool</th><th>Covers</th><th>Who can use it</th><th>Effect</th></tr>
+  <tr><td>JSON backup</td><td>everything, including users</td><td>Administrator</td><td>full safety copies and migrations between databases</td></tr>
+  <tr><td>Books/members CSV</td><td>only books or only members</td><td>Administrator and Operator</td><td>seeding/adding, exchange with Excel</td></tr>
+  <tr><td>Reset</td><td>everything</td><td>Administrator</td><td>deletes business data, recreates <code>admin</code>/<code>admin</code></td></tr>
+</table>
+
+<footer class="fine">User manual · <a href="index.html">← Index</a> · <a href="../tecnica/index.html">See also: Technical docs →</a></footer>
+</main>
+</body>
+</html>

@@ -8,6 +8,7 @@ import { LocationsPage } from './pages/LocationsPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { ProfilePage } from './pages/ProfilePage'
+import { GuidePage } from './pages/GuidePage'
 import { LoginPage } from './pages/LoginPage'
 import { getSession } from './lib/auth'
 import { useToast } from './lib/toast'
@@ -65,6 +66,7 @@ export default function App() {
         <Route path="prestiti" element={<LoansPage />} />
         <Route path="posizioni" element={<LocationsPage />} />
         <Route path="profilo" element={<ProfilePage />} />
+        <Route path="guida" element={<GuidePage />} />
         <Route path="impostazioni" element={<RequireAdmin />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

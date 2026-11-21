@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Backend: tests and coverage — Amelielib</title>
+<link rel="stylesheet" href="../../stile.css">
+</head>
+<body>
+<nav class="nav"><div class="inner">
+  <a href="../index.html">📚 Home</a>
+  <a href="../manuale/index.html">User manual</a>
+  <a href="index.html">Technical docs</a>
+  <a href="../../index.html">Italiano</a>
+</div></nav>
+<main>
+<header class="pagina">
+  <div class="crumb">Technical documentation</div>
+  <h1>Backend: tests and coverage</h1>
+</header>
+
+<h2>The suite</h2>
+<p>The backend suite contains <strong>315 tests</strong>, organized in the three classic levels:</p>
+<table>
+  <tr><th>Kind</th><th>Tools</th><th>What it verifies</th></tr>
+  <tr><td><strong>Unit</strong></td><td>Mockito</td><td>domain rules of the services: atomic check-out, copies, last-ADMIN guard, atomic imports, validations, business exceptions</td></tr>
+  <tr><td><strong>Slice</strong></td><td><code>@DataJpaTest</code></td><td>repositories and queries (filters, <code>JpaSpecificationExecutor</code> specifications, sorting)</td></tr>
+  <tr><td><strong>Integration</strong></td><td><code>@SpringBootTest</code> + MockMvc</td><td>endpoints end-to-end: routing, validation, HTTP codes, JSON serialization, authentication and role guards</td></tr>
+</table>
+
+<h2>Running it</h2>
+<pre><code>mvn test    # runs the full suite
+mvn verify  # tests + JaCoCo report + coverage gate</code></pre>
+<p>Coverage report: <code>target/site/jacoco/index.html</code>.</p>
+
+<h2>JaCoCo gate</h2>
+<p>The gate enforces <strong>≥ 80% line coverage on the <code>service</code> packages</strong>: domain methods cannot grow without tests. A gate failure fails the build — it is part of the acceptance criteria of every milestone.</p>
+
+<h2>Authentication in tests</h2>
+<p>The default suite runs with <code>app.auth.enabled=false</code> in the test configuration (business tests are not obstructed by the filter). The tests specific to <strong>FE9</strong> (auth), <strong>AM2</strong> (roles) and the features that depend on the filter <em>enable the filter explicitly</em> to verify the real behavior (401/403, token invalidation, last-ADMIN guard).</p>
+
+<h2>End-of-task rule</h2>
+<div class="note">At the end of every backend task, verify that <code>mvn -DskipTests package</code> passes and, for tasks with domain logic, that <code>mvn verify</code> stays green (gate included). For frontend tasks: <code>npm test</code> + <code>npm run build</code> green.</div>
+
+<footer class="fine">Technical documentation · <a href="index.html">← Index</a> · <a href="deploy.html">Next: Docker deployment →</a></footer>
+</main>
+</body>
+</html>

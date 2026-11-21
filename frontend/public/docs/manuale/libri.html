@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Libri — Amelielib</title>
+<link rel="stylesheet" href="../stile.css">
+</head>
+<body>
+<nav class="nav"><div class="inner">
+  <a href="../index.html">📚 Home</a>
+  <a href="index.html">Manuale utente</a>
+  <a href="../tecnica/index.html">Documentazione tecnica</a>
+  <a href="../en/index.html">EN</a>
+</div></nav>
+<main>
+<header class="pagina">
+  <div class="crumb">Manuale utente</div>
+  <h1>Libri</h1>
+</header>
+
+<h2>L'elenco dei libri</h2>
+<p>La pagina <strong>Libri</strong> mostra il catalogo con una tabella: titolo, autore, ISBN, data di pubblicazione, genere, lingua, <strong>copie</strong> (disponibili/totale), stato, posizione e descrizione. In alto ci sono la casella di ricerca e i filtri; in basso la paginazione.</p>
+
+<h3>Ricerca e filtri</h3>
+<table>
+  <tr><th>Strumento</th><th>Cosa fa</th></tr>
+  <tr><td>Casella di ricerca</td><td>cerca per <strong>titolo</strong> (sottoset, senza distinzione maiuscole/minuscole) e anche nella <strong>descrizione</strong> del libro</td></tr>
+  <tr><td>Filtro <em>Stato</em></td><td>Disponibile / In prestito</td></tr>
+  <tr><td>Filtro <em>Lingua</em></td><td>la lingua del libro (es. «Italiano»), cerca per sottoset</td></tr>
+  <tr><td>Filtro <em>Genere</em></td><td>il genere (es. «Fantasy»), cerca per sottoset</td></tr>
+  <tr><td>Filtro <em>Posizione</em></td><td>una specifica <a href="posizioni.html">posizione</a> (scaffale/corridio)</td></tr>
+</table>
+<p>I filtri attivi restano visibili nell'indirizzo della pagina: puoi <strong>copiare l'URL</strong> e inviarlo a un collega perché veda esattamente la stessa vista.</p>
+
+<h3>Ordinamento</h3>
+<p>Clicca sull'intestazione di una colonna per ordinare: primo clic <em>crescente</em>, secondo <em>decrescente</em>, terzo torna all'ordine normale. Puoi ordinare per titolo, autore, data di pubblicazione, genere e stato.</p>
+
+<h2>Creare un libro</h2>
+<p>Con il pulsante <strong>«Nuovo libro»</strong> apri la modale di inserimento. I campi obbligatori sono pochi — tutto il resto lo è:</p>
+<table>
+  <tr><th>Campo</th><th>Obbligatorio</th><th>Note</th></tr>
+  <tr><td>Titolo</td><td>sì</td><td>il campo più importante</td></tr>
+  <tr><td>Autore</td><td>sì</td><td>—</td></tr>
+  <tr><td>ISBN</td><td>no</td><td>utilissimo per le ricerche e per gli import CSV</td></tr>
+  <tr><td>Data di pubblicazione</td><td>no</td><td>formato anno-mese-giorno (es. <code>1965-08-01</code>)</td></tr>
+  <tr><td>Genere</td><td>no</td><td>libero: «Fantasy», «Ragazzi», «Storia»…</td></tr>
+  <tr><td>Lingua</td><td>no</td><td>es. «Italiano», «Inglese»</td></tr>
+  <tr><td>Copie</td><td>no</td><td>quanti esemplari possiedi: di default <strong>1</strong>. Se il libro ha 3 copie, possono essere in prestito 3 volte in parallelo</td></tr>
+  <tr><td>Descrizione</td><td>no</td><td>riassunto o recensione, fino a 4000 caratteri; la ricerca in alto la include</td></tr>
+  <tr><td>Posizione</td><td>no</td><td>combinazione con le <a href="posizioni.html">posizioni</a> esistenti (es. «Corridoio A · Scaffale 3»); se la scegli, deve esistere già</td></tr>
+</table>
+
+<h2>Modificare ed eliminare</h2>
+<p>Ogni riga della tabella permette di <strong>modificare</strong> i campi del libro. L'<strong>eliminazione</strong> è possibile solo se il libro <strong>non ha mai avuto prestiti</strong>: se ne ha almeno uno (anche già restituito) l'eliminazione viene rifiutata, per non rompere lo storico dei prestiti. In quel caso il libro resta nell'elenco; puoi comunque modificarne stato, copia o posizione.</p>
+
+<h2>Copie e stato</h2>
+<p>La colonna <strong>Copie</strong> mostra sempre <em>disponibili/totale</em>:</p>
+<ul>
+  <li>un libro con 3 copie e 2 prestiti attivi mostra <code>1/3</code> e resta in stato <em>Disponibile</em>;</li>
+  <li>diventa <em>In prestito</em> solo quando <strong>nessuna copia</strong> è più disponibile;</li>
+  <li>ogni restituzione rende di nuovo disponibile una copia.</li>
+</ul>
+
+<h2>Export e import</h2>
+<p>In alto alla pagina ci sono i pulsanti <strong>Esporta CSV</strong> (scarica tutti i libri in un file <code>.csv</code>) e <strong>Importa CSV</strong> (importa un elenco da file, utile per popolare il catalogo partendo da Excel). Dettagli e regole in <a href="csv.html">Export e import CSV</a>.</p>
+
+<footer class="fine">Manuale utente · <a href="index.html">← Indice</a> · <a href="iscritti.html">Prossimo: Iscritti →</a></footer>
+</main>
+</body>
+</html>

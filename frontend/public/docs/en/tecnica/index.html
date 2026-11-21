@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Technical documentation — Amelielib</title>
+<link rel="stylesheet" href="../../stile.css">
+</head>
+<body>
+<nav class="nav"><div class="inner">
+  <a href="../index.html">📚 Home</a>
+  <a href="../manuale/index.html">User manual</a>
+  <a href="index.html">Technical docs</a>
+  <a href="../../index.html">Italiano</a>
+</div></nav>
+<main>
+<header class="pagina">
+  <div class="crumb">Technical documentation</div>
+  <h1>Technical documentation</h1>
+  <p>This section is for whoever <strong>develops</strong> Amelielib or <strong>administers</strong> it: architecture, API, database, frontend, tests, deployment and conventions. The canonical operational facts live in <a href="../../../AGENTS.md">AGENTS.md</a> and <a href="../../../README.md">README.md</a>; here we organize them and extend them with examples.</p>
+</header>
+
+<h2>Table of contents</h2>
+<ul class="indice">
+  <li><a href="architettura.html">Architecture</a> — stack, layers, request flow, data model, errors</li>
+  <li><a href="api.html">API reference</a> — every v2.1.0 endpoint with HTTP statuses</li>
+  <li><a href="database.html">Database and profiles</a> — engine selection, precedence, configuration files, migration</li>
+  <li><a href="frontend.html">Frontend (SPA)</a> — structure, routing, i18n 10 languages, generated types, tests</li>
+  <li><a href="test.html">Backend: tests and coverage</a> — test kinds, JaCoCo gate</li>
+  <li><a href="deploy.html">Docker deployment</a> — multi-stage Dockerfile, compose, persistence, healthcheck</li>
+  <li><a href="convenzioni.html">Development conventions</a> — golden rules, git flow, end-of-task checklist</li>
+</ul>
+
+<h2>Version summary</h2>
+<table>
+  <tr><th>Item</th><th>Value</th></tr>
+  <tr><td>Backend</td><td>Java 17 · Spring Boot 3.2.5 · Maven</td></tr>
+  <tr><td>Backend tests</td><td>315 tests, JaCoCo gate ≥ 80% line coverage on the service layer</td></tr>
+  <tr><td>Frontend</td><td>Vite 6 · React 18 · TypeScript · Tailwind · TanStack Query</td></tr>
+  <tr><td>Frontend tests</td><td>154 tests (Vitest + Testing Library)</td></tr>
+  <tr><td>API spec</td><td>springdoc-openapi 2.5.0 — <code>/v3/api-docs</code>, Swagger UI <code>/swagger-ui.html</code></td></tr>
+  <tr><td>Deployment</td><td>Docker multi-stage, single container, <code>library-data</code> volume</td></tr>
+</table>
+
+<h2>Quick commands</h2>
+<pre><code>mvn spring-boot:run        # local backend on :8080
+mvn test                   # backend suite (315 tests)
+mvn verify                 # tests + JaCoCo gate
+mvn -DskipTests package    # runnable jar target/amelilib-2.1.0.jar
+docker compose up --build  # API + SPA in container, health on /actuator/health
+
+cd frontend
+npm install && npm run dev # SPA on :5173 (proxy /api → :8080)</code></pre>
+
+<footer class="fine">Technical documentation · Amelielib v2.1.0</footer>
+</main>
+</body>
+</html>

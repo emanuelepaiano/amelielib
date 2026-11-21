@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Export e import CSV — Amelielib</title>
+<link rel="stylesheet" href="../stile.css">
+</head>
+<body>
+<nav class="nav"><div class="inner">
+  <a href="../index.html">📚 Home</a>
+  <a href="index.html">Manuale utente</a>
+  <a href="../tecnica/index.html">Documentazione tecnica</a>
+  <a href="../en/index.html">EN</a>
+</div></nav>
+<main>
+<header class="pagina">
+  <div class="crumb">Manuale utente</div>
+  <h1>Export e import CSV</h1>
+</header>
+
+<h2>Cosa puoi fare</h2>
+<p>Sulle pagine <strong>Libri</strong>, <strong>Iscritti</strong> e <strong>Prestiti</strong> trovi in alto una barra con i pulsanti CSV:</p>
+<table>
+  <tr><th>Pagina</th><th>Esporta CSV</th><th>Importa CSV</th></tr>
+  <tr><td>Libri</td><td>sì</td><td>sì</td></tr>
+  <tr><td>Iscritti</td><td>sì</td><td>sì</td></tr>
+  <tr><td>Prestiti</td><td>sì</td><td>no (lo storico si costruisce con check-out e restituzioni, non si importa da file)</td></tr>
+</table>
+
+<h2>Esportare</h2>
+<p>Con <strong>«Esporta CSV»</strong> scarichi un file <code>.csv</code> con <strong>tutte le righe</strong> dell'entità (non solo la pagina visualizzata), in <strong>UTF-8</strong> con BOM: gli accenti e le lettere accentate restano corretti anche aprendo il file con Excel. Il file si chiama con la data di oggi, es. <code>books-2026-11-20.csv</code>.</p>
+
+<h2>Importare: la regola d'oro è che è atomico</h2>
+<p>Con <strong>«Importa CSV»</strong> apri un file: prima di importare, l'app ti mostra un <strong>dialogo di conferma con il conteggio delle righe</strong>. Poi:</p>
+<ul>
+  <li>se <strong>tutte</strong> le righe sono valide → vengono importate;</li>
+  <li>se anche <strong>una sola</strong> riga è invalida → <strong>non importa nulla</strong> e l'app ti dice <strong>quale riga</strong> ha il problema e perché («Riga N: motivo»). Correggi il file e riprova.</li>
+</ul>
+<p>Questo comportamento «tutto o niente» evita di ritrovarsi metà catalogo corrotto.</p>
+
+<h2>Regole del file CSV</h2>
+<ul>
+  <li>la <strong>prima riga è l'intestazione</strong> con i nomi delle colonne (canonici in inglese: <code>title</code>, <code>author</code>, <code>isbn</code>, … — non vengono tradotti, così un file esportato da Amelielib si può riimportare in qualsiasi lingua dell'interfaccia);</li>
+  <li>le <strong>colonne extra</strong> (es. un <code>id</code>) vengono ignorate;</li>
+  <li>le <strong>date</strong> vanno in formato <code>aaaa-mm-gg</code> (ISO-8601);</li>
+  <li><strong>Libri</strong>: <code>title</code> e <code>author</code> obbligatori; <code>copies</code> intero ≥ 1 (vuoto → 1); <code>status</code> disponibile/in prestito/restituito (vuoto → disponibile); <code>description</code> max 4000 caratteri; <code>location</code> deve essere il <strong>nome esatto</strong> di una posizione esistente (es. «Corridoio A · Scaffale 3») — se non esiste, la riga è in errore;</li>
+  <li><strong>Iscritti</strong>: <code>firstName</code>, <code>lastName</code> e <code>email</code> obbligatori (e-mail valida); <code>active</code> true/false (vuoto → attivo); <code>registrationDate</code> <code>aaaa-mm-gg</code> (vuoto → oggi).</li>
+</ul>
+
+<h2>Il separatore di colonne</h2>
+<p>Per default il separatore è la <strong>virgola</strong>, ma in alcune versioni di Excel (quelle in italiano) il separatore naturale è il <strong>punto e virgola</strong>. L'amministratore può cambiare il separatore nelle <a href="impostazioni.html">Impostazioni → Avanzate</a>: export e import lo usano <strong>entrambi</strong>, così il round-trip «esporta → modifica in Excel → importa» resta coerente.</p>
+
+<div class="warn"><strong>Importa = aggiungi, non sovrascrive.</strong> L'import CSV <em>aggiunge</em> nuovi libri/iscritti: non «aggiorna» quelli esistenti. Per rimpiazzare l'intero dataset usa il <a href="impostazioni.html">backup JSON</a> (solo amministratore), che è lo strumento pensato per le migrazioni complete.</div>
+
+<footer class="fine">Manuale utente · <a href="index.html">← Indice</a> · <a href="profilo.html">Prossimo: Profilo →</a></footer>
+</main>
+</body>
+</html>

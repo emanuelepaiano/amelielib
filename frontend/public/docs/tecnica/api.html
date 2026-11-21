@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Riferimento API — Amelielib</title>
+<link rel="stylesheet" href="../stile.css">
+</head>
+<body>
+<nav class="nav"><div class="inner">
+  <a href="../index.html">📚 Home</a>
+  <a href="../manuale/index.html">Manuale utente</a>
+  <a href="index.html">Documentazione tecnica</a>
+  <a href="../en/index.html">EN</a>
+</div></nav>
+<main>
+<header class="pagina">
+  <div class="crumb">Documentazione tecnica</div>
+  <h1>Riferimento API — v2.1.0</h1>
+  <p>Elenco completo degli endpoint con gli stati HTTP attesi. La <strong>sorgente di verità</strong> resta la spec OpenAPI generata da springdoc: JSON su <code>/v3/api-docs</code>, Swagger UI su <code>/swagger-ui.html</code>.</p>
+</header>
+
+<h2>Convenzioni comuni</h2>
+<ul>
+  <li><strong>Autenticazione</strong>: tutti i <code>/api/**</code> tranne <code>POST /api/auth/login</code> e <code>GET /api/brand</code> richiedono l'header <code>Authorization: Bearer &lt;token&gt;</code> (token assente/non valido → 401 JSON standard).</li>
+  <li><strong>Ruoli</strong>: gli endpoint <code>/api/admin/**</code> richiedono il ruolo <code>ADMIN</code>; gli altri ruoli ricevono 403 JSON standard.</li>
+  <li><strong>Paginazione</strong>: gli elenchi restituiscono un oggetto <code>Page</code> (<code>content</code>, <code>totalElements</code>, <code>totalPages</code>, <code>number</code>, <code>size</code>, …) con parametri <code>page</code> (default 0) e <code>size</code> (default 10).</li>
+  <li><strong>Ordinamento</strong>: <code>sort=campo</code> oppure <code>sort=campo,asc|desc</code>; campo o direzione non valida → 400. Campi ordinabili:
+    <ul>
+      <li>libri: <code>title, author, publishedDate, genre, status</code></li>
+      <li>iscritti: <code>firstName, lastName, registrationDate, active</code></li>
+      <li>prestiti: <code>id, checkoutDate, dueDate, returnDate, status</code></li>
+    </ul>
+  </li>
+  <li><strong>Date</strong>: ISO-8601 (<code>yyyy-MM-dd</code>) in input e output.</li>
+  <li><strong>Errori</strong>: corpo JSON standard <code>{timestamp, status, error, message}</code> — dettagli in <a href="architettura.html#errori">Architettura → Errori</a>.</li>
+</ul>
+
+<h2 id="libri">Libri</h2>
+<table>
+  <tr><th>Metodo</th><th>Path</th><th>Note</th></tr>
+  <tr>
+    <td><span class="pill get">GET</span></td>
+    <td><code>/api/books?title=&amp;language=&amp;genre=&amp;status=&amp;locationId=&amp;page=&amp;size=&amp;sort=</code></td>
+    <td>lista paginata con filtri: <code>title</code> (sottoset case-insensitive, cerca anche nella <code>description</code>), <code>language</code> (sottoset), <code>genre</code> (sottoset), <code>status</code> (AVAILABLE / CHECKED_OUT), <code>locationId</code> (ID esatto della posizione). Arricchita con <code>locationId</code>/<code>locationName</code> (display composto)</td>
+  </tr>
+  <tr><td><span class="pill get">GET</span></td><td><code>/api/books/{id}</code></td><td>404 se assente</td></tr>
+  <tr>
+    <td><span class="pill post">POST</span></td>
+    <td><code>/api/books</code></td>
+    <td>201; validazione Bean; <code>title</code>/<code>author</code> obbligatori; <code>copies</code> ≥ 1 (default 1); <code>language</code>, <code>genre</code>, <code>description</code> (max 4000) opzionali; <code>locationId</code> opzionale — <strong>400</strong> se la posizione non esiste</td>
+  </tr>
+  <tr><td><span class="pill put">PUT</span></td><td><code>/api/books/{id}</code></td><td>404 se assente</td></tr>
+  <tr><td><span class="pill del">DELETE</span></td><td><code>/api/books/{id}</code></td><td>204; <strong>400</strong> se ha prestiti associati (anche restituiti)</td></tr>
+</table>
+
+<h2 id="iscritti">Iscritti</h2>
+<table>
+  <tr><th>Metodo</th><th>Path</th><th>Note</th></tr>
+  <tr>
+    <td><span class="pill get">GET</span></td>
+    <td><code>/api/members?firstName=&amp;lastName=&amp;active=&amp;page=&amp;size=&amp;sort=</code></td>
+    <td>lista paginata; filtri <code>firstName</code>/<code>lastName</code> (sottoset case-insensitive) e <code>active</code></td>
+  </tr>
+  <tr><td><span class="pill get">GET</span></td><td><code>/api/members/{id}</code></td><td>404 se assente</td></tr>
+  <tr><td><span class="pill get">GET</span></td><td><code>/api/members/{id}/loans</code></td><td>lista (non paginata) dei prestiti dell'iscritto</td></tr>
+  <tr>
+    <td><span class="pill post">POST</span></td>
+    <td><code>/api/members</code></td>
+    <td>201; <code>firstName</code>/<code>lastName</code>/<code>email</code> (valida) obbligatori; <code>phone</code>, <code>street</code>/<code>zipCode</code>/<code>city</code>/<code>province</code> (indirizzo di domicilio) opzionali; default <code>active=true</code>, <code>registrationDate</code>=oggi</td>
+  </tr>
+  <tr>
+    <td><span class="pill put">PUT</span></td>
+    <td><code>/api/members/{id}</code></td>
+    <td>aggiorna nome/cognome/email/telefono + indirizzo (opzionale, assente → svuotato); <code>active</code> opzionale per attivare/disattivare (assente → invariato); 404 se assente</td>
+  </tr>
+  <tr><td><span class="pill del">DELETE</span></td><td><code>/api/members/{id}</code></td><td>204; <strong>400</strong> se ha prestiti associati (anche restituiti)</td></tr>
+</table>
+
+<h2 id="prestiti">Prestiti</h2>
+<table>
+  <tr><th>Metodo</th><th>Path</th><th>Note</th></tr>
+  <tr>
+    <td><span class="pill get">GET</span></td>
+    <td><code>/api/loans?status=&amp;overdue=&amp;q=&amp;page=&amp;size=&amp;sort=</code></td>
+    <td>filtri: <code>status</code> (PENDING / RETURNED), <code>overdue=true</code>, <code>q</code> (sottoset case-insensitive su titolo/autore del libro o nome/cognome dell'iscritto). Ogni prestito arricchito con <code>bookTitle</code>, <code>memberName</code>, <code>locationName</code> (posizione del libro, <code>null</code> se assente)</td>
+  </tr>
+  <tr>
+    <td><span class="pill get">GET</span></td>
+    <td><code>/api/loans/{id}</code></td>
+    <td>arricchito con <code>bookTitle</code>, <code>memberName</code>, <code>locationName</code>, <code>overdue</code>; 404 se assente</td>
+  </tr>
+  <tr>
+    <td><span class="pill post">POST</span></td>
+    <td><code>/api/loans</code></td>
+    <td>201; check-out atomico; <code>bookId</code>/<code>memberId</code> obbligatori; date opzionali — <code>checkoutDate</code> default oggi, <code>dueDate</code> default oggi + durata predefinita (configurabile via <code>PUT /api/admin/advanced</code>, default 14gg). Il prestito è consentito finché i prestiti attivi (PENDING) sono &lt; <code>copies</code>; il libro è <code>CHECKED_OUT</code> solo se nessuna copia è disponibile. 404 libro/iscritto assenti, 400 iscritto inattivo, 400 senza copie disponibili</td>
+  </tr>
+  <tr><td><span class="pill post">POST</span></td><td><code>/api/loans/{id}/return</code></td><td>return atomico: il libro torna <code>AVAILABLE</code>, <code>returnDate</code> impostato; 400 se già restituito</td></tr>
+  <tr>
+    <td><span class="pill post">POST</span></td>
+    <td><code>/api/loans/{id}/extend</code></td>
+    <td>estende un prestito attivo a una nuova scadenza — body <code>dueDate</code> (obbligatoria); solo prestiti <code>PENDING</code> non scaduti e nuova data successiva all'attuale → <strong>400</strong> altrimenti; 404 assente</td>
+  </tr>
+</table>
+
+<h2 id="posizioni">Posizioni</h2>
+<p>CRUD delle posizioni dei libri (scaffali/corridoi); disponibile a entrambi i ruoli. <code>Book.locationId</code> è nullable — i libri possono restare senza posizione.</p>
+<table>
+  <tr><th>Metodo</th><th>Path</th><th>Note</th></tr>
+  <tr>
+    <td><span class="pill get">GET</span></td>
+    <td><code>/api/locations?q=&amp;page=&amp;size=</code></td>
+    <td>elenco paginato; filtro <code>q</code> (sottoset case-insensitive su nome o corridio); <code>display</code> = «Corridoio A · Scaffale 3»</td>
+  </tr>
+  <tr><td><span class="pill get">GET</span></td><td><code>/api/locations/{id}</code></td><td>404 se assente</td></tr>
+  <tr><td><span class="pill post">POST</span></td><td><code>/api/locations</code></td><td>201; <code>name</code> obbligatoria (es. «Scaffale 3»), <code>corridor</code> opzionale (es. «Corridoio A»)</td></tr>
+  <tr><td><span class="pill put">PUT</span></td><td><code>/api/locations/{id}</code></td><td>404 se assente; <code>corridor: null</code> rimuove il corridio</td></tr>
+  <tr><td><span class="pill del">DELETE</span></td><td><code>/api/locations/{id}</code></td><td>204; <strong>400</strong> se ci sono libri posizionati; 404 se assente</td></tr>
+</table>
+
+<h2 id="autent">Autenticazione</h2>
+<table>
+  <tr><th>Metodo</th><th>Path</th><th>Note</th></tr>
+  <tr>
+    <td><span class="pill post">POST</span></td>
+    <td><code>/api/auth/login</code></td>
+    <td><strong>pubblico</strong>; <code>username</code>/<code>password</code> → 200 con <code>token</code> (TTL 12h), <code>username</code>, <code>role</code>, <code>expiresAt</code>; <strong>401</strong> credenziali errate o utente disattivato; 400 body invalido</td>
+  </tr>
+  <tr><td><span class="pill post">POST</span></td><td><code>/api/auth/logout</code></td><td>invalida il token dell'header <code>Authorization</code> → 204 (401 se il token non è valido)</td></tr>
+  <tr>
+    <td><span class="pill post">POST</span></td>
+    <td><code>/api/auth/password</code></td>
+    <td>cambio password del chiamante (body <code>oldPassword</code>/<code>newPassword</code>); 200 al successo; <strong>401</strong> vecchia password errata; invalida gli altri token dell'utente (il corrente resta valido)</td>
+  </tr>
+  <tr><td><span class="pill get">GET</span></td><td><code>/api/auth/me</code></td><td>dati dell'utente autenticato: <code>username</code>, <code>role</code>, <code>avatar</code> (data URL o <code>null</code>)</td></tr>
+  <tr>
+    <td><span class="pill put">PUT</span></td>
+    <td><code>/api/auth/avatar</code></td>
+    <td>imposta l'avatar del chiamante — body <code>avatar</code> (data URL base64 <code>data:image/png|jpeg|webp|gif;base64,…</code>, max 256 KB) → 204; <strong>400</strong> tipo non supportato, base64 non valido o immagine oversize</td>
+  </tr>
+  <tr><td><span class="pill del">DELETE</span></td><td><code>/api/auth/avatar</code></td><td>rimuove l'avatar → 204 (anche se già assente)</td></tr>
+</table>
+
+<h2 id="utenti">Gestione utenti <em>(solo ADMIN)</em></h2>
+<table>
+  <tr><th>Metodo</th><th>Path</th><th>Note</th></tr>
+  <tr>
+    <td><span class="pill get">GET</span></td>
+    <td><code>/api/admin/users?q=&amp;page=&amp;size=</code></td>
+    <td>elenco paginato; filtro <code>q</code> sull'username (sottoset case-insensitive); risposta <code>id, username, role, active, createdAt</code></td>
+  </tr>
+  <tr>
+    <td><span class="pill post">POST</span></td>
+    <td><code>/api/admin/users</code></td>
+    <td>201; <code>username</code>/<code>password</code>/<code>role</code> (<code>ADMIN</code>/<code>OPERATOR</code>) obbligatori; <strong>400</strong> username già in uso</td>
+  </tr>
+  <tr>
+    <td><span class="pill put">PUT</span></td>
+    <td><code>/api/admin/users/{id}</code></td>
+    <td>aggiorna uno o più campi: <code>role</code>, <code>password</code> (reset), <code>active</code>; 200; <strong>400</strong> se nessun campo è presente, auto-retrogradazione o retrogradazione/delezione dell'ultimo Administrator; 404 assente</td>
+  </tr>
+  <tr><td><span class="pill del">DELETE</span></td><td><code>/api/admin/users/{id}</code></td><td>204; <strong>400</strong> se è l'ultimo Administrator; 404 se assente</td></tr>
+</table>
+
+<h2 id="settings">Impostazioni database <em>(solo ADMIN)</em></h2>
+<table>
+  <tr><th>Metodo</th><th>Path</th><th>Note</th></tr>
+  <tr>
+    <td><span class="pill get">GET</span></td>
+    <td><code>/api/admin/settings</code></td>
+    <td>configurazione DB corrente: dal file <code>data/amelilib-settings.json</code> se presente, altrimenti dal profilo/env attivo; la password è mascherata (<code>••••••</code>)</td>
+  </tr>
+  <tr>
+    <td><span class="pill put">PUT</span></td>
+    <td><code>/api/admin/settings</code></td>
+    <td>salva la configurazione: <code>dbType</code> (<code>h2</code>/<code>sqlite</code>/<code>postgres</code>/<code>mysql</code>) + <code>host</code>/<code>port</code>/<code>name</code>/<code>username</code>/<code>password</code> oppure <code>jdbcUrl</code> esplicito; <strong>400</strong> dbType non valido o campi obbligatori mancanti per postgres/mysql. Per postgres/mysql, se la password non è fornita si mantiene quella già salvata. Il nuovo engine è attivo <strong>dopo il restart</strong></td>
+  </tr>
+</table>
+
+<h2 id="advanced">Impostazioni avanzate <em>(solo ADMIN)</em></h2>
+<table>
+  <tr><th>Metodo</th><th>Path</th><th>Note</th></tr>
+  <tr>
+    <td><span class="pill get">GET</span></td>
+    <td><code>/api/admin/advanced</code></td>
+    <td><code>loanDays</code> (durata predefinita del prestito in giorni, default 14), <code>csvDelimiter</code> (separatore CSV, default <code>,</code>), <code>appName</code> (default <code>Amelielib</code>), <code>appTagline</code> (default <code>la libreria di amelie</code>), <code>logo</code> (data URL PNG o <code>null</code>)</td>
+  </tr>
+  <tr>
+    <td><span class="pill put">PUT</span></td>
+    <td><code>/api/admin/advanced</code></td>
+    <td>body <code>loanDays</code> (≥ 1, <strong>400</strong> &lt; 1/assente) + <code>csvDelimiter</code> opzionale (carattere singolo ≠ <code>"</code>/whitespace, assente → invariato) + <code>appName</code>/<code>appTagline</code> opzionali (non vuoti, max 100/200 caratteri, assenti → invariati) + <code>logo</code> opzionale (data URL PNG, max 256 KB, <strong>400</strong> se non valida, assente → invariato); salvato in <code>data/amelilib-advanced.json</code></td>
+  </tr>
+  <tr><td><span class="pill del">DELETE</span></td><td><code>/api/admin/advanced/logo</code></td><td>rimuove il logo personalizzato (torna al predefinito); 204 anche se già assente; gli altri campi restano invariati</td></tr>
+</table>
+
+<h2 id="brand">Identità dell'app <em>(pubblico)</em></h2>
+<table>
+  <tr><th>Metodo</th><th>Path</th><th>Note</th></tr>
+  <tr>
+    <td><span class="pill get">GET</span></td>
+    <td><code>/api/brand</code></td>
+    <td><strong>pubblico (nessun token)</strong>: <code>name</code> (default <code>Amelielib</code>), <code>tagline</code> (default <code>la libreria di amelie</code>), <code>logo</code> (data URL PNG o <code>null</code>). Usato dalla sidebar dopo il login e dalla schermata di login prima dell'autenticazione</td>
+  </tr>
+</table>
+
+<h2 id="backup">Backup <em>(solo ADMIN)</em></h2>
+<table>
+  <tr><th>Metodo</th><th>Path</th><th>Note</th></tr>
+  <tr>
+    <td><span class="pill get">GET</span></td>
+    <td><code>/api/admin/backup/export</code></td>
+    <td>backup completo in JSON: <code>books</code>, <code>members</code>, <code>loans</code>, <code>users</code> con gli ID correnti (stabili). Gli utenti includono salt e hash SHA-256 (mai in chiaro) e l'eventuale avatar</td>
+  </tr>
+  <tr>
+    <td><span class="pill post">POST</span></td>
+    <td><code>/api/admin/backup/import</code></td>
+    <td>importa un backup JSON — <strong>atomico</strong>: una riga invalida → <strong>400</strong> con il dettaglio per riga, nessun dato importato. ID riassegnati dal DB; i riferimenti dei prestiti (bookId/memberId) rimappati sugli ID importati. Funziona anche su DB non vuoto: libri/iscritti/prestiti vengono <em>aggiunti</em>, mai sovrascritti. Gli utenti sono identificati dall'username: se esiste già viene <strong>aggiornato</strong> (salt/hash/ruolo/attivo/avatar/createdAt) — necessario per la migrazione tra engine</td>
+  </tr>
+</table>
+<p><strong>Flusso di migrazione tra database</strong>: export JSON → <code>PUT /api/admin/settings</code> + restart → import JSON.</p>
+
+<h2 id="reset">Reset del database <em>(solo ADMIN)</em></h2>
+<table>
+  <tr><th>Metodo</th><th>Path</th><th>Note</th></tr>
+  <tr>
+    <td><span class="pill post">POST</span></td>
+    <td><code>/api/admin/reset</code></td>
+    <td>azzera tutti i dati di business — elimina in ordine prestiti → libri → iscritti → utenti — e ricrea <code>admin</code>/<code>admin</code> (subito loggabile). La configurazione in file resta invariata; tutti i token di sessione invalidati. 200 con i conteggi dei record eliminati <code>{loans, books, members, users}</code>; 403 per gli altri ruoli, 401 senza token</td>
+  </tr>
+</table>
+
+<h2 id="csv">CSV <em>(tutti i ruoli autenticati)</em></h2>
+<table>
+  <tr><th>Metodo</th><th>Path</th><th>Note</th></tr>
+  <tr>
+    <td><span class="pill get">GET</span></td>
+    <td><code>/api/export/books</code></td>
+    <td>export CSV di tutti i libri (no paginazione) — <code>text/csv</code>, <strong>UTF-8 con BOM</strong> (compatibilità Excel con gli accenti), allegato <code>books-&lt;data&gt;.csv</code>. Colonne: <code>title, author, isbn, publishedDate, genre, language, copies, status, description, location</code> (<code>location</code> = display composto, vuoto se assente)</td>
+  </tr>
+  <tr>
+    <td><span class="pill get">GET</span></td>
+    <td><code>/api/export/members</code></td>
+    <td>export CSV di tutti gli iscritti — colonne: <code>firstName, lastName, email, active, registrationDate</code></td>
+  </tr>
+  <tr>
+    <td><span class="pill get">GET</span></td>
+    <td><code>/api/export/loans</code></td>
+    <td>export CSV di tutti i prestiti (solo export) — colonne: <code>bookId, memberId, checkoutDate, dueDate, returnDate, status</code></td>
+  </tr>
+  <tr>
+    <td><span class="pill post">POST</span></td>
+    <td><code>/api/import/books</code></td>
+    <td>import CSV dei libri (multipart, parte <code>file</code>) — <strong>atomico</strong>: una riga invalida → <strong>400</strong> «Riga N: motivo» (max 10 errori, la riga 1 è l'intestazione) e nessun dato importato. <code>title</code>/<code>author</code> obbligatorie; date ISO-8601; <code>copies</code> intero ≥ 1 (vuoto → 1); <code>status</code> case-insensitive (vuoto → AVAILABLE); <code>description</code> max 4000; <code>location</code> = display esatto di una posizione esistente (vuoto → nessuna); colonne extra (es. <code>id</code>) ignorate</td>
+  </tr>
+  <tr>
+    <td><span class="pill post">POST</span></td>
+    <td><code>/api/import/members</code></td>
+    <td>import CSV degli iscritti — stesse regole atomiche. <code>firstName</code>/<code>lastName</code>/<code>email</code> obbligatorie (email validata); <code>active</code> true/false case-insensitive (vuoto → true); <code>registrationDate</code> ISO-8601 (vuoto → oggi); colonne extra ignorate</td>
+  </tr>
+</table>
+<p>I nomi delle colonne sono <strong>canonici in inglese, stabili e non tradotti</strong>: il round-trip export → import è identico indipendentemente dalla lingua dell'interfaccia. Il <strong>separatore di colonne</strong> è configurabile (<code>csvDelimiter</code>, default <code>,</code>): export e import lo usano entrambi.</p>
+
+<h2 id="operativo">Operativo</h2>
+<table>
+  <tr><th>Metodo</th><th>Path</th><th>Note</th></tr>
+  <tr>
+    <td><span class="pill get">GET</span></td>
+    <td><code>/actuator/health</code></td>
+    <td><code>{"status":"UP","groups":["liveness","readiness"]}</code>; usato dal healthcheck del container (gli altri endpoint actuator sono nascosti)</td>
+  </tr>
+  <tr>
+    <td><span class="pill get">GET</span></td>
+    <td><code>/v3/api-docs</code> · <code>/swagger-ui.html</code></td>
+    <td>spec OpenAPI e Swagger UI — la sorgente di verità dell'API</td>
+  </tr>
+</table>
+
+<h2>Esempi curl</h2>
+<pre><code># Login: ottieni il token
+curl -X POST localhost:8080/api/auth/login -H 'Content-Type: application/json' \
+  -d '{"username":"admin","password":"admin"}'
+
+# Crea un libro (con 3 copie e posizione)
+curl -X POST localhost:8080/api/books -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"title":"Dune","author":"Frank Herbert","copies":3,"locationId":1}'
+
+# Check-out (libro 1, iscritto 1)
+curl -X POST localhost:8080/api/loans -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -d '{"bookId":1,"memberId":1}'
+
+# Prestiti in ritardo
+curl 'localhost:8080/api/loans?status=PENDING&amp;overdue=true' -H "Authorization: Bearer $TOKEN"
+
+# Estensione (LE1)
+curl -X POST localhost:8080/api/loans/1/extend -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -d '{"dueDate":"2026-12-01"}'
+
+# Export CSV
+curl 'localhost:8080/api/export/books' -H "Authorization: Bearer $TOKEN" -o books.csv
+
+# Import CSV (atomico)
+curl -X POST localhost:8080/api/import/books -H "Authorization: Bearer $TOKEN" -F 'file=@books.csv'
+
+# Backup completo
+curl 'localhost:8080/api/admin/backup/export' -H "Authorization: Bearer $TOKEN" -o backup.json</code></pre>
+
+<footer class="fine">Riferimento API · <a href="index.html">← Indice</a> · <a href="database.html">Prossimo: Database →</a></footer>
+</main>
+</body>
+</html>

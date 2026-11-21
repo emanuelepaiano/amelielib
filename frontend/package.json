@@ -4,6 +4,7 @@
   "version": "1.0.0",
   "type": "module",
   "description": "SPA di gestione biblioteca (Vite + React + TS, Tailwind + TanStack Query) — API v1.0.0",
+  "author": "Emanuele Paiano",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
