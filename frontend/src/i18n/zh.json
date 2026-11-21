@@ -254,7 +254,7 @@
   "login.password": "密码",
   "login.submit": "登录",
   "login.submitBusy": "登录中…",
-  "login.author": "项目作者：Emanuele Paiano",
+  "login.author": "Emanuele Paiano",
   "login.denied": "拒绝访问",
   "login.unexpected": "意外错误，请重试。",
   "settings.forbiddenTitle": "未授权访问",

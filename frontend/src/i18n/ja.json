@@ -254,7 +254,7 @@
   "login.password": "パスワード",
   "login.submit": "ログイン",
   "login.submitBusy": "ログイン中…",
-  "login.author": "開発者：Emanuele Paiano",
+  "login.author": "Emanuele Paiano",
   "login.denied": "アクセスが拒否されました",
   "login.unexpected": "予期しないエラー。もう一度お試しください。",
   "settings.forbiddenTitle": "認証されたアクセスではありません",
