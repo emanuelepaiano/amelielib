@@ -5,17 +5,21 @@ import { Button } from '../components/ui/button'
 import { Input } from '../components/ui/input'
 import { useLogin } from '../hooks/use-auth'
 import { useBrand } from '../hooks/use-brand'
+import { LanguageSelect } from '../components/language-select'
 import { ApiError } from '../lib/api'
 import { useToast } from '../lib/toast'
 
 /**
- * FE9: schermata di login (utente di default `admin`/`admin`).
+ * FE9: schermata di login.
  * Al successo salva la sessione e porta alla dashboard; credenziali errate →
  * toast con il messaggio dell'API (400/401).
  * FE10: stringhe per l'utente dai dizionari i18n (it/en).
  * AM14: identità dell'app (`GET /api/brand`, pubblico) mostrata anche qui,
  * prima dell'autenticazione: logo personalizzato (o icona di default) e nome
  * configurato in Impostazioni → Avanzate.
+ * UX2: nessun suggerimento delle credenziali di default in schermata;
+ * selettore di lingua (FE10) presente anche qui e firma dell'autore
+ * del progetto (Emanuele Paiano).
  */
 export function LoginPage() {
   const { t } = useI18n()
@@ -99,10 +103,11 @@ export function LoginPage() {
           </Button>
         </form>
 
-        <p className="mt-4 text-center text-[12px] text-faint">
-          {t('login.defaultHint')} <span className="mono text-muted">admin</span> /{' '}
-          <span className="mono text-muted">admin</span>
-        </p>
+        {/* UX2: selettore di lingua (FE10) + firma dell'autore del progetto */}
+        <div className="mt-4 flex items-center justify-between gap-3">
+          <p className="min-w-0 truncate text-[12px] text-faint">{t('login.author')}</p>
+          <LanguageSelect />
+        </div>
       </div>
     </div>
   )

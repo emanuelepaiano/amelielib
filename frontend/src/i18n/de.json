@@ -254,7 +254,7 @@
   "login.password": "Passwort",
   "login.submit": "Anmelden",
   "login.submitBusy": "Anmeldung…",
-  "login.defaultHint": "Standardbenutzer:",
+  "login.author": "Projekt von Emanuele Paiano",
   "login.denied": "Zugriff verweigert",
   "login.unexpected": "Unerwarteter Fehler. Bitte erneut versuchen.",
   "settings.forbiddenTitle": "Nicht autorisierter Zugriff",

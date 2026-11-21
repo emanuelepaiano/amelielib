@@ -36,13 +36,23 @@ beforeEach(() => {
 })
 
 describe('LoginPage (FE9)', () => {
-  it('RENDER il form con il hint delle credenziali di default', () => {
+  it('RENDER il form senza il hint delle credenziali di default (UX2)', () => {
     mockFetch(() => ({ status: 401, body: { message: 'n/a' } }))
     renderLogin()
     expect(screen.getByLabelText('Username')).toBeInTheDocument()
     expect(screen.getByLabelText('Password')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Accedi' })).toBeInTheDocument()
-    expect(screen.getByText(/Utente di default/)).toBeInTheDocument()
+    // UX2: il suggerimento delle credenziali di default non è più mostrato
+    expect(screen.queryByText(/Utente di default/)).not.toBeInTheDocument()
+  })
+
+  it('UX2: MOSTRA la firma dell\'autore e il selettore di lingua', () => {
+    mockFetch(() => ({ status: 401, body: { message: 'n/a' } }))
+    renderLogin()
+    // firma dell'autore del progetto
+    expect(screen.getByText(/Emanuele Paiano/)).toBeInTheDocument()
+    // selettore di lingua presente anche in schermata di login (FE10/UX2)
+    expect(screen.getByLabelText('Seleziona lingua')).toBeInTheDocument()
   })
 
   it('MOSTRA il toast di errore con credenziali errate (401)', async () => {

@@ -254,7 +254,7 @@
   "login.password": "Mot de passe",
   "login.submit": "Connexion",
   "login.submitBusy": "Connexion…",
-  "login.defaultHint": "Utilisateur par défaut :",
+  "login.author": "Projet par Emanuele Paiano",
   "login.denied": "Accès refusé",
   "login.unexpected": "Erreur inattendue. Réessayez.",
   "settings.forbiddenTitle": "Accès non autorisé",

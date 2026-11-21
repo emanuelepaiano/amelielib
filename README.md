@@ -2,6 +2,8 @@
 
 API REST Spring Boot per la gestione di una biblioteca: **libri**, **iscritti** e **prestiti**, con SPA web che la consuma.
 
+**Autore del progetto**: **Emanuele Paiano**
+
 - **Backend**: **Java 17** · **Spring Boot 3.2.5** · **Spring Data JPA** · **H2** (file-based per il deploy, in-memory per i test) · **springdoc-openapi 2.5.0** · **Maven**
 - **Frontend**: **Vite** · **React 18** · **TypeScript** · **Tailwind CSS** · **TanStack Query** · client tipizzato generato da `/v3/api-docs` (openapi-typescript) · **Vitest** + Testing Library
 - **Versione**: **v2.1.0** (API + frontend, fase v2.0 "Amelielib" e fase v2.1 complete: AM1 rename, AM2 ruoli/autorizzazione, AM3 multi-DB, AM4 pannello impostazioni, AM5 backup export/import, AV1 avatar, LE1 estensione prestito, AM6 descrizione + filtro genere, AM7 posizioni, AM8 notifica posizione, AM9 scorciatoie dashboard, AM10 export/import CSV, AM11 reset database, AM12 separatore CSV configurabile; tag `v2.1.0` su `develop`)
