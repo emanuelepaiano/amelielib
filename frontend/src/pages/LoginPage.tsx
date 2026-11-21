@@ -103,9 +103,19 @@ export function LoginPage() {
           </Button>
         </form>
 
-        {/* UX2: selettore di lingua (FE10) + firma dell'autore del progetto */}
+        {/* UX2: selettore di lingua (FE10) + firma dell'autore del progetto —
+            S66: nome come link al sito emanuelepaiano.com */}
         <div className="mt-4 flex items-center justify-between gap-3">
-          <p className="min-w-0 truncate text-[12px] text-faint">{t('login.author')}</p>
+          <p className="min-w-0 truncate text-[12px] text-faint">
+            <a
+              href="https://emanuelepaiano.com"
+              target="_blank"
+              rel="noreferrer"
+              className="text-primary hover:underline"
+            >
+              {t('login.author')}
+            </a>
+          </p>
           <LanguageSelect />
         </div>
       </div>

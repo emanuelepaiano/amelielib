@@ -254,7 +254,7 @@
   "login.password": "Password",
   "login.submit": "Sign in",
   "login.submitBusy": "Signing in…",
-  "login.author": "Project by Emanuele Paiano",
+  "login.author": "Emanuele Paiano",
   "login.denied": "Access denied",
   "login.unexpected": "Unexpected error. Try again.",
   "settings.forbiddenTitle": "Not authorized",

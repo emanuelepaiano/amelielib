@@ -46,11 +46,12 @@ describe('LoginPage (FE9)', () => {
     expect(screen.queryByText(/Utente di default/)).not.toBeInTheDocument()
   })
 
-  it('UX2: MOSTRA la firma dell\'autore e il selettore di lingua', () => {
+  it('UX2/S66: MOSTRA la firma dell\'autore (link al sito) e il selettore di lingua', () => {
     mockFetch(() => ({ status: 401, body: { message: 'n/a' } }))
     renderLogin()
-    // firma dell'autore del progetto
-    expect(screen.getByText(/Emanuele Paiano/)).toBeInTheDocument()
+    // firma dell'autore del progetto — solo il nome, come link al sito (S66)
+    const link = screen.getByRole('link', { name: 'Emanuele Paiano' })
+    expect(link).toHaveAttribute('href', 'https://emanuelepaiano.com')
     // selettore di lingua presente anche in schermata di login (FE10/UX2)
     expect(screen.getByLabelText('Seleziona lingua')).toBeInTheDocument()
   })

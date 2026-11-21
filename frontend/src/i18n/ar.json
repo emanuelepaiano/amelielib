@@ -254,7 +254,7 @@
   "login.password": "كلمة المرور",
   "login.submit": "تسجيل الدخول",
   "login.submitBusy": "جارٍ تسجيل الدخول…",
-  "login.author": "مشروع من إعداد Emanuele Paiano",
+  "login.author": "Emanuele Paiano",
   "login.denied": "تم رفض الدخول",
   "login.unexpected": "خطأ غير متوقع. حاول مجددًا.",
   "settings.forbiddenTitle": "وصول غير مصرح به",
