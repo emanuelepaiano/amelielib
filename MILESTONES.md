@@ -795,6 +795,30 @@ Nota di contesto: `Book.genre` esiste già (entità, DTO, colonna e campo form i
 
 ---
 
+### UX2 — login (lingua, no hint, autore) + Guida (documentazione) + browser embedded Swagger (fuori roadmap, richiesta in S65)
+
+**Obiettivo**: cinque richieste UX (S65): (1) browser embedded nel frontend per la Swagger UI, voce da Impostazioni → Avanzate; (2) voce **Guida** nella barra vicino a Profilo/Impostazioni che mostra la documentazione in `docs/` (copiata nell'immagine Docker); (3) nome **Emanuele Paiano** come autore del progetto; (4) togliere l'indicazione "utente di default admin/admin" dalla schermata di login; (5) dropdown della lingua anche in login.
+
+**Decisioni di design (S65)**:
+- **Guida**: `NavItem` nella zona utente della sidebar (icona `IconHelp`, `to: /guida`, visibile a tutti i ruoli) + `MenuRow` nel menu utente della topbar (mobile). Nuova `GuidePage` sulla rotta `/guida` (protetta) che inquadra la documentazione in un iframe su `/docs/index.html`. La documentazione si sposta da `docs/` (root) a **`frontend/public/docs`** — Vite la copia in `dist/`, quindi finisce impacchettata nel jar e nell'immagine Docker (servita dal container su `/docs/index.html`; unica sorgente di verità).
+- **Swagger**: nuova sezione "Documentazione API" nella tab **Avanzate** di Impostazioni con pulsante toggle che apre/chiude un iframe su `/swagger-ui.html` (same origin in produzione; in dev proxy Vite `/swagger-ui` → `:8080`).
+- **Login**: rimosso il suggerimento delle credenziali di default (l'utente `admin`/`admin` resta creato dal seed API, ma non è più mostrato in schermata); aggiunto il `LanguageSelect` esistente (FE10) alla card di login + riga di firma "Progetto di Emanuele Paiano". L'autore è citato anche in `README.md` (testata), `frontend/package.json` (`author`) e `pom.xml` (`developers`).
+- i18n: +6 chiavi × 10 lingue (`nav.guide`, `settings.adv.section.docs`, `settings.adv.docsHint`, `settings.adv.docsOpen`, `settings.adv.docsClose`, `login.author`), rimossa `login.defaultHint` → **405 chiavi/dizionario**.
+
+- [x] **TUX2.1**: frontend — login: rimosso il hint delle credenziali di default, aggiunto selettore di lingua + firma dell'autore (Emanuele Paiano); i18n ×10; autore in README/package.json/pom.xml ✅ S65
+- [x] **TUX2.2**: frontend — Guida: voce in topbar (menu utente) + zona utente sidebar, rotta `/guida` con `GuidePage` (iframe della documentazione), `docs/` → `frontend/public/docs` (pacchettata in dist → jar → immagine Docker) ✅ S65
+- [x] **TUX2.3**: frontend — browser embedded Swagger in Impostazioni → Avanzate (iframe `/swagger-ui.html`) + proxy Vite per lo sviluppo ✅ S65
+- [x] **TUX2.4**: test + doc — +4 test (`GuidePage` nuovo, sidebar, topbar, settings), README/AGENTS/MILESTONES/PROGRESS allineati ✅ S65
+
+**Criteri di accettazione**
+- [x] `npm test` **158/158** + build verde; documentazione presente in `dist/docs` (e quindi nell'immagine Docker) (S65)
+
+> **Milestone UX2: CHIUSA** (S65, 2026-11-21: frontend-only, nessun cambio API; frontend **158 test** verdi, build verde; branch `features/implementazione_ux2`).
+
+**Dipendenze**: UX1/UX1b (struttura dei menu), FE10 (i18n + `LanguageSelect`). **Stima**: 1 sessione (effettiva: 1).
+
+---
+
 ## Piano operativo
 
 | Milestone | Defetti risolti | Stima | Gate (DoD) |
@@ -835,6 +859,7 @@ Nota di contesto: `Book.genre` esiste già (entità, DTO, colonna e campo form i
 | AM14 Identità app in login ✅ | — | 1 sessione | logo/nome configurati visibili nella schermata di login (`GET /api/brand` pubblico) |
 | UX1 Ottimizzazioni UX (Avanzate + ESCI) ✅ | — | 1 sessione | form Avanzate in sezioni con Salva in basso + ESCI voce di menù in sidebar |
 | UX1b Menu utente in topbar (logout mobile) ✅ | — | 1 sessione | avatar in topbar → Profilo/Impostazioni/Esci, visibile sotto la sidebar estesa |
+| UX2 Login (lingua/no hint/autore) + Guida + Swagger embedded ✅ | — | 1 sessione | Guida in-app (`/docs`) + browser Swagger in Avanzate + selettore lingua in login |
 
 **Totale: 6-9 sessioni (M0–M5, chiuse) + 5 sessioni per la fase Frontend (S13–S17, completata) + ~8-9 sessioni per la fase v1.1 (FE6–FE10, pianificata in S18) → chiusura con tag `v1.1.0`.**
 
@@ -851,6 +876,8 @@ Nota di contesto: `Book.genre` esiste già (entità, DTO, colonna e campo form i
 **UX1 (fuori fase, richiesta in S63): CHIUSA (S63)** — ottimizzazioni UX frontend-only: tab Avanzate riorganizzata in 2 sezioni container (Prestiti e CSV; Identità dell'app) con il tasto Salva unico in basso; ESCI trasformato in voce di menù con icona log-out nella zona utente della sidebar (sotto Impostazioni), rimosso dal footer; i18n 10 lingue (400 chiavi/dizionario); frontend 151 test verdi, build verde; branch `features/implementazione_ux1`.
 
 **UX1b (fuori fase, richiesta in S64): CHIUSA (S64)** — logout raggiungibile in versione mobile: menu utente dall'avatar in topbar (visibile solo sotto la sidebar estesa) con username/ruolo + Profilo, Impostazioni (solo ADMIN) ed Esci; `popover.tsx` + prop `direction` (`up`/`down`); nessuna chiave i18n nuova; frontend 154 test verdi, build verde; branch `features/implementazione_ux1b`.
+
+**UX2 (fuori fase, richiesta in S65): CHIUSA (S65)** — login senza hint delle credenziali di default, con selettore di lingua e firma dell'autore (Emanuele Paiano, citato anche in README/package.json/pom.xml); voce **Guida** nel menu utente topbar e nella zona utente sidebar (vicino a Profilo/Impostazioni) → pagina `#/guida` che mostra la documentazione del progetto in iframe (`docs/` → `frontend/public/docs`, impacchettata nel jar/immagine Docker, servita su `/docs/index.html`); tab Avanzate con sezione **Documentazione API** e browser embedded della Swagger UI (iframe `/swagger-ui.html`, proxy Vite in dev); i18n 10 lingue (405 chiavi/dizionario, rimossa `login.defaultHint`); nessun cambio API; frontend 158 test verdi, build verde; branch `features/implementazione_ux2`.
 
 ### Regole operative
 - Una sessione = un massimo di 2 task; mai saltare milestone (le dipendenze sono reali: il test di M3 presuppone gli enum di M1).
