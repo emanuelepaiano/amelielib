@@ -689,6 +689,8 @@ function AdvancedTab() {
   const [delimiter, setDelimiter] = useState(',')
   const [appName, setAppName] = useState('')
   const [tagline, setTagline] = useState('')
+  // UX2: browser integrato della Swagger UI (iframe su /swagger-ui.html)
+  const [swaggerOpen, setSwaggerOpen] = useState(false)
   // AM13: data URL del PNG selezionato (inviato solo con Salva)
   const [logo, setLogo] = useState<string | null>(null)
   const logoRef = useRef<HTMLInputElement>(null)
@@ -834,6 +836,27 @@ function AdvancedTab() {
               </div>
             </Field>
           </div>
+        </section>
+
+        {/* UX2: sezione Documentazione API — browser integrato della Swagger UI
+            (spec OpenAPI generata da springdoc, unica sorgente di verità). */}
+        <section className="rounded-xl border border-line bg-background px-4 py-4">
+          <h3 className="text-[13px] font-semibold">{t('settings.adv.section.docs')}</h3>
+          <p className="mt-1.5 text-[12.5px] text-muted">{t('settings.adv.docsHint')}</p>
+          <div className="mt-3">
+            <Button variant="outline" size="sm" onClick={() => setSwaggerOpen(o => !o)}>
+              {swaggerOpen ? t('settings.adv.docsClose') : t('settings.adv.docsOpen')}
+            </Button>
+          </div>
+          {swaggerOpen && (
+            <div className="mt-3 overflow-hidden rounded-lg border border-line">
+              <iframe
+                src="/swagger-ui.html"
+                title={t('settings.adv.section.docs')}
+                className="h-[65vh] min-h-[420px] w-full border-0 bg-white"
+              />
+            </div>
+          )}
         </section>
 
         {/* Salva unico in fondo alla pagina: valida e invia tutti i campi */}

@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Amelielib — Documentazione</title>
+<link rel="stylesheet" href="stile.css">
+</head>
+<body>
+<nav class="nav"><div class="inner">
+  <a href="index.html">📚 Amelielib · Documenti</a>
+  <a href="manuale/index.html">Manuale utente</a>
+  <a href="tecnica/index.html">Documentazione tecnica</a>
+  <a href="en/index.html">EN</a>
+</div></nav>
+<main>
+<header class="pagina">
+  <div class="crumb">Home</div>
+  <h1>Amelielib</h1>
+  <p><strong>Amelielib</strong> è un'applicazione completa per la gestione di una biblioteca: una <strong>API REST</strong> (Java 17 · Spring Boot 3.2.5 · H2/SQLite/PostgreSQL/MySQL) e una <strong>SPA web</strong> (React 18 · TypeScript · Tailwind) che la consuma. Gestisce <strong>libri</strong>, <strong>iscritti</strong>, <strong>prestiti</strong>, <strong>posizioni</strong> (scaffali/corridoi), autenticazione con ruoli, backup e export/import CSV.</p>
+  <p><strong>Versione: v2.1.0</strong> — fasi v1.x, v2.0 e v2.1 completate (tag <code>v2.1.0</code> su <code>develop</code>).</p>
+</header>
+
+<h2>Come è organizzata la documentazione</h2>
+<p>La documentazione è divisa in due sezioni, pensate per due lettori diversi:</p>
+
+<div class="card">
+  <h3>📖 Manuale utente</h3>
+  <p>Pensato per chi <strong>usa</strong> Amelielib ogni giorno (librai, bibliotecari, amministratori). Spiega cosa fare nell'interfaccia: login, catalogo, iscritti, prestiti, posizioni, CSV, profilo e impostazioni. Non richiede nessuna conoscenza tecnica.</p>
+  <a href="manuale/index.html">Apri il manuale utente →</a>
+</div>
+
+<div class="card">
+  <h3>🛠️ Documentazione tecnica</h3>
+  <p>Pensato per chi <strong>sviluppa</strong> o <strong>administra</strong> l'applicazione: architettura, riferimento completo dell'API, configurazione del database, frontend, test, deploy Docker e convenzioni di sviluppo.</p>
+  <a href="tecnica/index.html">Apri la documentazione tecnica →</a>
+</div>
+
+<h2>Indice completo</h2>
+
+<h3>Manuale utente</h3>
+<ul class="indice">
+  <li><a href="manuale/iniziare.html">Primo avvio e login</a> — prima inizializzazione, ruoli, dashboard, scorciatoie</li>
+  <li><a href="manuale/libri.html">Libri</a> — catalogo, filtri, copie, posizione, descrizione</li>
+  <li><a href="manuale/iscritti.html">Iscritti</a> — anagrafica, stato attivo, indirizzo di domicilio</li>
+  <li><a href="manuale/prestiti.html">Prestiti</a> — check-out, restituzione, estensione, ritardati, localizza</li>
+  <li><a href="manuale/posizioni.html">Posizioni</a> — scaffali e corridoi</li>
+  <li><a href="manuale/csv.html">Export e import CSV</a> — backup su file, migrazione dati</li>
+  <li><a href="manuale/profilo.html">Profilo</a> — avatar e cambio password</li>
+  <li><a href="manuale/impostazioni.html">Impostazioni (amministratore)</a> — utenti, database, avanzate, backup, reset</li>
+</ul>
+
+<h3>Documentazione tecnica</h3>
+<ul class="indice">
+  <li><a href="tecnica/architettura.html">Architettura</a> — stack, struttura del codice, flusso delle richieste, errori</li>
+  <li><a href="tecnica/api.html">Riferimento API</a> — tutti gli endpoint con stati HTTP e note</li>
+  <li><a href="tecnica/database.html">Database e profili</a> — H2/SQLite/PostgreSQL/MySQL, priorità, migrazione tra engine</li>
+  <li><a href="tecnica/frontend.html">Frontend (SPA)</a> — struttura, i18n 10 lingue, tipi generati, test</li>
+  <li><a href="tecnica/test.html">Backend: test e copertura</a> — suite, gate JaCoCo</li>
+  <li><a href="tecnica/deploy.html">Deploy Docker</a> — immagine multi-stage, compose, persistenza, health</li>
+  <li><a href="tecnica/convenzioni.html">Convenzioni di sviluppo</a> — regole d'oro, flusso git, commit</li>
+</ul>
+
+<h2>Informazioni rapide</h2>
+<table>
+  <tr><th>Cosa</th><th>Dettaglio</th></tr>
+  <tr><td>Versione</td><td>v2.1.0 (tag <code>v2.1.0</code> su <code>develop</code>)</td></tr>
+  <tr><td>Backend</td><td>Java 17 · Spring Boot 3.2.5 · Spring Data JPA · springdoc-openapi 2.5.0 · Maven</td></tr>
+  <tr><td>Frontend</td><td>Vite 6 · React 18 · TypeScript · Tailwind CSS · TanStack Query · i18n 10 lingue</td></tr>
+  <tr><td>Database di default</td><td>H2 file-based (volume <code>library-data</code>); alternative: SQLite, PostgreSQL, MySQL</td></tr>
+  <tr><td>Accesso</td><td>API e SPA sullo stesso jar, porta <code>8080</code>; Swagger UI su <code>/swagger-ui.html</code></td></tr>
+  <tr><td>Credenziali iniziali</td><td><code>admin</code> / <code>admin</code> (creato al primo avvio)</td></tr>
+  <tr><td>Token</td><td>TTL 12 ore, in memoria: a ogni restart la sessione va rifatta</td></tr>
+  <tr><td>Ruoli</td><td><code>ADMIN</code> (tutto) e <code>OPERATOR</code> (gestione operativa, senza sezione Impostazioni)</td></tr>
+</table>
+
+<div class="note"><strong>Sorgente di verità dell'API:</strong> la specifica OpenAPI è generata da springdoc (JSON su <code>/v3/api-docs</code>, Swagger UI su <code>/swagger-ui.html</code>). Le tabelle in questa documentazione la riassumono, ma in caso di discrepanza vince sempre la spec generata.</div>
+
+<footer class="fine">Documentazione Amelielib v2.1.0 · <a href="../README.md">README.md</a> e <a href="../AGENTS.md">AGENTS.md</a> restano i punti di riferimento operativi nel repository.</footer>
+</main>
+</body>
+</html>

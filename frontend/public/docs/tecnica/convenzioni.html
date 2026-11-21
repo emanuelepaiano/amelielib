@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Convenzioni di sviluppo — Amelielib</title>
+<link rel="stylesheet" href="../stile.css">
+</head>
+<body>
+<nav class="nav"><div class="inner">
+  <a href="../index.html">📚 Home</a>
+  <a href="../manuale/index.html">Manuale utente</a>
+  <a href="index.html">Documentazione tecnica</a>
+  <a href="../en/index.html">EN</a>
+</div></nav>
+<main>
+<header class="pagina">
+  <div class="crumb">Documentazione tecnica</div>
+  <h1>Convenzioni di sviluppo</h1>
+  <p>Le regole operative canoniche sono in <a href="../../AGENTS.md">AGENTS.md</a>; qui le riassumono in forma di checklist. <strong>Prima di scrivere codice</strong>: leggi <code>AGENTS.md</code> (questo file), poi <code>MILESTONES.md</code> (cosa fare), poi <code>PROGRESS.md</code> (dove siamo). A fine sessione aggiorna <code>PROGRESS.md</code>.</p>
+</header>
+
+<h2>Backend</h2>
+<ul>
+  <li><strong>Iniezione dipendenze</strong>: constructor injection, mai <code>@Autowired</code> sui campi.</li>
+  <li><strong>Stati</strong>: enum (<code>BookStatus</code>, <code>LoanStatus</code>, <code>Role</code>), mai stringhe magiche.</li>
+  <li><strong>DTO</strong>: le entità JPA non escono dai controller — solo record di richiesta/risposta in <code>dto/</code>, con Bean Validation sui request.</li>
+  <li><strong>Errori</strong>: un unico <code>@RestControllerAdvice</code> (<code>GlobalExceptionHandler</code>); eccezioni di dominio <code>ResourceNotFoundException</code> (404), <code>BusinessException</code> (400), <code>UnauthorizedException</code> (401), <code>ForbiddenException</code> (403).</li>
+  <li><strong>Transazioni</strong>: <code>@Transactional</code> sui metodi service che scrivono.</li>
+  <li><strong>Validazione</strong>: <code>spring-boot-starter-validation</code> + annotazioni sui DTO.</li>
+</ul>
+
+<h2>Frontend</h2>
+<ul>
+  <li>Codice solo in <code>frontend/</code> (mai mescolato al backend).</li>
+  <li><strong>Stringhe per l'utente mai hardcoded</strong>: sempre dai dizionari <code>src/i18n/</code> (10 lingue) tramite <code>useI18n()</code> — vedi <a href="frontend.html">Frontend</a>.</li>
+  <li>Tipi API generati da <code>/v3/api-docs</code> (<code>npm run gen:types</code>) — niente tipi mantenuti a mano.</li>
+  <li>La SPA non introduce modifiche all'API senza aggiornamento della spec springdoc.</li>
+</ul>
+
+<h2>Lingua del codice</h2>
+<p>Identificatori e codice in <strong>inglese</strong>; commenti, README e doc in <strong>italiano</strong>.</p>
+
+<h2>Flusso git: una milestone = un branch</h2>
+<ol>
+  <li>ogni milestone si sviluppa su un branch dedicato <code>features/implementazione_mX</code> (es. <code>features/implementazione_m2</code>; per il frontend <code>features/implementazione_feX</code>) staccato da <code>develop</code>;</li>
+  <li>tutti i commit della milestone restano su quel branch;</li>
+  <li>a fine milestone, <strong>solo se</strong> la build è verde e i criteri di accettazione passano, si merge in <code>develop</code> e si elimina il branch;</li>
+  <li><code>develop</code> deve restare sempre in uno stato compilabile.</li>
+</ol>
+
+<h2>Commit</h2>
+<p><strong>Commit unitari</strong>: una task = un'unità di lavoro verificabile; mai mescolare milestone nel medesimo commit o nella medesima branch.</p>
+
+<h2>Regole d'oro</h2>
+<div class="danger"><ul>
+  <li><strong>Mai</strong> rimuovere o ridenominare un endpoint senza aggiornare <code>README.md</code> e le annotazioni OpenAPI (springdoc) <em>nella stessa sessione</em>.</li>
+  <li><strong>La spec OpenAPI è quella generata da springdoc</strong> (<code>/v3/api-docs</code>): <code>swagger.yaml</code> e <code>docs.html</code> sono stati eliminati e non vanno reintrodotti.</li>
+  <li>Non lavorare direttamente su <code>develop</code>; il merge avviene solo a milestone verificata.</li>
+  <li><strong>PostgreSQL/Flyway</strong>: restano un'opzione futura, da introdurre solo con decisione esplicita documentata.</li>
+  <li>Aggiornare <code>PROGRESS.md</code> (sessioni + stato task) <strong>prima di terminare la sessione</strong>.</li>
+</ul></div>
+
+<h2>Checklist a fine task</h2>
+<h3>Task backend</h3>
+<ol>
+  <li><code>mvn -DskipTests package</code> verde</li>
+  <li><code>mvn verify</code> verde (gate JaCoCo ≥ 80% sui service)</li>
+  <li>nuovi endpoint riflessi in <code>README.md</code> e nelle annotazioni <code>@Operation</code>/<code>@Tag</code></li>
+  <li><code>PROGRESS.md</code> aggiornato</li>
+</ol>
+<h3>Task frontend</h3>
+<ol>
+  <li><code>npm test</code> verde</li>
+  <li><code>npm run build</code> (tsc + vite) verde</li>
+  <li>stringe nuove aggiunte ai 10 dizionari i18n</li>
+  <li>tipi API rigenerati se l'API è cambiata (<code>npm run gen:types</code>)</li>
+  <li><code>PROGRESS.md</code> aggiornato</li>
+</ol>
+
+<h2>Comandi di riferimento</h2>
+<pre><code>mvn spring-boot:run          # backend locale su :8080
+mvn test                     # suite backend
+mvn verify                   # suite + gate JaCoCo
+mvn -DskipTests package      # jar eseguibile
+docker compose up --build    # deploy container
+
+cd frontend
+npm install && npm run dev   # SPA dev su :5173
+npm test                     # suite frontend
+npm run build                # tsc + vite build
+npm run gen:types            # rigenera i tipi da /v3/api-docs</code></pre>
+
+<footer class="fine">Convenzioni di sviluppo · <a href="index.html">← Indice</a> · <a href="../index.html">Home →</a></footer>
+</main>
+</body>
+</html>

@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loans — Amelielib</title>
+<link rel="stylesheet" href="../../stile.css">
+</head>
+<body>
+<nav class="nav"><div class="inner">
+  <a href="../index.html">📚 Home</a>
+  <a href="index.html">User manual</a>
+  <a href="../tecnica/index.html">Technical docs</a>
+  <a href="../../index.html">Italiano</a>
+</div></nav>
+<main>
+<header class="pagina">
+  <div class="crumb">User manual</div>
+  <h1>Loans</h1>
+</header>
+
+<h2>The loan list</h2>
+<p>The <strong>Loans</strong> page lists every loan with book, member, checkout date, due date, return date and status. Columns can be sorted; the <strong>q</strong> search matches the book title/author <em>or</em> the member first/last name. The useful filters are:</p>
+<table>
+  <tr><th>Filter</th><th>What it shows</th></tr>
+  <tr><td>Status <em>In progress</em></td><td>loans not returned yet</td></tr>
+  <tr><td>Status <em>Returned</em></td><td>history</td></tr>
+  <tr><td><strong>Overdue</strong></td><td>only in-progress loans whose due date has passed — the ones highlighted with the overdue badge</td></tr>
+</table>
+
+<h2>Checking out a book</h2>
+<p>The <strong>«New loan»</strong> button opens a modal with two <strong>searchable selectors</strong>: pick the book and the member.</p>
+<ul>
+  <li>only books with <strong>at least one available copy</strong> appear;</li>
+  <li><strong>inactive</strong> members cannot be selected as the borrower;</li>
+  <li>dates are filled in automatically: checkout = <strong>today</strong>, due date = today + <strong>default loan period</strong> (14 days by default, changeable by the administrator in <a href="impostazioni.html">Settings → Advanced</a>);</li>
+  <li>you can override the due date for that specific loan.</li>
+</ul>
+<p>At checkout the book's status becomes <em>Checked out</em> only when no copy is available anymore (if it has multiple copies and some are still free, it stays <em>Available</em>).</p>
+
+<h2>Returning</h2>
+<p>On the row of an in-progress loan there is the <strong>«Return»</strong> action (with confirmation): the loan becomes <em>Returned</em>, the return date is set to today and one copy of the book becomes available. You cannot return a loan that is already returned.</p>
+
+<h2>Extending</h2>
+<p>If a member asks for more time, use <strong>«Extend»</strong> on the loan row: pick the <strong>new due date</strong>, which must be later than the current one. The rules:</p>
+<ul>
+  <li>it works only on <strong>in-progress</strong> loans;</li>
+  <li>a <strong>already overdue</strong> loan cannot be extended: it must be returned (or treated as a new loan) — this avoids accumulating invisible «debts»;</li>
+  <li>the new date must be <strong>after</strong> the current due date.</li>
+</ul>
+
+<h2>Locate</h2>
+<p>On every loan there is the <strong>«Locate»</strong> button: it shows in a small popover <strong>where the book physically is</strong> (e.g. «Corridor A · Shelf 3»), if the book has an assigned <a href="posizioni.html">location</a>. Useful during returns or when a member asks «can you find it for me? ».</p>
+
+<h2>The typical loan flow</h2>
+<pre><code>1. New loan            → book Checked out (if last copy), due date = today + N days
+2. ...days pass...     → if the due date passes, the loan is «Overdue» (highlighted)
+3a. Return             → loan Returned, copy available
+3b. Extension          → new later due date (only if not already overdue)
+4. Return             → done</code></pre>
+
+<footer class="fine">User manual · <a href="index.html">← Index</a> · <a href="posizioni.html">Next: Locations →</a></footer>
+</main>
+</body>
+</html>

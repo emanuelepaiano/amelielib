@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Impostazioni (amministratore) — Amelielib</title>
+<link rel="stylesheet" href="../stile.css">
+</head>
+<body>
+<nav class="nav"><div class="inner">
+  <a href="../index.html">📚 Home</a>
+  <a href="index.html">Manuale utente</a>
+  <a href="../tecnica/index.html">Documentazione tecnica</a>
+  <a href="../en/index.html">EN</a>
+</div></nav>
+<main>
+<header class="pagina">
+  <div class="crumb">Manuale utente</div>
+  <h1>Impostazioni (solo amministratore)</h1>
+  <p>La sezione <strong>Impostazioni</strong> è visibile solo agli utenti con ruolo <strong>Administrator</strong>. È organizzata in tab: <em>Utenti</em>, <em>Database</em>, <em>Avanzate</em> e <em>Backup</em> (con la zona a rischio del <em>reset</em>).</p>
+</header>
+
+<h2>Tab Utenti</h2>
+<p>Elenco di tutti gli account con nome utente, ruolo e stato. Puoi:</p>
+<ul>
+  <li><strong>creare</strong> un utente (nome utente, password, ruolo Administrator o Operator);</li>
+  <li><strong>cambiare il ruolo</strong> di un utente;</li>
+  <li><strong>resetare la password</strong> di un utente (ad esempio se l'ha dimenticata: scegli tu la nuova e comunicagliela);</li>
+  <li><strong>disattivare</strong> un utente: da quel momento non può più accedere, ma i suoi dati restano;</li>
+  <li><strong>eliminare</strong> un utente definitivamente.</li>
+</ul>
+
+<div class="danger"><strong>Guardia dell'ultimo amministratore:</strong> l'app non permette mai di restare senza un Administrator. Se provi a <strong>retrogradare o eliminare l'unico</strong> Administrator (o a retrogradare te stesso mentre sei l'ultimo), l'operazione viene <strong>rifiutata</strong>: «l'app deve avere sempre almeno un amministratore». Crea un altro Administrator prima di modificare quello attuale.</div>
+
+<h2>Tab Database</h2>
+<p>Qui vedi e cambi il <strong>motore di database</strong> su cui gira Amelielib. Opzioni: <strong>H2</strong> (default, file locale), <strong>SQLite</strong>, <strong>PostgreSQL</strong>, <strong>MySQL</strong>. Per i database di rete (PostgreSQL/MySQL) compili: host, porta, nome database, utente e password.</p>
+<ul>
+  <li>il <strong>database attuale</strong> è sempre visibile in questa tab;</li>
+  <li>dopo aver salvato una nuova configurazione, il nuovo motore è attivo <strong>dopo il riavvio</strong> dell'app: non è uno switch «a caldo»;</li>
+  <li>i dati restano nel <strong>volume</strong> di persistenza (in Docker il volume <code>library-data</code>): sopravvivono a riavvii e a <code>docker compose down/up</code>.</li>
+</ul>
+
+<div class="warn"><strong>Cambiare motore di database ≠ migrare i dati.</strong> La tab Database cambia solo <em>su dove</em> l'app guarda. Per <em>portare i dati</em> dal motore vecchio al nuovo usa il flusso <a href="#backup">Backup → cambio motore → Import</a> più sotto.</div>
+
+<h2>Tab Avanzate</h2>
+<p>Le regolazioni che cambiano il comportamento dell'app senza toccare i dati:</p>
+<table>
+  <tr><th>Impostazione</th><th>Default</th><th>Effetto</th></tr>
+  <tr><td><strong>Durata predefinita del prestito</strong> (giorni)</td><td>14</td><td>scadenza di default dei nuovi check-out (le date esplicite prevalgono sempre)</td></tr>
+  <tr><td><strong>Separatore CSV</strong></td><td>virgola <code>,</code></td><td>separatore usato in <em>entrambi</em> gli import/export CSV; utile con Excel italiano (<code>;</code>)</td></tr>
+  <tr><td><strong>Nome dell'app</strong></td><td>Amelielib</td><td>mostrato nella sidebar dopo il login e nella schermata di login (fino a 100 caratteri)</td></tr>
+  <tr><td><strong>Slogan</strong></td><td>la libreria di amelie</td><td>mostrato sotto il nome (fino a 200 caratteri)</td></tr>
+  <tr><td><strong>Logo</strong></td><td>logo predefinito</td><td>immagine PNG fino a 256 KB, caricabile da file; può essere rimossa in qualsiasi momento</td></tr>
+</table>
+<p>Le modifiche nome/slogan/logo sono visibili a tutti gli utenti dopo il salvataggio (e anche alla schermata di login, che le legge senza che ci sia un accesso attivo).</p>
+
+<h2>Tab Backup <a id="backup"></a></h2>
+<p>Lo strumento per fare <strong>copie di sicurezza complete</strong> e <strong>migrazioni</strong>. È differente dal CSV: il backup è un <strong>file JSON</strong> con <em>ogni</em> record — libri, iscritti, prestiti <em>e</em> utenti (con la password cifrata, mai in chiaro).</p>
+
+<h3>Esportare (backup)</h3>
+<p>Pulsante <strong>«Esporta backup»</strong>: scarica un file JSON con l'intero contenuto del database. Tienilo in un posto sicuro: è la tua copia di sicurezza.</p>
+
+<h3>Importare (restore / migrazione)</h3>
+<p>Pulsante <strong>«Importa backup»</strong>: carica un file JSON. Anche qui l'import è <strong>atomico</strong>: se anche una riga è invalida, non importa nulla e vedi il dettaglio per riga. Comportamento:</p>
+<ul>
+  <li>libri, iscritti e prestiti vengono <strong>aggiunti</strong> (i riferimenti dei prestiti sono rimappati sui nuovi ID) — mai sovrascritti;</li>
+  <li>gli <strong>utenti</strong> sono identificati dal nome: se già esiste (es. l'<code>admin</code> di default del database di destinazione) viene <strong>aggiornato</strong> con dati, ruolo, stato, avatar e password del backup.</li>
+</ul>
+
+<h3>Flusso di migrazione tra motori</h3>
+<pre><code>1. Esporta il backup (tab Backup)
+2. Cambia il motore (tab Database → salva)
+3. Riavvia l'app
+4. Importa il backup (tab Backup)</code></pre>
+
+<h2>Reset del database (zona a rischio)</h2>
+<div class="danger"><strong>Attenzione, irreversibile.</strong> Il reset <strong>cancella tutti i dati di business</strong> — prestiti, libri, iscritti e utenti — e ricrea l'utente <code>admin</code> con password <code>admin</code> (subito accessibile). Tutti gli accessi attivi vengono invalidati. Le <em>impostazioni</em> (database, durata prestiti, nome/slogan/logo, separatore CSV) <strong>restano</strong> invariate. L'operazione richiede una <strong>doppia conferma</strong> prima di essere eseguita, proprio per evitare click accidentali.</div>
+<p>Usalo solo se vuoi ripartire da zero (dopo un disastro di import, per una dimostrazione, per liberare un'istanza di test). Prima di tutto, <strong>esporta un backup</strong> — è l'unico modo per recuperarli.</p>
+
+<h2>Riepilogo rapido: cosa è cosa</h2>
+<table>
+  <tr><th>Strumento</th><th>Copre</th><th>Chi può usarlo</th><th>Effetto</th></tr>
+  <tr><td>Backup JSON</td><td>tutto, inclusi gli utenti</td><td>Administrator</td><td>copie di sicurezza complete e migrazioni tra database</td></tr>
+  <tr><td>CSV libri/iscritti</td><td>solo libri o solo iscritti</td><td>Administrator e Operator</td><td>popolamento/aggiunta, scambio con Excel</td></tr>
+  <tr><td>Reset</td><td>tutto</td><td>Administrator</td><td>cancella i dati di business, ricrea <code>admin</code>/<code>admin</code></td></tr>
+</table>
+
+<footer class="fine">Manuale utente · <a href="index.html">← Indice</a> · <a href="../tecnica/index.html">Vedi anche: Documentazione tecnica →</a></footer>
+</main>
+</body>
+</html>

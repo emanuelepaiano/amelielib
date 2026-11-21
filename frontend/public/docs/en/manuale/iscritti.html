@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Members — Amelielib</title>
+<link rel="stylesheet" href="../../stile.css">
+</head>
+<body>
+<nav class="nav"><div class="inner">
+  <a href="../index.html">📚 Home</a>
+  <a href="index.html">User manual</a>
+  <a href="../tecnica/index.html">Technical docs</a>
+  <a href="../../index.html">Italiano</a>
+</div></nav>
+<main>
+<header class="pagina">
+  <div class="crumb">User manual</div>
+  <h1>Members</h1>
+</header>
+
+<h2>The member list</h2>
+<p>The <strong>Members</strong> page shows all library members: first name, last name, email, phone, registration date and status. Search is by first and/or last name (substring, case-insensitive); there is also a <strong>status</strong> filter (active/inactive) and sorting by column header.</p>
+
+<h2>Creating a member</h2>
+<table>
+  <tr><th>Field</th><th>Required</th><th>Notes</th></tr>
+  <tr><td>First name</td><td>yes</td><td>—</td></tr>
+  <tr><td>Last name</td><td>yes</td><td>—</td></tr>
+  <tr><td>Email</td><td>yes</td><td>must be a valid address</td></tr>
+  <tr><td>Phone</td><td>no</td><td>—</td></tr>
+  <tr><td>Home address</td><td>no</td><td>street, postal code, city and province: optional fields useful for correspondence</td></tr>
+  <tr><td>Status</td><td>no</td><td>a new member is <strong>active</strong> by default; registration date is today</td></tr>
+</table>
+
+<h2>Editing, activating, deactivating</h2>
+<p>The edit modal lets you update all profile fields (if an address field is removed, it is cleared) and, most importantly, <strong>activate or deactivate</strong> the member:</p>
+<ul>
+  <li>an <strong>inactive</strong> member cannot borrow: the check-out is refused;</li>
+  <li>the status does not change «by itself»: you have to deactivate it explicitly (or reactivate it when needed).</li>
+</ul>
+
+<h2>A member's loan history</h2>
+<p>From every row you can open the <strong>list of loans</strong> for that member: the books they currently have out and the ones they have returned. It is the most convenient starting point to understand «what has this member borrowed».</p>
+
+<h2>Deleting</h2>
+<p>A member can be deleted only if they <strong>have never had a loan</strong>: if they have even one (even returned), deletion is refused, so the history stays consistent. In practice, to «archive» a member who no longer comes, deactivating is better than deleting.</p>
+
+<h2>Export and import</h2>
+<p>As for books, at the top there are the <strong>Export CSV</strong> and <strong>Import CSV</strong> buttons — to export the member list or import it from a file (for example an Excel list of members). Rules in <a href="csv.html">CSV export and import</a>.</p>
+
+<footer class="fine">User manual · <a href="index.html">← Index</a> · <a href="prestiti.html">Next: Loans →</a></footer>
+</main>
+</body>
+</html>

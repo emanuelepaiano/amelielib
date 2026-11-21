@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Frontend (SPA) — Amelielib</title>
+<link rel="stylesheet" href="../../stile.css">
+</head>
+<body>
+<nav class="nav"><div class="inner">
+  <a href="../index.html">📚 Home</a>
+  <a href="../manuale/index.html">User manual</a>
+  <a href="index.html">Technical docs</a>
+  <a href="../../index.html">Italiano</a>
+</div></nav>
+<main>
+<header class="pagina">
+  <div class="crumb">Technical documentation</div>
+  <h1>Frontend (SPA)</h1>
+  <p>The SPA lives in <code>frontend/</code> — <strong>Vite 6 · React 18 · TypeScript · Tailwind CSS · TanStack Query</strong>. In production it is packaged inside the backend jar (<code>classpath:/static</code>) and served from the same container on <code>:8080</code> — same origin, zero CORS. In development it runs on <code>:5173</code> with a Vite proxy to <code>:8080</code>.</p>
+</header>
+
+<h2>Structure</h2>
+<pre><code>frontend/
+├── src/
+│   ├── pages/                # DashboardPage, BooksPage, MembersPage, LoansPage,
+│   │                         #   LocationsPage, SettingsPage, ProfilePage, LoginPage
+│   ├── components/           # layout.tsx, sidebar.tsx, topbar.tsx, mobile-nav.tsx,
+│   │                         #   csv-toolbar.tsx, language-select.tsx, avatar.tsx, icons.tsx
+│   ├── components/ui/        # shadcn-style components: button, dialog, table, badge,
+│   │                         #   input, textarea, select, combobox, pagination,
+│   │                         #   popover, sortable-th
+│   ├── hooks/                # TanStack Query queries/mutations per entity
+│   ├── client/               # types.ts (generated from /v3/api-docs)
+│   ├── i18n/                 # it/en/fr/es/de/zh/ja/ar/ru/fa dictionaries + index.tsx
+│   └── lib/                  # api.ts (fetch wrapper), auth.ts (session),
+│                             #   format.ts (locale-aware fmtDate), toast.tsx
+├── scripts/generate-types.mjs
+└── package.json
+</code></pre>
+
+<h2>Routing and guards</h2>
+<table>
+  <tr><th>Route</th><th>Access</th><th>Guard</th></tr>
+  <tr><td><code>/login</code></td><td>public</td><td>— (if already authenticated → redirect to <code>/</code>)</td></tr>
+  <tr><td><code>/</code> (dashboard)</td><td>authenticated</td><td><code>RequireAuth</code></td></tr>
+  <tr><td><code>/libri</code>, <code>/iscritti</code>, <code>/prestiti</code>, <code>/posizioni</code></td><td>authenticated</td><td><code>RequireAuth</code></td></tr>
+  <tr><td><code>/profilo</code></td><td>authenticated</td><td><code>RequireAuth</code></td></tr>
+  <tr><td><code>/impostazioni</code></td><td>ADMIN</td><td><code>RequireAuth</code> + <code>RequireAdmin</code> (different role → 403 toast + redirect to <code>/</code>)</td></tr>
+  <tr><td><code>*</code></td><td>—</td><td>redirect to <code>/</code></td></tr>
+</table>
+<p><strong>Session</strong>: the token (12-hour TTL) is persisted in <code>localStorage</code>; without an active session the app goes to <code>#/login</code> and a 401 from the API does the same (the <code>api.ts</code> wrapper handles the redirect). The destination you were heading to is remembered and restored after login.</p>
+
+<h2>Talking to the API</h2>
+<ul>
+  <li><strong>TanStack Query</strong> for queries (fetch, caching, refetch) and mutations (create/update/delete) of every entity.</li>
+  <li><strong>Fetch wrapper</strong> in <code>src/lib/api.ts</code>: adds the <code>Authorization: Bearer</code> header, translates HTTP errors into the localized message and handles 401 (logout + redirect). Its error messages use the persisted language <em>without</em> a React context.</li>
+  <li><strong>Sorting and filters via the URL</strong>: the <code>status</code>/<code>overdue</code> filter states and the search fields are read/updated in the URL search params — views are therefore <strong>shareable</strong> by link (this is the basis of the dashboard shortcuts).</li>
+  <li><strong>Shared pagination</strong>: the rows-per-page selector (5/10/25/50) is in <code>localStorage</code> and shared across all tables.</li>
+</ul>
+
+<h2>i18n — 10 in-house languages</h2>
+<p>Every user-facing string (sidebar, topbar, pages, forms, toasts, empty states, pagination, login screen) is externalized into <strong>10 JSON dictionaries</strong> in <code>frontend/src/i18n/</code>: <code>it.json</code> (reference), <code>en.json</code>, <code>fr.json</code>, <code>es.json</code>, <code>de.json</code>, <code>zh.json</code>, <code>ja.json</code>, <code>ar.json</code>, <code>ru.json</code>, <code>fa.json</code> — the same key set in each one (verified by the build, which types the other dictionaries against the keys of <code>it.json</code>). No extra dependency.</p>
+
+<h3>Module API</h3>
+<pre><code>// src/i18n/index.tsx
+&lt;I18nProvider&gt; … &lt;/I18nProvider&gt;
+
+const { lang, setLang, t } = useI18n();
+t('loans.createdMsg', { title, name, date });  // {{…}} interpolation
+const iso = '2026-11-20';
+fmtDate(iso, lang);  // locale-aware format</code></pre>
+
+<h3>Selector, default and persistence</h3>
+<ul>
+  <li><strong>Selector</strong> in the topbar, next to the theme toggle: shows the exonym (Italiano / English / Français / Español / Deutsch / 中文 / 日本語 / العربية / Русский / فارسی).</li>
+  <li><strong>Default</strong>: Italian. The choice is persisted in <code>localStorage</code> (key <code>lib-lang</code>, validated against the set of 10 languages) and survives refresh and logout.</li>
+</ul>
+
+<h3>Dates per locale</h3>
+<p><code>fmtDate(iso, lang)</code> in <code>src/lib/format.ts</code> uses the matching UI locale:</p>
+<table>
+  <tr><th>Language</th><th>Locale</th><th>Format</th></tr>
+  <tr><td>Italian, English, French, Spanish, Arabic</td><td><code>it-IT</code>, <code>en-GB</code>, <code>fr-FR</code>, <code>es-ES</code>, <code>ar-u-nu-latn</code> (Latin numerals)</td><td><code>dd/mm/yyyy</code> (day-first)</td></tr>
+  <tr><td>German, Russian</td><td><code>de-DE</code>, <code>ru-RU</code></td><td><code>dd.mm.yyyy</code></td></tr>
+  <tr><td>Chinese, Japanese</td><td><code>zh-CN</code>, <code>ja-JP</code></td><td><code>yyyy/mm/dd</code></td></tr>
+  <tr><td>Persian</td><td><code>fa-IR</code> with the <strong>Gregorian calendar</strong> (the default is Jalali) and Latin numerals</td><td><code>yyyy/mm/dd</code></td></tr>
+</table>
+
+<h3>Adding a new language</h3>
+<ol>
+  <li>copy <code>it.json</code> to <code>xx.json</code> and translate every value (the keys stay identical — the build verifies completeness);</li>
+  <li>add the language to the <code>Lang</code> type, the <code>LANGS</code> constant (the exonym label appears in the selector) and to <code>DICTS</code> in <code>src/i18n/index.tsx</code>;</li>
+  <li>add the locale to the <code>LOCALES</code> map in <code>src/lib/format.ts</code> if the date format changes.</li>
+</ol>
+
+<div class="note"><strong>RTL note:</strong> the interface stays <code>dir="ltr"</code> also in Arabic and Persian (layout not mirrored) — it is an optional follow-up.</div>
+
+<h2>Types generated from the spec</h2>
+<p><code>src/client/types.ts</code> is generated from <code>/v3/api-docs</code> with <strong>openapi-typescript</strong> — no hand-maintained types. With the backend running:</p>
+<pre><code>cd frontend
+npm run gen:types</code></pre>
+<p>If the API changes (new field, new endpoint), the types must be regenerated: the TypeScript build fails on missing fields.</p>
+
+<h2>Tests and build</h2>
+<pre><code>cd frontend
+npm test        # Vitest + Testing Library: 154 tests — happy/error paths of the pages, fetch wrapper, components
+npm run build   # tsc (types) + vite build → dist/</code></pre>
+
+<h2>Local production (without Docker)</h2>
+<pre><code>cd frontend && npm run build
+cd ..
+cp -r frontend/dist static
+SPRING_WEB_RESOURCES_STATIC_LOCATIONS=file:./static mvn spring-boot:run
+# SPA on http://localhost:8080</code></pre>
+
+<footer class="fine">Technical documentation · <a href="index.html">← Index</a> · <a href="test.html">Next: Backend — tests →</a></footer>
+</main>
+</body>
+</html>

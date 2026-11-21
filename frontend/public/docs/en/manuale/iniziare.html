@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>First run and login — Amelielib</title>
+<link rel="stylesheet" href="../../stile.css">
+</head>
+<body>
+<nav class="nav"><div class="inner">
+  <a href="../index.html">📚 Home</a>
+  <a href="index.html">User manual</a>
+  <a href="../tecnica/index.html">Technical docs</a>
+  <a href="../../index.html">Italiano</a>
+</div></nav>
+<main>
+<header class="pagina">
+  <div class="crumb">User manual</div>
+  <h1>First run and login</h1>
+</header>
+
+<h2>1. Signing in</h2>
+<p>Open the application address (with Docker, usually <code>http://localhost:8080</code>). If you are not authenticated, you see the <strong>login screen</strong>, with the app name and slogan above the logo.</p>
+<p>Enter your <strong>username</strong> and <strong>password</strong>. On first startup the app has a default user:</p>
+<table>
+  <tr><th>Field</th><th>Value</th></tr>
+  <tr><td>Username</td><td><code>admin</code></td></tr>
+  <tr><td>Password</td><td><code>admin</code></td></tr>
+</table>
+
+<div class="warn"><strong>Tip:</strong> change this user's password right after the first login (from <a href="profilo.html">Profile</a>). Leaving <code>admin</code>/<code>admin</code> on an exposed installation is risky.</div>
+
+<p>After login:</p>
+<ul>
+  <li>the session lasts <strong>12 hours</strong> and is kept in the browser: closing and reopening the page keeps you signed in until you log out or the token expires;</li>
+  <li>your name, role and avatar show in the top bar and the sidebar.</li>
+</ul>
+
+<h2>2. The dashboard</h2>
+<p>The home page is the <strong>dashboard</strong>: a live overview of available books, active loans, overdue loans and active members. Every card and panel is <strong>clickable</strong> and takes you to the corresponding already-filtered list — the fastest way to get to «what needs doing now», for example:</p>
+<ul>
+  <li>the <em>Overdue loans</em> card → the list of expired loans to chase;</li>
+  <li>the <em>Available</em> card → books with status Available;</li>
+  <li>status panels → books and loans already filtered.</li>
+</ul>
+
+<h2>3. Navigation</h2>
+<p>From the sidebar (on the left) you reach:</p>
+<table>
+  <tr><th>Entry</th><th>What it contains</th></tr>
+  <tr><td><strong>Dashboard</strong></td><td>overview and shortcuts</td></tr>
+  <tr><td><strong>Books</strong></td><td>catalog: search, filters, create/edit/delete</td></tr>
+  <tr><td><strong>Members</strong></td><td>member profiles and their loan history</td></tr>
+  <tr><td><strong>Loans</strong></td><td>check-out, returns, extensions, overdue</td></tr>
+  <tr><td><strong>Locations</strong></td><td>shelves and corridors of the premises</td></tr>
+  <tr><td><strong>Profile</strong></td><td>your avatar and your password</td></tr>
+  <tr><td><strong>Settings</strong> <em>(Administrator only)</em></td><td>users, database, loan period, backup, reset</td></tr>
+  <tr><td><strong>LOG OUT</strong></td><td>ends the session</td></tr>
+</table>
+
+<div class="note"><strong>On phones and tablets:</strong> below a certain screen width the sidebar collapses: the avatar in the top bar opens a menu with <em>Profile</em>, <em>Settings</em> (Administrator only) and <em>Log out</em>.</div>
+
+<h2>4. Logging out and coming back</h2>
+<p>Logging out (the <em>LOG OUT</em> entry in the sidebar, or from the avatar menu in mobile view) immediately invalidates the token: the next open requires a new login. Tokens live in memory on the server, so even if your browser keeps them, <strong>an application restart always requires a login</strong>.</p>
+
+<footer class="fine">User manual · <a href="libri.html">Next: Books →</a></footer>
+</main>
+</body>
+</html>

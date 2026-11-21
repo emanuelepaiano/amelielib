@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deploy Docker — Amelielib</title>
+<link rel="stylesheet" href="../stile.css">
+</head>
+<body>
+<nav class="nav"><div class="inner">
+  <a href="../index.html">📚 Home</a>
+  <a href="../manuale/index.html">Manuale utente</a>
+  <a href="index.html">Documentazione tecnica</a>
+  <a href="../en/index.html">EN</a>
+</div></nav>
+<main>
+<header class="pagina">
+  <div class="crumb">Documentazione tecnica</div>
+  <h1>Deploy Docker</h1>
+</header>
+
+<h2>Avvio</h2>
+<pre><code>docker compose up --build -d
+docker compose logs -f          # verifica: health UP, SPA su :8080</code></pre>
+<p>Un <strong>unico servizio</strong>: l'API e la SPA convivono nel medesimo container — la SPA è servita dalle risorse statiche in <code>/app/static</code> (same origin, zero CORS). Il <code>docker-compose.yml</code> resta invariato tra le versioni: un solo servizio.</p>
+
+<h2>Immagine</h2>
+<p>Il <code>Dockerfile</code> è <strong>multi-stage</strong>:</p>
+<ol>
+  <li><strong>stage frontend</strong> — Node: <code>npm install</code> + <code>npm run build</code> → <code>dist/</code>;</li>
+  <li><strong>stage maven</strong> — Java/Maven: <code>mvn package</code> → jar <code>target/amelilib-2.1.0.jar</code>, con la <code>dist/</code> copiata in <code>classpath:/static</code>;</li>
+  <li><strong>stage runtime</strong> — Alpine con solo il <strong>JRE 17 headless</strong> (non JDK), utente <strong>non root</strong>.</li>
+</ol>
+
+<h2>Healthcheck</h2>
+<p><code>GET /actuator/health</code> — configurato in <code>docker-compose.yml</code> con i gruppi <code>liveness</code> e <code>readiness</code>: <code>{"status":"UP","groups":["liveness","readiness"]}</code>. Gli altri endpoint actuator sono nascosti. È il punto su cui Docker basa i riavvii automatici.</p>
+
+<h2>Persistenza</h2>
+<ul>
+  <li><strong>Volume <code>library-data</code></strong> → <code>/app/data</code> nel container: contiene sia il database (H2 file-based <code>jdbc:h2:file:./data/librarydb</code>) sia i file di configurazione (<code>amelilib-settings.json</code>, <code>amelilib-advanced.json</code>). I dati sopravvivono a <code>docker compose down && docker compose up</code>.</li>
+  <li><strong>Multi-DB</strong> (AM3): l'engine è selezionabile tra H2/SQLite/PostgreSQL/MySQL via <code>PUT /api/admin/settings</code> (file nel volume), profili Spring o variabili d'ambiente — priorità e flusso di migrazione in <a href="database.html">Database e profili</a>.</li>
+</ul>
+
+<h2>Accessi al container</h2>
+<table>
+  <tr><th>URL</th><th>Cosa</th></tr>
+  <tr><td><code>http://localhost:8080</code></td><td>SPA (login, dashboard, …)</td></tr>
+  <tr><td><code>http://localhost:8080/swagger-ui.html</code></td><td>Swagger UI — spec live</td></tr>
+  <tr><td><code>http://localhost:8080/v3/api-docs</code></td><td>spec OpenAPI JSON</td></tr>
+  <tr><td><code>http://localhost:8080/actuator/health</code></td><td>health del container</td></tr>
+</table>
+
+<h2>Backup del deployment</h2>
+<p>Due livelli, da non confondere:</p>
+<ul>
+  <li><strong>Backup applicativo</strong> (<code>GET /api/admin/backup/export</code>, solo ADMIN): file JSON con tutti i dati — il punto di ripristino «logico» (funziona anche tra engine diversi).</li>
+  <li><strong>Backup del volume</strong>: <code>docker run --rm -v &lt;vol&gt;:/d -v $PWD:/backup alpine tar czf /backup/library-data.tgz -C /d .</code> — copia fisica del volume, per restore a livello infrastruttura.</li>
+</ul>
+
+<div class="warn"><strong>Persistenza e reset:</strong> il <code>POST /api/admin/reset</code> azzera i dati di business <em>dentro</em> il volume (i file restano); un <code>docker compose down -v</code> invece <strong>cancella</strong> il volume. Prima di un <code>-v</code>, esporta il backup.</div>
+
+<footer class="fine">Documentazione tecnica · <a href="index.html">← Indice</a> · <a href="convenzioni.html">Prossimo: Convenzioni di sviluppo →</a></footer>
+</main>
+</body>
+</html>

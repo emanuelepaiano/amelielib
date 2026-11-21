@@ -10,7 +10,7 @@ import { useLogout } from '../hooks/use-auth'
 import { useMe } from '../hooks/use-me'
 import { useBrand } from '../hooks/use-brand'
 import { Avatar } from './avatar'
-import { IconBook, IconDashboard, IconLibrary, IconLogout, IconMapPin, IconRepeat, IconSettings, IconUser, IconUsers } from './icons'
+import { IconBook, IconDashboard, IconHelp, IconLibrary, IconLogout, IconMapPin, IconRepeat, IconSettings, IconUser, IconUsers } from './icons'
 
 /**
  * Voci di navigazione: `label` è una chiave i18n (FE10), tradotta al render.
@@ -37,7 +37,9 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/posizioni', label: 'nav.locations', icon: IconMapPin, end: false, section: 'main' },
   // Zona utente in basso (S36): Profilo visibile a tutti i ruoli (cambio password)
   { to: '/profilo', label: 'nav.profile', icon: IconUser, end: false, section: 'user' },
-  { to: '/impostazioni', label: 'nav.settings', icon: IconSettings, end: false, adminOnly: true, section: 'user' }
+  { to: '/impostazioni', label: 'nav.settings', icon: IconSettings, end: false, adminOnly: true, section: 'user' },
+  // UX2: guida — documentazione del progetto (frontend/public/docs), visibile a tutti i ruoli
+  { to: '/guida', label: 'nav.guide', icon: IconHelp, end: false, section: 'user' }
 ]
 
 /** Voci visibili per il ruolo della sessione corrente (AM4, TAM4.1). */
@@ -53,6 +55,7 @@ export const TITLES: Record<string, MessageKey> = {
   '/prestiti': 'nav.loans',
   '/posizioni': 'nav.locations',
   '/profilo': 'nav.profile',
+  '/guida': 'nav.guide',
   '/impostazioni': 'nav.settings'
 }
 

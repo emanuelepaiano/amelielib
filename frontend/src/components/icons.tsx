@@ -192,6 +192,15 @@ export const IconDownload = ({ className, size = 14 }: P & { size?: number }) =>
   </Svg>
 )
 
+// UX2: voce di navigazione "Guida" (domanda)
+export const IconHelp = ({ className }: P) => (
+  <Svg className={className}>
+    <circle cx="12" cy="12" r="10" />
+    <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+    <path d="M12 17h.01" />
+  </Svg>
+)
+
 // UX: ESCI come voce di menù nella sidebar (log-out)
 export const IconLogout = ({ className }: P) => (
   <Svg className={className}>

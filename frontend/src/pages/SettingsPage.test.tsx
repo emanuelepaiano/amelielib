@@ -265,6 +265,27 @@ describe('SettingsPage (AM4, TAM4.3: tab Database e Avanzate)', () => {
     expect(screen.getByText('Virgola ( , )')).toBeInTheDocument()
   })
 
+  it('UX2: MOSTRA il browser integrato della Swagger UI nella sezione Documentazione API', async () => {
+    mockFetch(settingsHandler())
+    renderSettings()
+
+    fireEvent.click(await screen.findByText('Avanzate'))
+
+    // la sezione è presente con il pulsante per aprire il browser integrato
+    expect(await screen.findByText('Documentazione API')).toBeInTheDocument()
+    expect(document.querySelector('iframe')).toBeNull()
+
+    // apri: l'iframe della Swagger UI è nel DOM con lo src corretto
+    fireEvent.click(screen.getByText('Apri Swagger'))
+    const frame = document.querySelector('iframe')
+    expect(frame).not.toBeNull()
+    expect(frame).toHaveAttribute('src', '/swagger-ui.html')
+
+    // chiudi: l'iframe viene rimosso
+    fireEvent.click(screen.getByText('Chiudi Swagger'))
+    expect(document.querySelector('iframe')).toBeNull()
+  })
+
   it('SALVA il separatore CSV cambiato (PUT /api/admin/advanced con csvDelimiter, AM12)', async () => {
     const { calls } = mockFetch(settingsHandler())
     renderSettings()

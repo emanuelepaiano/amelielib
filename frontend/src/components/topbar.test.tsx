@@ -58,6 +58,8 @@ describe('Topbar (UX1b: menu utente dall\'avatar — mobile logout)', () => {
     expect(screen.getByText('ADMIN')).toBeInTheDocument()
     expect(screen.getByText('Profilo')).toBeInTheDocument()
     expect(screen.getByText('Impostazioni')).toBeInTheDocument()
+    // UX2: voce Guida vicino a Profilo/Impostazioni
+    expect(screen.getByText('Guida')).toBeInTheDocument()
     expect(screen.getByText('Esci')).toBeInTheDocument()
   })
 
@@ -69,6 +71,8 @@ describe('Topbar (UX1b: menu utente dall\'avatar — mobile logout)', () => {
     fireEvent.click(await screen.findByLabelText('Menu'))
 
     expect(await screen.findByText('Profilo')).toBeInTheDocument()
+    // UX2: la guida è visibile anche agli OPERATOR (documentazione pubblica)
+    expect(screen.getByText('Guida')).toBeInTheDocument()
     expect(screen.getByText('Esci')).toBeInTheDocument()
     expect(screen.queryByText('Impostazioni')).not.toBeInTheDocument()
   })

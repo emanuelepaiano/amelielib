@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Locations — Amelielib</title>
+<link rel="stylesheet" href="../../stile.css">
+</head>
+<body>
+<nav class="nav"><div class="inner">
+  <a href="../index.html">📚 Home</a>
+  <a href="index.html">User manual</a>
+  <a href="../tecnica/index.html">Technical docs</a>
+  <a href="../../index.html">Italiano</a>
+</div></nav>
+<main>
+<header class="pagina">
+  <div class="crumb">User manual</div>
+  <h1>Locations</h1>
+</header>
+
+<h2>What they are for</h2>
+<p><strong>Locations</strong> are the physical spots in the premises where books are kept: a shelf, an area of a corridor, a display. Every location has a <strong>name</strong> (e.g. «Shelf 3») and, optionally, a <strong>corridor</strong> (e.g. «Corridor A»). The app always shows them as a combined string:</p>
+<pre><code>Corridor A · Shelf 3</code></pre>
+
+<h2>Creating and managing locations</h2>
+<p>The <strong>Locations</strong> page is a table where every row is a location. You can:</p>
+<ul>
+  <li><strong>create</strong> a new location (name required, corridor optional);</li>
+  <li><strong>edit</strong> name and corridor — if you remove the corridor, the location keeps only its name;</li>
+  <li><strong>delete</strong> a location — only possible if <strong>no book</strong> is placed there; if there are books, deletion is refused: you must first move or «unassign» the books.</li>
+</ul>
+<p>The search box at the top searches by <strong>name</strong> or <strong>corridor</strong> (substring, case-insensitive).</p>
+
+<h2>Linking books to locations</h2>
+<p>The location is <strong>not</strong> managed here: it is assigned <strong>from the book form</strong> (in <a href="libri.html">Books</a>, field <em>Location</em>). A book can also stay <strong>without a location</strong> — it is an optional field. Once assigned:</p>
+<ul>
+  <li>the catalog shows a <strong>Location</strong> column, and you can <strong>filter books by location</strong>;</li>
+  <li>in the <a href="prestiti.html">loans</a> list every row shows the book's location, and the <strong>Locate</strong> button shows it in a popover.</li>
+</ul>
+
+<div class="note"><strong>Organization tip:</strong> use the name for the shelf («Shelf 3») and the corridor for the area («Corridor A»): that way the combinations stay readable even for a new colleague. Locations are available to both roles (Administrator and Operator).</div>
+
+<footer class="fine">User manual · <a href="index.html">← Index</a> · <a href="csv.html">Next: CSV export and import →</a></footer>
+</main>
+</body>
+</html>
