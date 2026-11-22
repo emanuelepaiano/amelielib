@@ -110,6 +110,7 @@ class LoanServiceTest {
 
         assertThat(response.status()).isEqualTo(LoanStatus.PENDING);
         assertThat(response.bookTitle()).isEqualTo("Il Nome della Rosa");
+        assertThat(response.memberId()).isEqualTo(1L);
         assertThat(response.memberName()).isEqualTo("Mario Rossi");
         assertThat(response.checkoutDate()).isEqualTo(TODAY);
         assertThat(response.dueDate()).isEqualTo(TODAY.plusDays(14));
@@ -205,6 +206,7 @@ class LoanServiceTest {
 
         LoanResponse response = loanService.findById(1L);
 
+        assertThat(response.memberId()).isEqualTo(1L);
         assertThat(response.locationName()).isEqualTo("Corridoio A · Scaffale 3");
     }
 
@@ -239,6 +241,7 @@ class LoanServiceTest {
 
         var page = loanService.findAll(null, null, null, 0, 10, null);
 
+        assertThat(page.getContent().get(0).memberId()).isEqualTo(1L);
         assertThat(page.getContent().get(0).locationName()).isEqualTo("Scaffale 3");
     }
 

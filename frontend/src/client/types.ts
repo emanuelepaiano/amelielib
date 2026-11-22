@@ -21,7 +21,7 @@ export interface paths {
         post?: never;
         /**
          * Elimina un iscritto
-         * @description 400 se l'iscritto ha prestiti PENDING (in corso).
+         * @description 400 se l'iscritto ha prestiti associati (in qualunque stato: bloccare la deletion evita prestiti orfani che romperebbero l'import dei backup AM5).
          */
         delete: operations["deleteMember"];
         options?: never;
@@ -65,7 +65,7 @@ export interface paths {
         post?: never;
         /**
          * Elimina un libro
-         * @description 400 se il libro ha prestiti PENDING (in corso).
+         * @description 400 se il libro ha prestiti associati (in qualunque stato: bloccare la deletion evita prestiti orfani che romperebbero l'import dei backup AM5).
          */
         delete: operations["deleteBook"];
         options?: never;
@@ -154,12 +154,12 @@ export interface paths {
         };
         /**
          * Impostazioni avanzate correnti
-         * @description Durata predefinita del prestito in giorni (default 14) e separatore di colonne CSV (default `,`). Solo Administrator.
+         * @description Durata predefinita del prestito in giorni (default 14), separatore di colonne CSV (default `,`) e identità dell'app: appName (default "Amelielib"), appTagline (default "la libreria di amelie"), logo (data URL PNG o null). Solo Administrator.
          */
-        get: operations["get"];
+        get: operations["get_1"];
         /**
          * Aggiorna le impostazioni avanzate
-         * @description body: loanDays (≥ 1) e csvDelimiter opzionale (carattere singolo, diverso da " e dai spazi/a capo; assente → invariato). Solo Administrator; il nuovo valore è attivo per i check-out senza scadenza esplicita e per l'export/import CSV.
+         * @description body: loanDays (≥ 1), csvDelimiter opzionale (carattere singolo, diverso da " e dai spazi/a capo; assente → invariato), appName/appTagline opzionali (non vuoti, max 100/200 caratteri; assenti → invariati) e logo opzionale (data URL PNG, max 256 KB; assente → invariato). Solo Administrator; i nuovi valori sono attivi per i check-out senza scadenza esplicita, per l'export/import CSV e per la sidebar (GET /api/brand).
          */
         put: operations["put"];
         post?: never;
@@ -226,7 +226,7 @@ export interface paths {
         };
         /**
          * Elenco prestiti (paginato)
-         * @description Filtri: status (PENDING, RETURNED), overdue=true (solo PENDING con dueDate nel passato), q (sottoset case-insensitive su titolo/autore del libro o nome/cognome dell'iscritto). Ordine: sort=campo oppure sort=campo,asc|desc (campi: id, checkoutDate, dueDate, returnDate, status; campo non ordinabile → 400). Parametri di pagina: page (default 0), size (default 10). Ogni prestito è arricchito con `bookTitle`, `memberName` e `locationName` (display della posizione del libro, AM7; null se il libro non ne ha).
+         * @description Filtri: status (PENDING, RETURNED), overdue=true (solo PENDING con dueDate nel passato), q (sottoset case-insensitive su titolo/autore del libro o nome/cognome dell'iscritto). Ordine: sort=campo oppure sort=campo,asc|desc (campi: id, checkoutDate, dueDate, returnDate, status; campo non ordinabile → 400). Parametri di pagina: page (default 0), size (default 10). Ogni prestito è arricchito con `bookTitle`, `memberName` e `locationName` (display della posizione del libro, AM7; null se il libro non ne ha); esposto anche `memberId` per il dettaglio dell'iscritto (UX3).
          */
         get: operations["getAllLoans"];
         put?: never;
@@ -498,7 +498,7 @@ export interface paths {
         };
         /**
          * Prestito per ID
-         * @description Arricchito con titolo del libro, nome dell'iscritto, posizione del libro (`locationName`, null se assente) e flag overdue.
+         * @description Arricchito con titolo del libro, nome dell'iscritto, posizione del libro (`locationName`, null se assente) e flag overdue; esposto anche `memberId` per il dettaglio dell'iscritto (UX3).
          */
         get: operations["getLoanById"];
         put?: never;
@@ -569,6 +569,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/brand": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Identità dell'app (nome, slogan, logo)
+         * @description AM13: `name` e `tagline` sono sempre valorizzati (default "Amelielib" / "la libreria di amelie" se non configurati in Impostazioni → Avanzate); `logo` è la data URL PNG personalizzata o null. AM14: endpoint pubblico (nessun token): usato dalla sidebar dopo il login e dalla schermata di login prima dell'autenticazione.
+         */
+        get: operations["get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/me": {
         parameters: {
             query?: never;
@@ -604,6 +624,26 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/advanced/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Rimuove il logo personalizzato
+         * @description AM13: rimuove il logo PNG configurato (torna al logo predefinito); 204 anche se già assente. Solo Administrator.
+         */
+        delete: operations["deleteLogo"];
         options?: never;
         head?: never;
         patch?: never;
@@ -732,11 +772,17 @@ export interface components {
             /** Format: int32 */
             loanDays: number;
             csvDelimiter?: string;
+            appName?: string;
+            appTagline?: string;
+            logo?: string;
         };
         AdvancedSettingsResponse: {
             /** Format: int32 */
             loanDays?: number;
             csvDelimiter?: string;
+            appName?: string;
+            appTagline?: string;
+            logo?: string;
         };
         LoanRequest: {
             /** Format: int64 */
@@ -753,6 +799,8 @@ export interface components {
             id?: number;
             /** Format: int64 */
             bookId?: number;
+            /** Format: int64 */
+            memberId?: number;
             bookTitle?: string;
             memberName?: string;
             locationName?: string;
@@ -878,14 +926,14 @@ export interface components {
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
+            size?: number;
+            content?: components["schemas"]["MemberResponse"][];
+            /** Format: int32 */
             number?: number;
             /** Format: int32 */
             numberOfElements?: number;
             first?: boolean;
             last?: boolean;
-            /** Format: int32 */
-            size?: number;
-            content?: components["schemas"]["MemberResponse"][];
             sort?: components["schemas"]["SortObject"][];
             pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
@@ -914,14 +962,14 @@ export interface components {
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
+            size?: number;
+            content?: components["schemas"]["LocationResponse"][];
+            /** Format: int32 */
             number?: number;
             /** Format: int32 */
             numberOfElements?: number;
             first?: boolean;
             last?: boolean;
-            /** Format: int32 */
-            size?: number;
-            content?: components["schemas"]["LocationResponse"][];
             sort?: components["schemas"]["SortObject"][];
             pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
@@ -932,17 +980,22 @@ export interface components {
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
+            size?: number;
+            content?: components["schemas"]["LoanResponse"][];
+            /** Format: int32 */
             number?: number;
             /** Format: int32 */
             numberOfElements?: number;
             first?: boolean;
             last?: boolean;
-            /** Format: int32 */
-            size?: number;
-            content?: components["schemas"]["LoanResponse"][];
             sort?: components["schemas"]["SortObject"][];
             pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
+        };
+        BrandResponse: {
+            name?: string;
+            tagline?: string;
+            logo?: string;
         };
         PageBookResponse: {
             /** Format: int32 */
@@ -950,14 +1003,14 @@ export interface components {
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
+            size?: number;
+            content?: components["schemas"]["BookResponse"][];
+            /** Format: int32 */
             number?: number;
             /** Format: int32 */
             numberOfElements?: number;
             first?: boolean;
             last?: boolean;
-            /** Format: int32 */
-            size?: number;
-            content?: components["schemas"]["BookResponse"][];
             sort?: components["schemas"]["SortObject"][];
             pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
@@ -974,14 +1027,14 @@ export interface components {
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
+            size?: number;
+            content?: components["schemas"]["UserResponse"][];
+            /** Format: int32 */
             number?: number;
             /** Format: int32 */
             numberOfElements?: number;
             first?: boolean;
             last?: boolean;
-            /** Format: int32 */
-            size?: number;
-            content?: components["schemas"]["UserResponse"][];
             sort?: components["schemas"]["SortObject"][];
             pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
@@ -1402,7 +1455,7 @@ export interface operations {
             };
         };
     };
-    get: {
+    get_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -2015,6 +2068,26 @@ export interface operations {
             };
         };
     };
+    get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["BrandResponse"];
+                };
+            };
+        };
+    };
     me: {
         parameters: {
             query?: never;
@@ -2054,6 +2127,24 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["BackupExportResponse"];
                 };
+            };
+        };
+    };
+    deleteLogo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

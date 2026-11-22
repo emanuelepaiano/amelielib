@@ -8,9 +8,9 @@ import { useMembersTotal } from '../hooks/use-members'
 import { useLoansTotal } from '../hooks/use-loans'
 import { useLogout } from '../hooks/use-auth'
 import { useMe } from '../hooks/use-me'
+import { useBrand } from '../hooks/use-brand'
 import { Avatar } from './avatar'
-import { Button } from './ui/button'
-import { IconBook, IconDashboard, IconLibrary, IconMapPin, IconRepeat, IconSettings, IconUser, IconUsers } from './icons'
+import { IconBook, IconDashboard, IconHelp, IconLibrary, IconLogout, IconMapPin, IconRepeat, IconSettings, IconUser, IconUsers } from './icons'
 
 /**
  * Voci di navigazione: `label` è una chiave i18n (FE10), tradotta al render.
@@ -37,7 +37,9 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/posizioni', label: 'nav.locations', icon: IconMapPin, end: false, section: 'main' },
   // Zona utente in basso (S36): Profilo visibile a tutti i ruoli (cambio password)
   { to: '/profilo', label: 'nav.profile', icon: IconUser, end: false, section: 'user' },
-  { to: '/impostazioni', label: 'nav.settings', icon: IconSettings, end: false, adminOnly: true, section: 'user' }
+  { to: '/impostazioni', label: 'nav.settings', icon: IconSettings, end: false, adminOnly: true, section: 'user' },
+  // UX2: guida — documentazione del progetto (frontend/public/docs), visibile a tutti i ruoli
+  { to: '/guida', label: 'nav.guide', icon: IconHelp, end: false, section: 'user' }
 ]
 
 /** Voci visibili per il ruolo della sessione corrente (AM4, TAM4.1). */
@@ -53,6 +55,7 @@ export const TITLES: Record<string, MessageKey> = {
   '/prestiti': 'nav.loans',
   '/posizioni': 'nav.locations',
   '/profilo': 'nav.profile',
+  '/guida': 'nav.guide',
   '/impostazioni': 'nav.settings'
 }
 
@@ -66,6 +69,7 @@ export function Sidebar() {
   const logout = useLogout()
   const navigate = useNavigate()
   const { data: me } = useMe() // AV1: avatar dell'utente corrente
+  const { data: brand } = useBrand() // AM13: nome/slogan/logo dall'identità dell'app
   const counts: Record<string, number | undefined> = {
     '/libri': books.data?.totalElements,
     '/iscritti': members.data?.totalElements,
@@ -83,13 +87,23 @@ export function Sidebar() {
 
   return (
     <aside className="hidden flex-col border-r border-line bg-card mob:flex">
+      {/* AM13: logo/nome/slogan dall'identità dell'app (GET /api/brand,
+          configurabili in Impostazioni → Avanzate; default Amelielib). */}
       <div className="flex items-center gap-2.5 border-b border-line px-4 py-[18px] mob:justify-center mob:px-2 mob:py-3.5 side:px-4 side:py-[18px]">
-        <div className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[9px] bg-primary text-white">
-          <IconLibrary />
-        </div>
+        {brand?.logo ? (
+          <img
+            src={brand.logo}
+            alt=""
+            className="h-[34px] w-[34px] shrink-0 rounded-[9px] object-cover"
+          />
+        ) : (
+          <div className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[9px] bg-primary text-white">
+            <IconLibrary />
+          </div>
+        )}
         <div className="hidden side:block">
-          <div className="text-[15px] font-bold">{t('common.brand')}</div>
-          <div className="text-[11.5px] text-muted">{t('common.brandTagline')}</div>
+          <div className="truncate text-[15px] font-bold">{brand?.name ?? 'Amelielib'}</div>
+          <div className="truncate text-[11.5px] text-muted">{brand?.tagline ?? 'la libreria di amelie'}</div>
         </div>
       </div>
 
@@ -102,11 +116,13 @@ export function Sidebar() {
         ))}
       </nav>
 
-      {/* Zona utente (S36): Profilo/Impostazioni sopra il footer, separatore in alto. */}
+      {/* Zona utente (S36): Profilo/Impostazioni sopra il footer, separatore in alto.
+          UX: ESCI è una voce di menù con icona, sotto Impostazioni (non più nel footer). */}
       <div className="border-t border-line px-2.5 py-2 mob:px-2 mob:py-2">
         {userItems.map(item => (
           <NavRow key={item.to} {...item} secondary />
         ))}
+        <LogoutRow disabled={logout.isPending} label={t('common.logout')} onLogout={onLogout} />
       </div>
 
       <div className="hidden side:block border-t border-line px-3 py-3">
@@ -116,20 +132,29 @@ export function Sidebar() {
             <div className="truncate text-[13px] font-semibold">{session?.username}</div>
             <div className="text-[11px] text-faint">{session?.role}</div>
           </div>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={onLogout}
-            disabled={logout.isPending}
-            title={t('common.logout')}
-            aria-label={t('common.logout')}
-          >
-            {t('common.logout')}
-          </Button>
         </div>
-        <div className="mt-2 text-[11px] text-faint">{t('common.apiVersion')}</div>
       </div>
     </aside>
+  )
+}
+
+/**
+ * UX: voce di menù "Esci" (azione, non rotta) — stesso stile delle voci
+ * secondarie della zona utente (icona + etichetta), sotto Impostazioni.
+ */
+function LogoutRow({ disabled, label, onLogout }: { disabled: boolean; label: string; onLogout: () => void }) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onLogout}
+      title={label}
+      aria-label={label}
+      className="mb-0.5 flex w-full items-center justify-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[12.5px] font-medium text-faint hover:bg-hover hover:text-fg side:justify-start disabled:cursor-not-allowed disabled:opacity-60"
+    >
+      <IconLogout className="shrink-0 text-faint" />
+      <span className="hidden side:inline">{label}</span>
+    </button>
   )
 }
 

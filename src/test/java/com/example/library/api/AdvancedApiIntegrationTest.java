@@ -68,6 +68,7 @@ class AdvancedApiIntegrationTest {
     }
 
     // TAM4.3: file assente → durata predefinita 14 giorni
+    // AM13: + nome/slogan di default e logo null
     @Test
     void adminOttieneAvanzateConFileAssente_200Default() throws Exception {
         Files.deleteIfExists(Path.of(advancedFile));
@@ -77,7 +78,10 @@ class AdvancedApiIntegrationTest {
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.loanDays").value(14))
-                .andExpect(jsonPath("$.csvDelimiter").value(","));
+                .andExpect(jsonPath("$.csvDelimiter").value(","))
+                .andExpect(jsonPath("$.appName").value("Amelielib"))
+                .andExpect(jsonPath("$.appTagline").value("la libreria di amelie"))
+                .andExpect(jsonPath("$.logo").doesNotExist());
     }
 
     // TAM12.1: separatore salvato → export e import lo usano (poi si ripristina il default)
@@ -219,6 +223,26 @@ class AdvancedApiIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
                 .andExpect(status().isBadRequest());
+    }
+
+    // AM13: logo non valido (tipo non PNG, oversize) → 400, nessun cambio
+    @Test
+    void adminSalvaLogoNonValido_400() throws Exception {
+        Files.deleteIfExists(Path.of(advancedFile));
+        String token = login("admin", "admin");
+
+        String jpeg = "data:image/jpeg;base64," + "A".repeat(100);
+        String oversize = "data:image/png;base64," + "A".repeat(349536); // > 256 KB decodificati
+        for (String invalid : new String[]{jpeg, oversize}) {
+            mockMvc.perform(put("/api/admin/advanced")
+                            .header("Authorization", "Bearer " + token)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"loanDays\":21,\"logo\":\"" + invalid + "\"}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.message").value("Logo non valido: immagine PNG richiesta (data URL), massimo 256 KB"));
+        }
+        // Il file non è stato scritto
+        assertThat(Files.exists(Path.of(advancedFile))).isFalse();
     }
 
     // TAM4.3: l'Operator non può leggere/salvare le avanzate → 403

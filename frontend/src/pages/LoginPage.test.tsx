@@ -36,13 +36,24 @@ beforeEach(() => {
 })
 
 describe('LoginPage (FE9)', () => {
-  it('RENDER il form con il hint delle credenziali di default', () => {
+  it('RENDER il form senza il hint delle credenziali di default (UX2)', () => {
     mockFetch(() => ({ status: 401, body: { message: 'n/a' } }))
     renderLogin()
     expect(screen.getByLabelText('Username')).toBeInTheDocument()
     expect(screen.getByLabelText('Password')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Accedi' })).toBeInTheDocument()
-    expect(screen.getByText(/Utente di default/)).toBeInTheDocument()
+    // UX2: il suggerimento delle credenziali di default non è più mostrato
+    expect(screen.queryByText(/Utente di default/)).not.toBeInTheDocument()
+  })
+
+  it('UX2c/S68: NON mostra più il nome dell\'autore; selettore di lingua presente', () => {
+    mockFetch(() => ({ status: 401, body: { message: 'n/a' } }))
+    renderLogin()
+    // UX2c (S68): la firma dell'autore è stata rimossa dalla schermata di login
+    expect(screen.queryByRole('link', { name: 'Emanuele Paiano' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Emanuele Paiano')).not.toBeInTheDocument()
+    // selettore di lingua presente anche in schermata di login (FE10/UX2)
+    expect(screen.getByLabelText('Seleziona lingua')).toBeInTheDocument()
   })
 
   it('MOSTRA il toast di errore con credenziali errate (401)', async () => {
@@ -55,6 +66,31 @@ describe('LoginPage (FE9)', () => {
     expect(screen.getByText('Credenziali non valide')).toBeInTheDocument()
     // nessun redirect: restiamo in login
     expect(screen.getByRole('button', { name: 'Accedi' })).toBeInTheDocument()
+  })
+
+  it('AM14: RENDER il logo personalizzato e il nome configurati (GET /api/brand pubblico)', async () => {
+    const logo = 'data:image/png;base64,AAAABBBB'
+    mockFetch(url =>
+      url === '/api/brand'
+        ? { status: 200, body: { name: 'Biblioteca Amalia', tagline: 'il mio catalogo', logo } }
+        : { status: 401, body: { message: 'n/a' } }
+    )
+    const { container } = renderLogin()
+    expect(await screen.findByText('Biblioteca Amalia')).toBeInTheDocument()
+    const img = container.querySelector('img')
+    expect(img).not.toBeNull()
+    expect(img).toHaveAttribute('src', logo)
+  })
+
+  it('AM14: SENZA logo configurato mostra l\'icona di default e il nome i18n', () => {
+    mockFetch(url =>
+      url === '/api/brand'
+        ? { status: 200, body: { name: 'Amelielib', tagline: 'la libreria di amelie', logo: null } }
+        : { status: 401, body: { message: 'n/a' } }
+    )
+    const { container } = renderLogin()
+    expect(container.querySelector('img')).toBeNull()
+    expect(screen.getByText('Amelielib')).toBeInTheDocument()
   })
 
   it('AL SUCCESSO salva la sessione e va alla dashboard', async () => {

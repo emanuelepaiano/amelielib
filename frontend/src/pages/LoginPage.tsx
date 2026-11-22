@@ -4,17 +4,26 @@ import { useI18n } from '../i18n'
 import { Button } from '../components/ui/button'
 import { Input } from '../components/ui/input'
 import { useLogin } from '../hooks/use-auth'
+import { useBrand } from '../hooks/use-brand'
+import { LanguageSelect } from '../components/language-select'
 import { ApiError } from '../lib/api'
 import { useToast } from '../lib/toast'
 
 /**
- * FE9: schermata di login (utente di default `admin`/`admin`).
+ * FE9: schermata di login.
  * Al successo salva la sessione e porta alla dashboard; credenziali errate →
  * toast con il messaggio dell'API (400/401).
  * FE10: stringhe per l'utente dai dizionari i18n (it/en).
+ * AM14: identità dell'app (`GET /api/brand`, pubblico) mostrata anche qui,
+ * prima dell'autenticazione: logo personalizzato (o icona di default) e nome
+ * configurato in Impostazioni → Avanzate.
+ * UX2: nessun suggerimento delle credenziali di default in schermata;
+ * selettore di lingua (FE10) presente anche qui.
+ * UX2c (S68): rimosso il nome dell'autore dalla schermata di login.
  */
 export function LoginPage() {
   const { t } = useI18n()
+  const { data: brand } = useBrand()
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const login = useLogin()
@@ -45,13 +54,22 @@ export function LoginPage() {
     <div className="flex h-full items-center justify-center bg-bg p-4">
       <div className="w-full max-w-[380px] rounded-card border border-line bg-card p-6 shadow-card">
         <div className="mb-5 flex flex-col items-center gap-2 text-center">
-          <div className="flex h-11 w-11 items-center justify-center rounded-[10px] bg-primary text-white">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-5 w-5">
-              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
-              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
-            </svg>
-          </div>
-          <h1 className="text-[18px] font-bold">{t('login.title')}</h1>
+          {/* AM14: logo personalizzato dall'identità dell'app (o icona di default) */}
+          {brand?.logo ? (
+            <img
+              src={brand.logo}
+              alt=""
+              className="h-11 w-11 shrink-0 rounded-[10px] object-cover"
+            />
+          ) : (
+            <div className="flex h-11 w-11 items-center justify-center rounded-[10px] bg-primary text-white">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-5 w-5">
+                <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+                <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+              </svg>
+            </div>
+          )}
+          <h1 className="text-[18px] font-bold">{brand?.name ?? t('login.title')}</h1>
           <p className="text-[13px] text-muted">{t('login.subtitle')}</p>
         </div>
 
@@ -85,10 +103,10 @@ export function LoginPage() {
           </Button>
         </form>
 
-        <p className="mt-4 text-center text-[12px] text-faint">
-          {t('login.defaultHint')} <span className="mono text-muted">admin</span> /{' '}
-          <span className="mono text-muted">admin</span>
-        </p>
+        {/* UX2: selettore di lingua (FE10) — UX2c (S68): firma autore rimossa */}
+        <div className="mt-4 flex justify-end">
+          <LanguageSelect />
+        </div>
       </div>
     </div>
   )

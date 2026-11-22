@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Docker deployment — Amelielib</title>
+<link rel="stylesheet" href="../../stile.css">
+</head>
+<body>
+<nav class="nav"><div class="inner">
+  <a href="../index.html">📚 Home</a>
+  <a href="../manuale/index.html">User manual</a>
+  <a href="index.html">Technical docs</a>
+  <a href="../../index.html">Italiano</a>
+</div></nav>
+<main>
+<header class="pagina">
+  <div class="crumb">Technical documentation</div>
+  <h1>Docker deployment</h1>
+</header>
+
+<h2>Starting it</h2>
+<pre><code>docker compose up --build -d
+docker compose logs -f          # check: health UP, SPA on :8080</code></pre>
+<p>A <strong>single service</strong>: the API and the SPA live in the same container — the SPA is served from the static resources in <code>/app/static</code> (same origin, zero CORS). The <code>docker-compose.yml</code> stays unchanged across versions: one service.</p>
+
+<h2>The image</h2>
+<p>The <code>Dockerfile</code> is <strong>multi-stage</strong>:</p>
+<ol>
+  <li><strong>frontend stage</strong> — Node: <code>npm install</code> + <code>npm run build</code> → <code>dist/</code>;</li>
+  <li><strong>maven stage</strong> — Java/Maven: <code>mvn package</code> → jar <code>target/amelilib-2.1.0.jar</code>, with <code>dist/</code> copied into <code>classpath:/static</code>;</li>
+  <li><strong>runtime stage</strong> — Alpine with only the <strong>JRE 17 headless</strong> (no JDK), <strong>non-root</strong> user.</li>
+</ol>
+
+<h2>Healthcheck</h2>
+<p><code>GET /actuator/health</code> — configured in <code>docker-compose.yml</code> with the <code>liveness</code> and <code>readiness</code> groups: <code>{"status":"UP","groups":["liveness","readiness"]}</code>. The other actuator endpoints are hidden. This is the point Docker bases automatic restarts on.</p>
+
+<h2>Persistence</h2>
+<ul>
+  <li><strong>Volume <code>library-data</code></strong> → <code>/app/data</code> in the container: it contains both the database (H2 file-based <code>jdbc:h2:file:./data/librarydb</code>) and the configuration files (<code>amelilib-settings.json</code>, <code>amelilib-advanced.json</code>). The data survives <code>docker compose down && docker compose up</code>.</li>
+  <li><strong>Multi-DB</strong> (AM3): the engine is selectable among H2/SQLite/PostgreSQL/MySQL via <code>PUT /api/admin/settings</code> (file in the volume), Spring profiles or environment variables — precedence and migration flow in <a href="database.html">Database and profiles</a>.</li>
+</ul>
+
+<h2>Accessing the container</h2>
+<table>
+  <tr><th>URL</th><th>What</th></tr>
+  <tr><td><code>http://localhost:8080</code></td><td>SPA (login, dashboard, …)</td></tr>
+  <tr><td><code>http://localhost:8080/swagger-ui.html</code></td><td>Swagger UI — live spec</td></tr>
+  <tr><td><code>http://localhost:8080/v3/api-docs</code></td><td>OpenAPI JSON spec</td></tr>
+  <tr><td><code>http://localhost:8080/actuator/health</code></td><td>container health</td></tr>
+</table>
+
+<h2>Deployment backup</h2>
+<p>Two levels, not to be confused:</p>
+<ul>
+  <li><strong>Application backup</strong> (<code>GET /api/admin/backup/export</code>, ADMIN only): a JSON file with all the data — the «logical» restore point (works even across different engines).</li>
+  <li><strong>Volume backup</strong>: <code>docker run --rm -v &lt;vol&gt;:/d -v $PWD:/backup alpine tar czf /backup/library-data.tgz -C /d .</code> — physical copy of the volume, for infrastructure-level restore.</li>
+</ul>
+
+<div class="warn"><strong>Persistence and reset:</strong> <code>POST /api/admin/reset</code> wipes the business data <em>inside</em> the volume (the files stay); <code>docker compose down -v</code> instead <strong>deletes</strong> the volume. Before a <code>-v</code>, export the backup.</div>
+
+<footer class="fine">Technical documentation · <a href="index.html">← Index</a> · <a href="convenzioni.html">Next: Development conventions →</a></footer>
+</main>
+</body>
+</html>

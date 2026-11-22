@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CSV export and import — Amelielib</title>
+<link rel="stylesheet" href="../../stile.css">
+</head>
+<body>
+<nav class="nav"><div class="inner">
+  <a href="../index.html">📚 Home</a>
+  <a href="index.html">User manual</a>
+  <a href="../tecnica/index.html">Technical docs</a>
+  <a href="../../index.html">Italiano</a>
+</div></nav>
+<main>
+<header class="pagina">
+  <div class="crumb">User manual</div>
+  <h1>CSV export and import</h1>
+</header>
+
+<h2>What you can do</h2>
+<p>On the <strong>Books</strong>, <strong>Members</strong> and <strong>Loans</strong> pages you find a toolbar with the CSV buttons:</p>
+<table>
+  <tr><th>Page</th><th>Export CSV</th><th>Import CSV</th></tr>
+  <tr><td>Books</td><td>yes</td><td>yes</td></tr>
+  <tr><td>Members</td><td>yes</td><td>yes</td></tr>
+  <tr><td>Loans</td><td>yes</td><td>no (the history is built from check-outs and returns, not imported from files)</td></tr>
+</table>
+
+<h2>Exporting</h2>
+<p><strong>«Export CSV»</strong> downloads a <code>.csv</code> file with <strong>all the rows</strong> of the entity (not just the visible page), in <strong>UTF-8 with BOM</strong>: accents stay correct even when opening the file in Excel. The file is named with today's date, e.g. <code>books-2026-11-20.csv</code>.</p>
+
+<h2>Importing: the golden rule is that it is atomic</h2>
+<p><strong>«Import CSV»</strong> opens a file: before importing, the app shows a <strong>confirmation dialog with the row count</strong>. Then:</p>
+<ul>
+  <li>if <strong>all</strong> rows are valid → they are imported;</li>
+  <li>if even <strong>one</strong> row is invalid → <strong>nothing is imported</strong> and the app tells you <strong>which row</strong> has the problem and why («Row N: reason»). Fix the file and retry.</li>
+</ul>
+<p>This «all or nothing» behavior avoids ending up with a half-corrupted catalog.</p>
+
+<h2>CSV file rules</h2>
+<ul>
+  <li>the <strong>first row is the header</strong> with the column names (canonical English: <code>title</code>, <code>author</code>, <code>isbn</code>, … — never translated, so a file exported from Amelielib can be re-imported in any interface language);</li>
+  <li><strong>extra columns</strong> (e.g. an <code>id</code>) are ignored;</li>
+  <li><strong>dates</strong> in <code>yyyy-mm-dd</code> format (ISO-8601);</li>
+  <li><strong>Books</strong>: <code>title</code> and <code>author</code> required; <code>copies</code> integer ≥ 1 (empty → 1); <code>status</code> available/checked out/returned (empty → available); <code>description</code> max 4000 characters; <code>location</code> must be the <strong>exact display</strong> of an existing location (e.g. «Corridor A · Shelf 3») — if it does not exist, the row is an error;</li>
+  <li><strong>Members</strong>: <code>firstName</code>, <code>lastName</code> and <code>email</code> required (email validated); <code>active</code> true/false (empty → active); <code>registrationDate</code> <code>yyyy-mm-dd</code> (empty → today).</li>
+</ul>
+
+<h2>The column separator</h2>
+<p>By default the separator is the <strong>comma</strong>, but in some Excel versions (the Italian ones) the natural separator is the <strong>semicolon</strong>. The administrator can change the separator in <a href="impostazioni.html">Settings → Advanced</a>: export and import both use it, so the «export → edit in Excel → import» round trip stays consistent.</p>
+
+<div class="warn"><strong>Import = add, not overwrite.</strong> The CSV import <em>adds</em> new books/members: it does not <em>update</em> existing ones. To replace the whole dataset use the <a href="impostazioni.html">JSON backup</a> (administrator only), which is the tool designed for full migrations.</div>
+
+<footer class="fine">User manual · <a href="index.html">← Index</a> · <a href="profilo.html">Next: Profile →</a></footer>
+</main>
+</body>
+</html>

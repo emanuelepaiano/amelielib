@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Iscritti — Amelielib</title>
+<link rel="stylesheet" href="../stile.css">
+</head>
+<body>
+<nav class="nav"><div class="inner">
+  <a href="../index.html">📚 Home</a>
+  <a href="index.html">Manuale utente</a>
+  <a href="../tecnica/index.html">Documentazione tecnica</a>
+  <a href="../en/index.html">EN</a>
+</div></nav>
+<main>
+<header class="pagina">
+  <div class="crumb">Manuale utente</div>
+  <h1>Iscritti</h1>
+</header>
+
+<h2>L'elenco degli iscritti</h2>
+<p>La pagina <strong>Iscritti</strong> mostra tutti i soci della biblioteca: nome, cognome, e-mail, telefono, data di iscrizione e stato. La ricerca è per nome e/o cognome (sottoset, senza distinzione maiuscole/minuscole); c'è anche un filtro per <strong>stato</strong> (attivo/inattivo) e l'ordinamento per intestazione di colonna.</p>
+
+<h2>Creare un iscritto</h2>
+<table>
+  <tr><th>Campo</th><th>Obbligatorio</th><th>Note</th></tr>
+  <tr><td>Nome</td><td>sì</td><td>—</td></tr>
+  <tr><td>Cognome</td><td>sì</td><td>—</td></tr>
+  <tr><td>E-mail</td><td>sì</td><td>deve essere un indirizzo valido</td></tr>
+  <tr><td>Telefono</td><td>no</td><td>—</td></tr>
+  <tr><td>Indirizzo di domicilio</td><td>no</td><td>via, codice di avviamento postale, città e provincia: campi opzionali utili per le comunicazioni</td></tr>
+  <tr><td>Stato</td><td>no</td><td>di default l'iscritto è <strong>attivo</strong>; la data di iscrizione è oggi</td></tr>
+</table>
+
+<h2>Modificare, attivare, disattivare</h2>
+<p>La modale di modifica permette di aggiornare tutti i campi anagrafici (se un campo dell'indirizzo viene rimosso, si svuota) e, soprattutto, di <strong>attivare o disattivare</strong> l'iscritto:</p>
+<ul>
+  <li>un iscritto <strong>inattivo non può prendere in prestito</strong>: il check-out viene rifiutato;</li>
+  <li>lo stato non cambia «da solo»: devi disattivarlo esplicitamente (o riattivarlo quando serve).</li>
+</ul>
+
+<h2>Lo storico dei prestiti di un iscritto</h2>
+<p>Da ogni riga puoi aprire l'<strong>elenco dei prestiti</strong> dell'iscritto: i libri che ha in prestito adesso e quelli che ha restituito. È il punto di partenza più comodo per capire «di cosa si ricorda questo socio».</p>
+
+<h2>Eliminare</h2>
+<p>Un iscritto si può eliminare solo se <strong>non ha mai avuto prestiti</strong>: se ne ha anche solo uno (anche restituito) la cancellazione è rifiutata, così lo storico resta coerente. In pratica, per «archiviare» un socio che non viene più, meglio disattivarlo che cancellarlo.</p>
+
+<h2>Export e import</h2>
+<p>Come per i libri, in alto ci sono i pulsanti <strong>Esporta CSV</strong> e <strong>Importa CSV</strong> — per esportare l'anagrafica o importarla da un file (ad esempio un elenco Excel di soci). Regole in <a href="csv.html">Export e import CSV</a>.</p>
+
+<footer class="fine">Manuale utente · <a href="index.html">← Indice</a> · <a href="prestiti.html">Prossimo: Prestiti →</a></footer>
+</main>
+</body>
+</html>

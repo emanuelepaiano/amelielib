@@ -42,6 +42,16 @@ export function useBooks(filters: BookFilters) {
   })
 }
 
+/** Dettaglio singolo libro (UX3: popup informazioni nella pagina Prestiti). */
+export function useBookDetail(id: number | null) {
+  return useQuery({
+    queryKey: ['books', 'detail', id],
+    queryFn: () => api<Book>(`/api/books/${id}`),
+    enabled: id != null,
+    staleTime: 30_000
+  })
+}
+
 /** Totale libri per il badge nella sidebar (paginazione minima). */
 export function useBooksTotal() {
   return useQuery({

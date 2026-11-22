@@ -663,6 +663,184 @@ Nota di contesto: `Book.genre` esiste già (entità, DTO, colonna e campo form i
 
 > **Totale fase v2.1: ~9 sessioni (AM6 1 + AM7 2 + AM8 1 + AM9 1 + AM10 2 + AM11 1 + AM12 1), dopo la chiusura di AM5 (tag `v2.0.0`) → chiusura con il tag proposto `v2.1.0`.**
 
+### FE11 — i18n: nuove lingue (fuori roadmap, richiesta in S59)
+
+**Obiettivo**: estendere l'i18n dell'interfaccia da IT/EN a **8 lingue**: francese, spagnolo, tedesco, cinese, giapponese, arabo.
+
+**Decisioni di design (S59)**:
+- Un dizionario JSON per lingua in `frontend/src/i18n/` (`fr.json`/`es.json`/`de.json`/`zh.json`/`ja.json`/`ar.json`), stesse 391 chiavi di `it.json` (dizionario di riferimento); completezza garantita dal tipo `Record<Lang, Record<MessageKey, string>>` (la build tsc fallisce se manca una chiave).
+- `Lang` a 8 valori e `LANGS` a 8 voci in `index.tsx` con esonimi nativi (Italiano/English/Français/Español/Deutsch/中文/日本語/العربية); `getStoredLang` valida il valore persistito in `lib-lang` contro `LANGS`.
+- `fmtDate` locale-aware per tutte le lingue (`LOCALES`: `it-IT`, `en-GB`, `fr-FR`, `es-ES`, `de-DE`, `zh-CN`, `ja-JP`, `ar-u-nu-latn` — l'arabo usa la numerazione latina per coerenza con le altre lingue UI).
+- Nessun cambio API; il selettore in topbar è invariato nel codice (si amplia da solo con `LANGS`). **Il layout RTL per l'arabo non è implementato** (follow-up opzionale).
+
+- [x] **TFE11.1**: 6 nuovi dizionari (391 chiavi ciascuno, allineati su `it.json`) ✅ S59
+- [x] **TFE11.2**: `index.tsx` (`Lang`, `LANGS`, `DICTS`, `getStoredLang`), `format.ts` (map `LOCALES`), `SettingsPage.tsx` (prop `lang: Lang`) ✅ S59
+- [x] **TFE11.3**: test (selettore fr/de, persistenza `ja`, `getStoredLang` valore invalido, `translate` in 8 lingue, locale date fr/es/de/zh/ja/ar) + doc README/AGENTS/PROGRESS ✅ S59
+
+**Criteri di accettazione**
+- [x] UI disponibile in tutte le 8 lingue con selettore e persistenza funzionanti; `npm test` **137/137** verdi + `npm run build` verde (S59)
+
+> **Milestone FE11: CHIUSA** (S59, 2026-11-19: 8 lingue UI (IT/EN/FR/ES/DE/中文/日本語/العربية) — 6 dizionari nuovi (391 chiavi ciascuno), `Lang`/`LANGS`/`getStoredLang` aggiornati, `fmtDate` locale-aware per tutte le lingue (arabo con numerazione latina); `npm test` **137/137** + build verdi; nessun cambio API; branch `features/implementazione_fe11`). **Nota**: layout RTL arabo non implementato (follow-up opzionale).
+
+**Dipendenze**: FE10. **Stima**: 1 sessione (effettiva: 1).
+
+### FE12 — i18n: nuove lingue (fuori roadmap, richiesta in S60)
+
+**Obiettivo**: estendere l'i18n dell'interfaccia da 8 a **10 lingue**: russo, persiano.
+
+**Decisioni di design (S60)**:
+- Un dizionario JSON per lingua in `frontend/src/i18n/` (`ru.json`/`fa.json`), stesse 391 chiavi di `it.json` (dizionario di riferimento); completezza garantita dal tipo `Record<Lang, Record<MessageKey, string>>` (la build tsc fallisce se manca una chiave).
+- `Lang` a 10 valori e `LANGS` a 10 voci in `index.tsx` con esonimi nativi (…/Русский/فارسی); `getStoredLang` valida il valore persistito in `lib-lang` contro `LANGS`.
+- `fmtDate` locale-aware per tutte le lingue (`LOCALES` aggiunte: `ru-RU` → `gg.mm.aaaa`; `fa-IR-u-ca-gregory-nu-latn` → `aaaa/mm/gg` con calendario gregoriano — il default del locale persiano è il calendario jalali — e numerazione latina per coerenza con l'arabo).
+- Nessun cambio API; il selettore in topbar è invariato nel codice (si amplia da solo con `LANGS`). **Il layout RTL per arabo/persiano non è implementato** (follow-up opzionale).
+
+- [x] **TFE12.1**: 2 nuovi dizionari `ru.json`/`fa.json` (391 chiavi ciascuno, allineati su `it.json`) ✅ S60
+- [x] **TFE12.2**: `index.tsx` (`Lang`, `LANGS`, `DICTS`, `getStoredLang`), `format.ts` (map `LOCALES`) ✅ S60
+- [x] **TFE12.3**: test (selettore `ru`, persistenza `fa`, `getStoredLang` valore `ru`, `translate` in 10 lingue, locale date `ru`/`fa`) + doc README/AGENTS/PROGRESS ✅ S60
+
+**Criteri di accettazione**
+- [x] UI disponibile in tutte le 10 lingue con selettore e persistenza funzionanti; `npm test` **139/139** verdi + `npm run build` verde (S60)
+
+> **Milestone FE12: CHIUSA** (S60, 2026-11-19: 10 lingue UI (IT/EN/FR/ES/DE/中文/日本語/العربية/Русский/فارسی) — 2 dizionari nuovi (391 chiavi ciascuno), `Lang`/`LANGS`/`getStoredLang` aggiornati, `fmtDate` locale-aware (russo `gg.mm.aaaa`, persiano calendario gregoriano + numerazione latina `aaaa/mm/gg`); `npm test` **139/139** + build verdi; nessun cambio API; branch `features/implementazione_fe12`). **Nota**: layout RTL arabo/persiano non implementato (follow-up opzionale).
+
+**Dipendenze**: FE11. **Stima**: 1 sessione (effettiva: 1).
+
+### AM13 — Identità dell'app: nome, slogan e logo configurabili (fuori roadmap, richiesta in S61)
+
+**Obiettivo**: dopo il login la sidebar mostra sotto il logo un **nome** e una **slogan** dell'app, configurabili in Impostazioni → Avanzate (default `Amelielib` / `la libreria di amelie`), e dà la possibilità di **cambiare il logo con una PNG**. Il nome `spring-controller` residuo nel `frontend/package.json` viene rinominato in `amelilib-frontend`.
+
+**Decisioni di design (S61)**:
+- I brand restano nelle impostazioni avanzate (`data/amelilib-advanced.json`, fuori dal DB di business): `appName`/`appTagline` (assenti nel PUT → invariati; validati dal service: non vuoti, max 100/200 caratteri) e `logo` (data URL **PNG** solo, max 256 KB dopo il decoding — stesso limite dell'avatar AV1).
+- **`GET /api/brand`** (tutti i ruoli autenticati, NON `/api/admin/**`) restituisce `{name, tagline, logo}` con i default applicati server-side: la sidebar lo usa dopo il login (l'endpoint richiede autenticazione, quindi la schermata di login resta con l'identità i18n di sempre).
+- **`DELETE /api/admin/advanced/logo`** (solo ADMIN) rimuove il logo (204 idempotente, come `DELETE /api/auth/avatar`); gli altri campi restano invariati.
+- Frontend: `useBrand()` (query `['brand']`) nella sidebar (logo `<img>` se configurato, altrimenti icona predefinita; nome/slogan con fallback `Amelielib`/`la libreria di amelie` durante il caricamento); tab Avanzate: campi Nome app/Slogan + upload PNG (validazione client PNG + 256 KB) + tasto Rimuovi logo; `useSaveAdvanced`/`useRemoveLogo` invalidano anche la query `['brand']`. Le chiavi i18n `common.brand`/`common.brandTagline` sono rimosse (sostituite dai dati dinamici); +9 chiavi `settings.adv.*` per le 10 lingue (398 chiavi/dizionario).
+
+- [x] **TAM13.1**: backend — `AdvancedSettingsService` (`appName`/`appTagline`/`logo`/`removeLogo`/`brand()`, default `Amelielib`/`la libreria di amelie`, `MAX_LOGO_BYTES` 256 KB, `isValidLogo`), DTO `AdvancedSettingsRequest`/`Response` + `BrandResponse`, `BrandController` (`GET /api/brand`), `AdvancedController` (`DELETE /api/admin/advanced/logo`), spec springdoc aggiornata ✅ S61
+- [x] **TAM13.2**: test — `AdvancedSettingsServiceTest` (+7: brand default, round-trip, preservazione, validazioni nome/slogan/logo, removeLogo) + `BrandApiIntegrationTest` (+4: 401 senza token, 200 default, 200 per OPERATOR, rimozione logo idempotente) + `AdvancedApiIntegrationTest` (+1: logo non valido 400; assert brand nei default) ✅ S61
+- [x] **TAM13.3**: frontend — sidebar brand dinamico, `use-brand.ts`/`useRemoveLogo`, tab Avanzate (nome/slogan/logo PNG + rimozione), i18n 10 lingue, `frontend/package.json` → `amelilib-frontend`, tipi rigenerati da `/v3/api-docs` (istanza temporanea :8090 in-memory), test (+7: sidebar brand ×2, Avanzate ×5) + doc README/AGENTS/MILESTONES/PROGRESS ✅ S61
+
+**Criteri di accettazione**
+- [x] Sidebar mostra `Amelielib` / `la libreria di amelie` di default e riflette nome/slogan/logo salvati in Impostazioni → Avanzate (tutti i ruoli); upload PNG max 256 KB con rimozione; logo non PNG/oversize → 400; `mvn verify` **315 test** verdi (gate JaCoCo OK), `npm test` **146/146** + build verdi (S61)
+
+> **Milestone AM13: CHIUSA** (S61, 2026-11-20: `appName`/`appTagline`/`logo` in `GET/PUT /api/admin/advanced` (default `Amelielib` / `la libreria di amelie`; logo data URL PNG max 256 KB), `DELETE /api/admin/advanced/logo`, `GET /api/brand` (tutti i ruoli autenticati); sidebar con logo/nome/slogan dinamici, tab Avanzate con nome/slogan + upload/rimozione logo PNG, i18n 10 lingue (398 chiavi/dizionario), `name` in `frontend/package.json` → `amelilib-frontend`; `mvn verify` **315 test** verdi + `npm test` **146/146** + build verdi; branch `features/implementazione_am13`).
+
+**Dipendenze**: AM4 (impostazioni avanzate), AV1 (pattern data URL). **Stima**: 1 sessione (effettiva: 1).
+
+---
+
+### AM14 — Identità dell'app nella schermata di login (fuori roadmap, richiesta in S62)
+
+**Obiettivo**: il logo personalizzato e il nome dell'app configurati in Impostazioni → Avanzate (AM13) sono visibili anche nella **schermata di login**, prima di entrare nell'app.
+
+**Decisioni di design (S62)**:
+- **`GET /api/brand` diventa pubblico** (nessun token): il brand non contiene dati sensibili (nome/slogan/logo dell'app, già esposti nella sidebar) e la schermata di login li mostra prima dell'autenticazione. Whitelist `AuthFilter`: `/api/auth/login` + `/api/brand`.
+- Frontend: `LoginPage` usa l'hook esistente `useBrand()` (il wrapper `api()` allega `Authorization` solo se c'è una sessione): logo personalizzato come `<img>` (altrimenti icona predefinita) e titolo `brand.name` con fallback `t('login.title')` durante il caricamento/in caso di errore; il sottotitolo resta la stringa i18n "Accedi per continuare".
+- Nessun nuovo endpoint né cambio di schema: cambia solo la description di `GET /api/brand` nella spec springdoc (tipi frontend rigenerati).
+
+- [x] **TAM14.1**: backend — `AuthFilter` (whitelist `/api/brand`), `BrandController` javadoc/description springdoc aggiornati ✅ S62
+- [x] **TAM14.2**: test — `BrandApiIntegrationTest` (il test 401 senza token sostituito da `brandSenzaToken_200Pubblico`) ✅ S62
+- [x] **TAM14.3**: frontend — `LoginPage` con logo/nome dinamici, test (+2: logo custom, fallback icona di default) + doc README/AGENTS/MILESTONES/PROGRESS ✅ S62
+
+**Criteri di accettazione**
+- [x] Logo personalizzato (Impostazioni → Avanzate) e nome configurati visibili nella schermata di login prima dell'ingresso; `mvn test` **315 test** verdi, `npm test` **148/148** + build verdi (S62)
+
+> **Milestone AM14: CHIUSA** (S62, 2026-11-20: `GET /api/brand` pubblico (nessun token) — la schermata di login mostra il logo personalizzato (o icona di default) e il nome dell'app configurato; backend **315 test** + frontend **148 test** verdi, build verdi; branch `features/implementazione_am14`).
+
+**Dipendenze**: AM13 (identità dell'app). **Stima**: 1 sessione (effettiva: 1).
+
+---
+
+### UX1 — Ottimizzazioni UX: tab Avanzate + voce ESCI in sidebar (fuori roadmap, richiesta in S63)
+
+**Obiettivo**: migliorare l'usabilità della SPA — (1) riorganizzare il form Impostazioni → Avanzate in sezioni container con il tasto Salva in basso, (2) trasformare il pulsante **Esci** del footer sidebar in una voce di menù con icona sotto la voce Impostazioni.
+
+**Decisioni di design (S63)**:
+- **Tab Avanzate**: due sezioni in container — **Prestiti e CSV** (durata predefinita del prestito + separatore colonne CSV) e **Identità dell'app** (nome, slogan, logo) — con un solo tasto **Salva** in fondo alla pagina che valida e invia tutti i campi (prima il tasto stava a metà form, davanti ai campi di identità che però il PUT già includeva).
+- **ESCI**: `<button>` nella zona utente della sidebar (sotto Impostazioni, stesso stile delle voci secondarie: icona log-out + etichetta; solo icona sotto `side` non estesa), rimosso dal footer che resta con avatar/username/ruolo. Non entra in `NAV_ITEMS`/`MobileNav`: è un'azione, non una rotta.
+- i18n: 2 chiavi nuove `settings.adv.section.loansCsv`/`settings.adv.section.identity` in tutte le 10 lingue (400 chiavi/dizionario); l'etichetta ESCI riusa la chiave esistente `common.logout`.
+- Nessun cambio API.
+
+- [x] **TUX1.1**: frontend — `SettingsPage.tsx` `AdvancedTab` in 2 sezioni container + Salva unico in basso, i18n ×10 ✅ S63
+- [x] **TUX1.2**: frontend — `IconLogout` in `icons.tsx` + `LogoutRow` in `sidebar.tsx` sotto Impostazioni, pulsante rimosso dal footer ✅ S63
+- [x] **TUX1.3**: test + doc — +3 test frontend (sezioni Avanzate; ESCI renderizzato nella zona utente; click → `POST /api/auth/logout`), README/AGENTS/MILESTONES/PROGRESS allineati ✅ S63
+
+**Criteri di accettazione**
+- [x] Form Avanzate organizzato in sezioni con Salva in basso; ESCI voce di menù con icona sotto Impostazioni; `npm test` **151/151** + build verdi (S63)
+
+> **Milestone UX1: CHIUSA** (S63, 2026-11-20: lavoro frontend-only, nessun cambio API; frontend **151 test** verdi, build verde; branch `features/implementazione_ux1`).
+
+**Dipendenze**: nessuna. **Stima**: 1 sessione (effettiva: 1).
+
+---
+
+### UX1b — Menu utente in topbar: logout mobile (fuori roadmap, richiesta in S64)
+
+**Obiettivo**: dare un punto di accesso al **logout nella versione mobile/compatta** — sotto i 861px il footer della sidebar (dove UX1 ha messo la voce Esci) non è visibile e il bottom bar contiene solo rotte.
+
+**Decisioni di design (S64)**:
+- **Menu utente dall'avatar in topbar** (opzione scelta dall'utente tra topbar/bottom bar/profilo): avatar `h-8 w-8` (componente `Avatar` AV1) come trigger, visibile solo sotto la sidebar estesa (`side:hidden` — sopra gli 861px il footer sidebar mostra già utente + Esci, nessuna duplicazione).
+- Il menu (`Popover`) mostra username/ruolo (come il footer) + righe **Profilo**, **Impostazioni** (solo ADMIN) ed **Esci** (separata da una riga, stesso stile delle voci secondarie sidebar).
+- `popover.tsx`: nuova prop `direction: 'up' | 'down'` — default `'up'` (comportamento AM8 invariato); `'down'` per i trigger in alto, dove l'apertura verso l'alto uscirebbe dal viewport.
+- Nessuna chiave i18n nuova: riusate `nav.profile`, `nav.settings`, `common.logout`, `common.menu`.
+
+- [x] **TUX1b.1**: frontend — `topbar.tsx` menu utente dall'avatar (Profilo/Impostazioni/Esci) + `popover.tsx` prop `direction` ✅ S64
+- [x] **TUX1b.2**: test + doc — `topbar.test.tsx` nuovo (+3: menu ADMIN completo, OPERATOR senza Impostazioni, click Esci → `POST /api/auth/logout`), README/AGENTS/MILESTONES/PROGRESS allineati ✅ S64
+
+**Criteri di accettazione**
+- [x] Logout raggiungibile in versione mobile via menu topbar; `npm test` **154/154** + build verdi (S64)
+
+> **Milestone UX1b: CHIUSA** (S64, 2026-11-20: frontend-only, nessun cambio API; frontend **154 test** verdi, build verde; branch `features/implementazione_ux1b`).
+
+**Dipendenze**: UX1 (voce Esci in sidebar), AV1 (avatar). **Stima**: 1 sessione (effettiva: 1).
+
+---
+
+### UX2 — login (lingua, no hint, autore) + Guida (documentazione) + browser embedded Swagger (fuori roadmap, richiesta in S65)
+
+**Obiettivo**: cinque richieste UX (S65): (1) browser embedded nel frontend per la Swagger UI, voce da Impostazioni → Avanzate; (2) voce **Guida** nella barra vicino a Profilo/Impostazioni che mostra la documentazione in `docs/` (copiata nell'immagine Docker); (3) nome **Emanuele Paiano** come autore del progetto; (4) togliere l'indicazione "utente di default admin/admin" dalla schermata di login; (5) dropdown della lingua anche in login.
+
+**Decisioni di design (S65)**:
+- **Guida**: `NavItem` nella zona utente della sidebar (icona `IconHelp`, `to: /guida`, visibile a tutti i ruoli) + `MenuRow` nel menu utente della topbar (mobile). Nuova `GuidePage` sulla rotta `/guida` (protetta) che inquadra la documentazione in un iframe su `/docs/index.html`. La documentazione si sposta da `docs/` (root) a **`frontend/public/docs`** — Vite la copia in `dist/`, quindi finisce impacchettata nel jar e nell'immagine Docker (servita dal container su `/docs/index.html`; unica sorgente di verità).
+- **Swagger**: nuova sezione "Documentazione API" nella tab **Avanzate** di Impostazioni con pulsante toggle che apre/chiude un iframe su `/swagger-ui.html` (same origin in produzione; in dev proxy Vite `/swagger-ui` → `:8080`).
+- **Login**: rimosso il suggerimento delle credenziali di default (l'utente `admin`/`admin` resta creato dal seed API, ma non è più mostrato in schermata); aggiunto il `LanguageSelect` esistente (FE10) alla card di login + riga di firma "Progetto di Emanuele Paiano". L'autore è citato anche in `README.md` (testata), `frontend/package.json` (`author`) e `pom.xml` (`developers`).
+- i18n: +6 chiavi × 10 lingue (`nav.guide`, `settings.adv.section.docs`, `settings.adv.docsHint`, `settings.adv.docsOpen`, `settings.adv.docsClose`, `login.author`), rimossa `login.defaultHint` → **405 chiavi/dizionario**.
+
+- [x] **TUX2.1**: frontend — login: rimosso il hint delle credenziali di default, aggiunto selettore di lingua + firma dell'autore (Emanuele Paiano); i18n ×10; autore in README/package.json/pom.xml ✅ S65
+- [x] **TUX2.2**: frontend — Guida: voce in topbar (menu utente) + zona utente sidebar, rotta `/guida` con `GuidePage` (iframe della documentazione), `docs/` → `frontend/public/docs` (pacchettata in dist → jar → immagine Docker) ✅ S65
+- [x] **TUX2.3**: frontend — browser embedded Swagger in Impostazioni → Avanzate (iframe `/swagger-ui.html`) + proxy Vite per lo sviluppo ✅ S65
+- [x] **TUX2.4**: test + doc — +4 test (`GuidePage` nuovo, sidebar, topbar, settings), README/AGENTS/MILESTONES/PROGRESS allineati ✅ S65
+- [x] **TUX2.5 (S69/UX2d)**: follow-up utente — rimosso il testo "API v1.0.0 · springdoc" dal footer della sidebar; il pulsante Swagger in Avanzate apre `/swagger-ui.html` in una **nuova scheda** (`window.open`, target `_blank`) invece dell'iframe inline (rimossi stato `swaggerOpen` e iframe; i18n: −2 chiavi `common.apiVersion`/`settings.adv.docsClose` → **409 chiavi/dizionario**) ✅ S69
+
+**Criteri di accettazione**
+- [x] `npm test` **158/158** + build verde; documentazione presente in `dist/docs` (e quindi nell'immagine Docker) (S65)
+
+> **Milestone UX2: CHIUSA** (S65, 2026-11-21: frontend-only, nessun cambio API; frontend **158 test** verdi, build verde; branch `features/implementazione_ux2`).
+
+**Dipendenze**: UX1/UX1b (struttura dei menu), FE10 (i18n + `LanguageSelect`). **Stima**: 1 sessione (effettiva: 1).
+
+---
+
+### UX3 — Popup informazioni iscritto/libro in Prestiti (fuori roadmap, richiesta in S67)
+
+**Obiettivo**: nella tabella Prestiti, cliccando sul **nome di un iscritto** si apre un popup con i **contatti anagrafici e l'indirizzo** dell'iscritto; cliccando sul **titolo di un libro** si apre un popup con le **informazioni sul libro**.
+
+**Decisioni di design (S67)**:
+- **`memberId` in `LoanResponse`** (backend, campo nuovo retrocompatibile): l'enrichment dei prestiti espone già `bookTitle`/`memberName`; con `memberId` il popup può chiamare `GET /api/members/{id}` (il `bookId` c'era già per i libri). `@Operation` e README aggiornati.
+- **Lazy fetch dei dettagli**: nuovi hook `useBookDetail(id)` (`use-books.ts`) e `useMemberDetail(id)` (`use-members.ts`) — TanStack Query abilitato solo quando il popup è aperto, `staleTime` 30 s (riaprire la stessa riga non rifà il fetch).
+- **`LoansPage`**: titolo del libro e nome dell'iscritto diventano pulsanti (sottolineato tratteggiato, `aria-label` per lo screen reader) che aprono due `Dialog` con griglia etichetta/valore `DetailGrid`: libro (autore, ISBN, genere, lingua, data di pubblicazione, copie disponibili/totali, stato, posizione, descrizione) e iscritto (sezioni **Contatti**: email, telefono, stato, data di registrazione + **Indirizzo di domicilio**: via, CAP, città, provincia — fallback "Indirizzo non registrato").
+- i18n: +7 chiavi × 10 lingue (`loans.detailBookTitle`, `loans.detailMemberTitle`, `loans.detailContacts`, `loans.detailAddressTitle`, `loans.detailNoAddress`, `loans.detailBookAria`, `loans.detailMemberAria`) → **412 chiavi/dizionario**.
+
+- [x] **TUX3.1**: backend — `memberId` in `LoanResponse` + enrichment + `@Operation`/README aggiornati ✅ S67
+- [x] **TUX3.2**: frontend — `useBookDetail`/`useMemberDetail` + titolo/nome cliccabili in `LoansPage` + 2 popup (informazioni libro, contatti + indirizzo iscritto) + i18n ×10 + tipi rigenerati ✅ S67
+- [x] **TUX3.3**: test + doc — +3 test `LoansPage` (popup libro, popup iscritto, fallback no indirizzo), assertion `memberId` nei test di enrichment backend, README/AGENTS/MILESTONES/PROGRESS allineati ✅ S67
+
+**Criteri di accettazione**
+- [x] `mvn test` **315/315** + `npm test` **161/161** + build verdi; `memberId` verificato nell'API live (S67)
+
+> **Milestone UX3: CHIUSA** (S67, 2026-11-22: piccolo cambio backend (nuovo campo `memberId` in `LoanResponse`) + popup frontend; branch `features/implementazione_ux3`).
+
+**Dipendenze**: AM8 (enrichment prestiti), FE10 (i18n), FE9 (auth). **Stima**: 1 sessione (effettiva: 1).
+
 ---
 
 ## Piano operativo
@@ -699,10 +877,34 @@ Nota di contesto: `Book.genre` esiste già (entità, DTO, colonna e campo form i
 | AM10 Export/Import CSV ✅ | — | 2 sessioni | export 3 tabelle + import CSV libri/iscritti |
 | AM11 Reset database ✅ | — | 1 sessione | `POST /api/admin/reset` + zona a rischio UI |
 | AM12 Separatore CSV (avanzate) ✅ | — | 1 sessione | `csvDelimiter` via `/api/admin/advanced` (writer + parser) |
+| FE11 i18n nuove lingue (FR/ES/DE/ZH/JA/AR) ✅ | — | 1 sessione | 8 lingue UI (dizionari + selettore + date locale-aware), nessun cambio API |
+| FE12 i18n nuove lingue (RU/FA) ✅ | — | 1 sessione | 10 lingue UI, nessun cambio API |
+| AM13 Identità app (nome/slogan/logo) ✅ | — | 1 sessione | brand dinamico in sidebar + nome/slogan/logo PNG via avanzate |
+| AM14 Identità app in login ✅ | — | 1 sessione | logo/nome configurati visibili nella schermata di login (`GET /api/brand` pubblico) |
+| UX1 Ottimizzazioni UX (Avanzate + ESCI) ✅ | — | 1 sessione | form Avanzate in sezioni con Salva in basso + ESCI voce di menù in sidebar |
+| UX1b Menu utente in topbar (logout mobile) ✅ | — | 1 sessione | avatar in topbar → Profilo/Impostazioni/Esci, visibile sotto la sidebar estesa |
+| UX2 Login (lingua/no hint/autore) + Guida + Swagger embedded ✅ | — | 1 sessione | Guida in-app (`/docs`) + browser Swagger in Avanzate + selettore lingua in login |
+| UX3 Popup informazioni iscritto/libro in Prestiti ✅ | — | 1 sessione | click su nome/titolo in Prestiti → popup contatti+indirizzo iscritto e informazioni libro (`memberId` in `LoanResponse`) |
 
 **Totale: 6-9 sessioni (M0–M5, chiuse) + 5 sessioni per la fase Frontend (S13–S17, completata) + ~8-9 sessioni per la fase v1.1 (FE6–FE10, pianificata in S18) → chiusura con tag `v1.1.0`.**
 
 **Fase v2.0: COMPLETATA (tag `v2.0.0` su `develop`). Fase v2.1 (AM6–AM12, pianificata S42, AM12 aggiunta S53): COMPLETATA — AM6 (S44), AM7 (S45), AM8 (S46), AM9 (S47), AM10 (S50), AM11 (S55–S56) e AM12 (S53) chiuse → **release `v2.1.0`** (S57: pom `2.1.0`, Dockerfile/compose allineati, tag `v2.1.0` su `develop`, rebuild Docker + verifica health).**
+
+**FE11 (fuori fase, richiesta in S59): CHIUSA (S59)** — i18n a 8 lingue (IT/EN/FR/ES/DE/中文/日本語/العربية), nessun cambio API, branch `features/implementazione_fe11`; layout RTL arabo non implementato (follow-up opzionale).
+
+**FE12 (fuori fase, richiesta in S60): CHIUSA (S60)** — i18n a 10 lingue (+ Русский/فارسی), nessun cambio API, branch `features/implementazione_fe12`; layout RTL arabo/persiano non implementato (follow-up opzionale).
+
+**AM13 (fuori fase, richiesta in S61): CHIUSA (S61)** — identità dell'app: nome/slogan configurabili in Impostazioni → Avanzate (default `Amelielib` / `la libreria di amelie`) mostrati sotto il logo nella sidebar dopo il login (`GET /api/brand`), logo personalizzabile con PNG (max 256 KB, `DELETE /api/admin/advanced/logo`), `name` in `frontend/package.json` → `amelilib-frontend`; backend 315 + frontend 146 test verdi; branch `features/implementazione_am13`.
+
+**AM14 (fuori fase, richiesta in S62): CHIUSA (S62)** — identità dell'app nella schermata di login: `GET /api/brand` **pubblico** (nessun token, whitelist `AuthFilter`) e la schermata di login mostra il logo personalizzato (o icona di default) e il nome dell'app configurati in Impostazioni → Avanzate, anche prima dell'autenticazione; backend 315 + frontend 148 test verdi, build verdi; branch `features/implementazione_am14`.
+
+**UX1 (fuori fase, richiesta in S63): CHIUSA (S63)** — ottimizzazioni UX frontend-only: tab Avanzate riorganizzata in 2 sezioni container (Prestiti e CSV; Identità dell'app) con il tasto Salva unico in basso; ESCI trasformato in voce di menù con icona log-out nella zona utente della sidebar (sotto Impostazioni), rimosso dal footer; i18n 10 lingue (400 chiavi/dizionario); frontend 151 test verdi, build verde; branch `features/implementazione_ux1`.
+
+**UX1b (fuori fase, richiesta in S64): CHIUSA (S64)** — logout raggiungibile in versione mobile: menu utente dall'avatar in topbar (visibile solo sotto la sidebar estesa) con username/ruolo + Profilo, Impostazioni (solo ADMIN) ed Esci; `popover.tsx` + prop `direction` (`up`/`down`); nessuna chiave i18n nuova; frontend 154 test verdi, build verde; branch `features/implementazione_ux1b`.
+
+**UX3 (fuori fase, richiesta in S67): CHIUSA (S67)** — nella tabella Prestiti il click sul nome dell'iscritto apre un popup con i contatti anagrafici e l'indirizzo di domicilio dell'iscritto e il click sul titolo del libro apre un popup con le informazioni del libro; backend: nuovo campo `memberId` in `LoanResponse` (retrocompatibile) per abilitare `GET /api/members/{id}`; frontend: hook `useBookDetail`/`useMemberDetail` (lazy fetch) + titolo/nome cliccabili in `LoansPage` (2 `Dialog` con griglia etichetta/valore); i18n 10 lingue (412 chiavi/dizionario); backend 315 + frontend 161 test verdi, build verdi; branch `features/implementazione_ux3`.
+
+**UX2 (fuori fase, richiesta in S65; follow-up S66/S68): CHIUSA (S65)** — login senza hint delle credenziali di default, con selettore di lingua e firma dell'autore (Emanuele Paiano, citato anche in README/package.json/pom.xml; **S66: la firma è solo il nome, come link a <https://emanuelepaiano.com>** — **S68 (UX2c): nome/firma dell'autore rimossi dalla schermata di login**); voce **Guida** nel menu utente topbar e nella zona utente sidebar (vicino a Profilo/Impostazioni) → pagina `#/guida` che mostra la documentazione del progetto in iframe (`docs/` → `frontend/public/docs`, impacchettata nel jar/immagine Docker, servita su `/docs/index.html`); tab Avanzate con sezione **Documentazione API** e browser embedded della Swagger UI (iframe `/swagger-ui.html`, proxy Vite in dev); i18n 10 lingue (405 chiavi/dizionario, rimossa `login.defaultHint`); nessun cambio API; frontend 158 test verdi, build verde; branch `features/implementazione_ux2`.
 
 ### Regole operative
 - Una sessione = un massimo di 2 task; mai saltare milestone (le dipendenze sono reali: il test di M3 presuppone gli enum di M1).

@@ -1,3 +1,5 @@
+import type { Lang } from '../i18n'
+
 /** Helper per date ISO-8601 (yyyy-MM-dd), come usate dall'API v1.0.0. */
 
 /** Serializza una Data in ISO locale (fuso dell'utente), senza sorprese UTC. */
@@ -19,16 +21,32 @@ export function addDaysISO(days: number): string {
   return toISO(d)
 }
 
+/** Mappatura lingua UI → BCP-47 locale (FE10, estesa in FE11/FE12). */
+const LOCALES: Record<Lang, string> = {
+  it: 'it-IT',
+  en: 'en-GB',
+  fr: 'fr-FR',
+  es: 'es-ES',
+  de: 'de-DE',
+  zh: 'zh-CN',
+  ja: 'ja-JP',
+  // ar: numerazione latina per coerenza con le altre lingue UI;
+  // fa: calendario gregoriano (il default è il calendario jalali persiano) + numerazione latina
+  ar: 'ar-u-nu-latn',
+  fa: 'fa-IR-u-ca-gregory-nu-latn',
+  ru: 'ru-RU'
+}
+
 /**
- * Formatta una data ISO-8601 (yyyy-MM-dd) secondo la locale UI (FE10):
- * `it` → gg/mm/aaaa, `en` → gg/mm/aaaa (en-GB, day-first per coerenza).
- * Null/undef → "—".
+ * Formatta una data ISO-8601 (yyyy-MM-dd) secondo la locale UI (FE10/FE11/FE12):
+ * `it`/`en`/`fr`/`es`/`ar` → gg/mm/aaaa, `de`/`ru` → gg.mm.aaaa, `zh`/`ja`/`fa` → aaaa/mm/gg
+ * (en-GB/en day-first per coerenza; fa: calendario gregoriano, numerazione latina). Null/undef → "—".
  */
-export function fmtDate(iso: string | null | undefined, locale: 'it' | 'en' = 'it'): string {
+export function fmtDate(iso: string | null | undefined, locale: Lang = 'it'): string {
   if (!iso) return '—'
   const [y, m, d] = iso.split('-').map(Number)
   const date = new Date(Date.UTC(y, m - 1, d))
-  return new Intl.DateTimeFormat(locale === 'it' ? 'it-IT' : 'en-GB', {
+  return new Intl.DateTimeFormat(LOCALES[locale], {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric'

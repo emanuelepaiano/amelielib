@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Database e profili — Amelielib</title>
+<link rel="stylesheet" href="../stile.css">
+</head>
+<body>
+<nav class="nav"><div class="inner">
+  <a href="../index.html">📚 Home</a>
+  <a href="../manuale/index.html">Manuale utente</a>
+  <a href="index.html">Documentazione tecnica</a>
+  <a href="../en/index.html">EN</a>
+</div></nav>
+<main>
+<header class="pagina">
+  <div class="crumb">Documentazione tecnica</div>
+  <h1>Database e profili</h1>
+</header>
+
+<h2>Engine supportati</h2>
+<table>
+  <tr><th>Engine</th><th>Profilo Spring</th><th>Nota</th></tr>
+  <tr><td><strong>H2</strong> (default)</td><td><code>application-h2.properties</code></td><td>file-based <code>jdbc:h2:file:./data/librarydb</code> (Docker volume <code>library-data</code>); in-memory nei test</td></tr>
+  <tr><td>SQLite</td><td><code>application-sqlite.properties</code></td><td>dialetto da <code>hibernate-community-dialects</code> (non presente nel core di Hibernate 6.4)</td></tr>
+  <tr><td>PostgreSQL</td><td><code>application-postgres.properties</code></td><td>richiede <code>host</code>/<code>port</code>/<code>name</code>/<code>username</code>/<code>password</code> completi</td></tr>
+  <tr><td>MySQL</td><td><code>application-mysql.properties</code></td><td>stessi requisiti di PostgreSQL</td></tr>
+</table>
+<p>Il <strong>dialetto Hibernate</strong> è auto-rilevato dall'URL JDBC, tranne SQLite (vedi sopra). I dati restano nel volume <code>library-data</code> (<code>./data/</code>) anche tra i restart.</p>
+
+<h2>Ordine di priorità alla scelta dell'engine</h2>
+<p>La scelta avviene a startup, in quest'ordine:</p>
+<ol>
+  <li><strong>Variabili d'ambiente</strong> — <code>SPRING_DATASOURCE_URL</code>, <code>SPRING_DATASOURCE_DRIVER_CLASS_NAME</code>, <code>SPRING_DATASOURCE_USERNAME</code>/<code>PASSWORD</code> (e <code>SPRING_PROFILES_ACTIVE</code> per i profili). Per un override completo servono <em>tutti</em> i campi della connessione: un override parziale (es. solo l'URL) combina valori di fonti diverse e può rompere il boot.</li>
+  <li><strong>File <code>data/amelilib-settings.json</code></strong> — scritto da <code>PUT /api/admin/settings</code>, letto all'avvio (fuori dal database di business; nel container vive nel volume <code>library-data</code>):
+<pre><code>{
+  "dbType": "postgres",
+  "host": "db",
+  "port": 5432,
+  "name": "amelilib",
+  "username": "amelilib",
+  "password": "…",
+  "jdbcUrl": "jdbc:postgresql://db:5432/amelilib"
+}</code></pre>
+L'<code>jdbcUrl</code> è sempre derivato e salvato da <code>PUT /api/admin/settings</code>.</li>
+  <li><strong>Profilo Spring attivo</strong> — i file <code>application-{h2,sqlite,postgres,mysql}.properties</code>.</li>
+</ol>
+<p>Il file <code>data/amelilib-settings.json</code> è letto da <code>DbSettingsEnvironmentPostProcessor</code> (registrato in <code>META-INF/spring.factories</code>), che inietta le proprietà prima della creazione del contesto.</p>
+
+<h2>Cambiare engine</h2>
+<div class="warn"><strong>Cambiare engine = nuova configurazione + restart.</strong> L'<code>EntityManagerFactory</code> si costruisce all'avvio: non esiste uno switch «a caldo». Cambiare il <em>dove</em> non sposta i <em>dati</em>: per la migrazione serve il flusso backup.</div>
+
+<h2>Migrazione tra engine (flusso AM3 + AM5)</h2>
+<pre><code>1. GET  /api/admin/backup/export        → backup.json (tutti i dati)
+2. PUT  /api/admin/settings             → nuova configurazione (es. postgres)
+3. restart dell'app                      → l'engine di destinazione si avvia (empty/seed)
+4. POST /api/admin/backup/import        → import JSON atomico: ID riassegnati,
+                                            riferimenti prestiti rimappati,
+                                            utenti aggiornati per username</code></pre>
+<p>L'import funziona anche su un database non vuoto (libri/iscritti/prestiti vengono aggiunti); gli <strong>utenti</strong> sono identificati dall'username: se esiste già nel DB di destinazione (es. l'<code>admin</code> di seed) viene aggiornato con salt/hash/ruolo/attivo/avatar — per questo è la via corretta per migrare l'account admin da un engine all'altro.</p>
+<p>La migrazione H2 → SQLite è stata verificata end-to-end nella fase AM5 (S43).</p>
+
+<h2>Configurazione avanzata in file</h2>
+<p>Accanto a <code>amelilib-settings.json</code>, esiste <code>data/amelilib-advanced.json</code> (scritto da <code>PUT /api/admin/advanced</code>) con <code>loanDays</code>, <code>csvDelimiter</code>, <code>appName</code>, <code>appTagline</code>, <code>logo</code>. Questo file è <strong>indipendente</strong> dall'engine: resta invariato sia nel cambio database sia nel <code>POST /api/admin/reset</code>.</p>
+
+<h2>Console H2 (solo dev)</h2>
+<p>In locale, con l'engine H2, la console web è su <code>http://localhost:8080/h2-console</code> con JDBC URL <code>jdbc:h2:file:./data/librarydb</code>. In produzione (Docker) non è esposta: l'unico endpoint actuator pubblico è <code>/actuator/health</code>.</p>
+
+<footer class="fine">Documentazione tecnica · <a href="index.html">← Indice</a> · <a href="frontend.html">Prossimo: Frontend →</a></footer>
+</main>
+</body>
+</html>

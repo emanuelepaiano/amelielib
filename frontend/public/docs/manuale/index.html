@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manuale utente — Amelielib</title>
+<link rel="stylesheet" href="../stile.css">
+</head>
+<body>
+<nav class="nav"><div class="inner">
+  <a href="../index.html">📚 Home</a>
+  <a href="index.html">Manuale utente</a>
+  <a href="../tecnica/index.html">Documentazione tecnica</a>
+  <a href="../en/index.html">EN</a>
+</div></nav>
+<main>
+<header class="pagina">
+  <div class="crumb">Manuale utente</div>
+  <h1>Manuale utente</h1>
+  <p>Questa sezione è per chi <strong>usa</strong> Amelielib: come lavorare con i libri, gli iscritti e i prestiti, come usare l'interfaccia. Non serve saper programmare.</p>
+</header>
+
+<h2>Indice della sezione</h2>
+<ul class="indice">
+  <li><a href="iniziare.html">Primo avvio e login</a> — credenziali, ruoli, dashboard</li>
+  <li><a href="libri.html">Libri</a> — catalogo, filtri, copie, posizione</li>
+  <li><a href="iscritti.html">Iscritti</a> — anagrafica e stato attivo</li>
+  <li><a href="prestiti.html">Prestiti</a> — check-out, restituzione, estensione, ritardati</li>
+  <li><a href="posizioni.html">Posizioni</a> — scaffali e corridoi</li>
+  <li><a href="csv.html">Export e import CSV</a> — copie di sicurezza su file</li>
+  <li><a href="profilo.html">Profilo</a> — avatar e cambio password</li>
+  <li><a href="impostazioni.html">Impostazioni (amministratore)</a> — utenti, database, avanzate, backup, reset</li>
+</ul>
+
+<h2>I due ruoli</h2>
+<p>Amelielib distingue due tipi di utente, creati dall'amministratore:</p>
+<table>
+  <tr><th>Ruolo</th><th>Cosa può fare</th></tr>
+  <tr>
+    <td><strong>Administrator</strong></td>
+    <td>Tutto: libri, iscritti, prestiti, posizioni, <em>e</em> la sezione <strong>Impostazioni</strong> (utenti, database, durata prestiti, backup, reset, identità dell'app).</td>
+  </tr>
+  <tr>
+    <td><strong>Operator</strong></td>
+    <td>La gestione operativa: libri, iscritti, prestiti e posizioni. Non vede la voce Impostazioni.</td>
+  </tr>
+</table>
+
+<div class="warn"><strong>Attenzione:</strong> la sezione <strong>Impostazioni</strong> (e in particolare il <strong>reset del database</strong> e il <strong>cambio di database</strong>) è riservata all'amministratore e può avere effetti irreversibili. Leggi con cura la pagina <a href="impostazioni.html">Impostazioni</a> prima di usarla.</div>
+
+<h2>Funzioni trasversali</h2>
+<p>Qualche comportamento comune a quasi tutte le pagine, per orientarsi subito:</p>
+<ul>
+  <li><strong>Ricerca e filtri</strong>: ogni pagina ha una casella di ricerca e dei filtri; i filtri attivi compaiono nell'URL, quindi si possono <strong>condividere</strong> il link per mostrare lo stesso elenco.</li>
+  <li><strong>Ordinamento</strong>: cliccando sull'intestazione di una colonna si ordina l'elenco (ciclo crescente → decrescente → senza ordine).</li>
+  <li><strong>Paginazione</strong>: in basso a ogni tabella c'è un selettore di righe per pagina (5/10/25/50); la scelta ricordata vale per tutte le pagine.</li>
+  <li><strong>Lingua dell'interfaccia</strong>: selettore nella barra in alto — 10 lingue (italiano di default). La scelta è ricordata al prossimo accesso.</li>
+  <li><strong>Tema chiaro/scuro</strong>: interruttore nella barra in alto.</li>
+  <li><strong>Comunicazioni</strong>: ogni operazione mostra un piccolo messaggio (toast) in alto a destra che spiega il risultato.</li>
+</ul>
+
+<div class="note"><strong>Scorciatoie dalla dashboard:</strong> le card e i pannelli della pagina principale sono cliccabili e portano direttamente all'elenco filtrato corrispondente (ad esempio «Disponibili» apre i Libri già filtrati per stato <em>Disponibile</em>).</div>
+
+<footer class="fine">Manuale utente · Amelielib v2.1.0</footer>
+</main>
+</body>
+</html>

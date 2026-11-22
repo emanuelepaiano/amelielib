@@ -21,6 +21,13 @@
         <spring.boot.version>3.2.5</spring.boot.version>
     </properties>
 
+    <developers>
+        <developer>
+            <id>epaiano</id>
+            <name>Emanuele Paiano</name>
+        </developer>
+    </developers>
+
     <dependencies>
         <dependency>
             <groupId>org.springframework.boot</groupId>

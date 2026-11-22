@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prestiti — Amelielib</title>
+<link rel="stylesheet" href="../stile.css">
+</head>
+<body>
+<nav class="nav"><div class="inner">
+  <a href="../index.html">📚 Home</a>
+  <a href="index.html">Manuale utente</a>
+  <a href="../tecnica/index.html">Documentazione tecnica</a>
+  <a href="../en/index.html">EN</a>
+</div></nav>
+<main>
+<header class="pagina">
+  <div class="crumb">Manuale utente</div>
+  <h1>Prestiti</h1>
+</header>
+
+<h2>L'elenco dei prestiti</h2>
+<p>La pagina <strong>Prestiti</strong> elenca ogni prestito con libro, iscritto, data di consegna, data di scadenza, data di restituzione e stato. Le colonne si possono ordinare; la ricerca <strong>q</strong> cerca per titolo/autore del libro <em>o</em> per nome/cognome dell'iscritto. I filtri utili sono:</p>
+<table>
+  <tr><th>Filtro</th><th>Cosa mostra</th></tr>
+  <tr><td>Stato <em>In corso</em></td><td>prestiti non ancora restituiti</td></tr>
+  <tr><td>Stato <em>Restituito</em></td><td>storico</td></tr>
+  <tr><td><strong>In ritardo</strong></td><td>solo i prestiti in corso la cui scadenza è già passata — gli evidenziati con il badge di ritardo</td></tr>
+</table>
+
+<h2>Prendere in prestito (check-out)</h2>
+<p>Con <strong>«Nuovo prestito»</strong> apri una modale con due <strong>selettori con ricerca</strong>: scegli il libro e l'iscritto.</p>
+<ul>
+  <li>tra i libri compaiono solo quelli con <strong>almeno una copia disponibile</strong>;</li>
+  <li>gli iscritti <strong>inattivi</strong> non possono essere scelti come destinatari;</li>
+  <li>le date si impostano da sole: consegna = <strong>oggi</strong>, scadenza = oggi + <strong>durata predefinita del prestito</strong> (di default 14 giorni, modificabile dall'amministratore nelle <a href="impostazioni.html">Impostazioni → Avanzate</a>);</li>
+  <li>puoi sovrascrivere la scadenza specificamente per quel prestito.</li>
+</ul>
+<p>All'atto del check-out lo stato del libro passa a <em>In prestito</em> quando non resta più nessuna copia disponibile (se ha copie multiple e qualcuna è ancora libera, resta <em>Disponibile</em>).</p>
+
+<h2>Restituire</h2>
+<p>Sulla riga di un prestito in corso c'è l'azione <strong>«Restituisci»</strong> (con conferma): il prestito diventa <em>Restituito</em>, la data di restituzione è oggi e una copia del libro torna disponibile. Non si può restituire un prestito già restituito.</p>
+
+<h2>Estendere</h2>
+<p>Se un socio chiede più tempo, usa <strong>«Estendi»</strong> sulla riga del prestito: scegli la <strong>nuova scadenza</strong>, che deve essere successiva all'attuale. Le regole:</p>
+<ul>
+  <li>funziona solo su prestiti <strong>in corso</strong>;</li>
+  <li>un prestito <strong>già scaduto</strong> non può essere esteso: va restituito (o trattato come un nuovo prestito) — così si evita di accumulare «debiti» invisibili;</li>
+  <li>la nuova data deve essere <strong>dopo</strong> la scadenza attuale.</li>
+</ul>
+
+<h2>Localizza</h2>
+<p>Su ogni prestito c'è il pulsante <strong>«Localizza»</strong>: mostra in un piccolo popover <strong>dove si trova fisicamente il libro</strong> (es. «Corridoio A · Scaffale 3»), se il libro ha una <a href="posizioni.html">posizione</a> assegnata. Utile durante la restituzione o quando il socio chiede «lo trovi per me?».</p>
+
+<h2>Flusso tipico di un prestito</h2>
+<pre><code>1. Nuovo prestito        → libro In prestito (se l'ultima copia), scadenza = oggi + N giorni
+2. ...passano i giorni... → se la scadenza passa, il prestito è «In ritardo» (evidenziato)
+3a. Restituzione         → prestito Restituito, copia disponibile
+3b. Estensione          → nuova scadenza successiva (solo se non è già scaduto)
+4. Restituzione         → fine</code></pre>
+
+<footer class="fine">Manuale utente · <a href="index.html">← Indice</a> · <a href="posizioni.html">Prossimo: Posizioni →</a></footer>
+</main>
+</body>
+</html>

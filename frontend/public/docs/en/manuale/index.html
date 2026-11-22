@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>User manual — Amelielib</title>
+<link rel="stylesheet" href="../../stile.css">
+</head>
+<body>
+<nav class="nav"><div class="inner">
+  <a href="../index.html">📚 Home</a>
+  <a href="index.html">User manual</a>
+  <a href="../tecnica/index.html">Technical docs</a>
+  <a href="../../index.html">Italiano</a>
+</div></nav>
+<main>
+<header class="pagina">
+  <div class="crumb">User manual</div>
+  <h1>User manual</h1>
+  <p>This section is for whoever <strong>uses</strong> Amelielib: how to work with books, members and loans, and how to use the interface. You don't need to know how to program.</p>
+</header>
+
+<h2>Table of contents</h2>
+<ul class="indice">
+  <li><a href="iniziare.html">First run and login</a> — credentials, roles, dashboard</li>
+  <li><a href="libri.html">Books</a> — catalog, filters, copies, location</li>
+  <li><a href="iscritti.html">Members</a> — profiles and active status</li>
+  <li><a href="prestiti.html">Loans</a> — check-out, return, extension, overdue</li>
+  <li><a href="posizioni.html">Locations</a> — shelves and corridors</li>
+  <li><a href="csv.html">CSV export and import</a> — file-based safety copies</li>
+  <li><a href="profilo.html">Profile</a> — avatar and password change</li>
+  <li><a href="impostazioni.html">Settings (administrator)</a> — users, database, advanced, backup, reset</li>
+</ul>
+
+<h2>The two roles</h2>
+<p>Amelielib distinguishes two kinds of users, created by the administrator:</p>
+<table>
+  <tr><th>Role</th><th>What it can do</th></tr>
+  <tr>
+    <td><strong>Administrator</strong></td>
+    <td>Everything: books, members, loans, locations <em>and</em> the <strong>Settings</strong> section (users, database, loan period, backup, reset, app identity).</td>
+  </tr>
+  <tr>
+    <td><strong>Operator</strong></td>
+    <td>Operational management: books, members, loans and locations. Does not see the Settings entry.</td>
+  </tr>
+</table>
+
+<div class="warn"><strong>Warning:</strong> the <strong>Settings</strong> section (and in particular the <strong>database reset</strong> and the <strong>database change</strong>) is reserved to administrators and can have irreversible effects. Read the <a href="impostazioni.html">Settings</a> page carefully before using it.</div>
+
+<h2>Cross-cutting features</h2>
+<p>A few behaviors common to almost every page, to get oriented quickly:</p>
+<ul>
+  <li><strong>Search and filters</strong>: every page has a search box and filters; active filters show up in the URL, so you can <strong>share the link</strong> to show the same list to a colleague.</li>
+  <li><strong>Sorting</strong>: clicking a column header sorts the list (cycle ascending → descending → none).</li>
+  <li><strong>Pagination</strong>: at the bottom of every table there is a rows-per-page selector (5/10/25/50); the choice is remembered across pages.</li>
+  <li><strong>Interface language</strong>: selector in the top bar — 10 languages (Italian by default). The choice is remembered at the next login.</li>
+  <li><strong>Light/dark theme</strong>: toggle in the top bar.</li>
+  <li><strong>Feedback</strong>: every operation shows a small message (toast) in the top-right corner explaining the result.</li>
+</ul>
+
+<div class="note"><strong>Dashboard shortcuts:</strong> the cards and panels on the home page are clickable and take you directly to the corresponding filtered list (for example «Available» opens Books already filtered by status <em>Available</em>).</div>
+
+<footer class="fine">User manual · Amelielib v2.1.0</footer>
+</main>
+</body>
+</html>

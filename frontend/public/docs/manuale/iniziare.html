@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Primo avvio e login — Amelielib</title>
+<link rel="stylesheet" href="../stile.css">
+</head>
+<body>
+<nav class="nav"><div class="inner">
+  <a href="../index.html">📚 Home</a>
+  <a href="index.html">Manuale utente</a>
+  <a href="../tecnica/index.html">Documentazione tecnica</a>
+  <a href="../en/index.html">EN</a>
+</div></nav>
+<main>
+<header class="pagina">
+  <div class="crumb">Manuale utente</div>
+  <h1>Primo avvio e login</h1>
+</header>
+
+<h2>1. Entrare</h2>
+<p>Apri l'indirizzo dell'applicazione (in Docker di solito <code>http://localhost:8080</code>). Se non sei già autenticato, vedi la <strong>schermata di login</strong>, con il nome e lo slogan dell'app sopra il logo.</p>
+<p>Inserisci <strong>nome utente</strong> e <strong>password</strong>. Al primo avvio dell'app esiste un utente predefinito:</p>
+<table>
+  <tr><th>Campo</th><th>Valore</th></tr>
+  <tr><td>Nome utente</td><td><code>admin</code></td></tr>
+  <tr><td>Password</td><td><code>admin</code></td></tr>
+</table>
+
+<div class="warn"><strong>Consiglio:</strong> cambia subito la password di questo utente dopo il primo accesso (da <a href="profilo.html">Profilo</a>). Lasciare <code>admin</code>/<code>admin</code> su un'installazione esposta è rischioso.</div>
+
+<p>Dopo il login:</p>
+<ul>
+  <li>l'accesso dura <strong>12 ore</strong> e viene ricordato nel browser: chiudendo e riaprendo la pagina resti autenticato, finché non esci o il token scade.</li>
+  <li>il nome, il ruolo e l'avatar dell'utente compaiono nella barra in alto e nella barra laterale (sidebar).</li>
+</ul>
+
+<h2>2. La dashboard</h2>
+<p>La pagina iniziale è la <strong>dashboard</strong>: un riepilogo in tempo reale di libri disponibili, prestiti attivi, prestiti in ritardo e iscritti attivi. Ogni card e ogni pannello è <strong>cliccabile</strong> e porta all'elenco corrispondente già filtrato — il modo più rapido per arrivare a «cosa devo fare adesso», ad esempio:</p>
+<ul>
+  <li>card <em>Prestiti in ritardo</em> → elenco dei prestiti scaduti da sollecitare;</li>
+  <li>card <em>Disponibili</em> → libri in stato Disponibile;</li>
+  <li>pannelli per stato → librerie e prestiti già filtrati.</li>
+</ul>
+
+<h2>3. La navigazione</h2>
+<p>Dalla sidebar (a sinistra) si accede a:</p>
+<table>
+  <tr><th>Voce</th><th>Cosa contiene</th></tr>
+  <tr><td><strong>Dashboard</strong></td><td>panoramica e scorciatoie</td></tr>
+  <tr><td><strong>Libri</strong></td><td>catalogo: ricerca, filtri, crea/modifica/elimina</td></tr>
+  <tr><td><strong>Iscritti</strong></td><td>anagrafiche dei soci e il loro storico prestiti</td></tr>
+  <tr><td><strong>Prestiti</strong></td><td>check-out, restituzioni, estensioni, ritardati</td></tr>
+  <tr><td><strong>Posizioni</strong></td><td>scaffali e corridoi del locale</td></tr>
+  <tr><td><strong>Profilo</strong></td><td>il tuo avatar e la tua password</td></tr>
+  <tr><td><strong>Impostazioni</strong> <em>(solo Administrator)</em></td><td>utenti, database, durata prestiti, backup, reset</td></tr>
+  <tr><td><strong>ESCI</strong></td><td>chiude la sessione</td></tr>
+</table>
+
+<div class="note"><strong>Su smartphone e tablet:</strong> sotto una certa larghezza dello schermo la sidebar si compatta: l'avatar nella barra in alto apre un menu con <em>Profilo</em>, <em>Impostazioni</em> (solo Administrator) e <em>Esci</em>.</div>
+
+<h2>4. Uscire e tornare</h2>
+<p>Uscire (voce <em>ESCI</em> nella sidebar, o dal menu dell'avatar in versione mobile) invalida immediatamente il token: la prossima apertura richiede di rifare il login. I token vivono in memoria sul server, quindi anche se il browser li mantiene, <strong>un riavvio dell'applicazione richiede sempre il login</strong>.</p>
+
+<footer class="fine">Manuale utente · <a href="libri.html">Prossimo: Libri →</a></footer>
+</main>
+</body>
+</html>

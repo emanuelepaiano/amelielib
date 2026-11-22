@@ -2,6 +2,8 @@
 
 API REST Spring Boot per la gestione di una biblioteca: **libri**, **iscritti** e **prestiti**, con SPA web che la consuma.
 
+**Autore del progetto**: **Emanuele Paiano**
+
 - **Backend**: **Java 17** · **Spring Boot 3.2.5** · **Spring Data JPA** · **H2** (file-based per il deploy, in-memory per i test) · **springdoc-openapi 2.5.0** · **Maven**
 - **Frontend**: **Vite** · **React 18** · **TypeScript** · **Tailwind CSS** · **TanStack Query** · client tipizzato generato da `/v3/api-docs` (openapi-typescript) · **Vitest** + Testing Library
 - **Versione**: **v2.1.0** (API + frontend, fase v2.0 "Amelielib" e fase v2.1 complete: AM1 rename, AM2 ruoli/autorizzazione, AM3 multi-DB, AM4 pannello impostazioni, AM5 backup export/import, AV1 avatar, LE1 estensione prestito, AM6 descrizione + filtro genere, AM7 posizioni, AM8 notifica posizione, AM9 scorciatoie dashboard, AM10 export/import CSV, AM11 reset database, AM12 separatore CSV configurabile; tag `v2.1.0` su `develop`)
@@ -20,6 +22,7 @@ src/main/java/com/example/library/
 src/main/resources/application.properties
 src/test/java/…                   # unit test (Mockito), slice (@DataJpaTest), integrazione (MockMvc)
 frontend/                        # SPA (Vite + React + TS, Tailwind, TanStack Query)
+├── public/docs/                # documentazione del progetto (Guida, impacchettata in dist)
 ├── src/pages/                   # Dashboard, Libri, Iscritti, Prestiti
 ├── src/hooks/                  # query/mutazioni TanStack Query per entità
 ├── src/components/ui/          # componenti stile shadcn (Button, Dialog, Table, Badge, …)
@@ -79,8 +82,8 @@ campo o direzione non valida → 400.
 
 | Metodo | Path | Note |
 |---|---|---|
-| GET | `/api/loans` | filtri: `status` (PENDING, RETURNED), `overdue=true`, `q` (cerca per titolo/autore del libro o nome/cognome dell'iscritto, sottoset case-insensitive); ordine: `sort` (campi `id, checkoutDate, dueDate, returnDate, status`); paginato. Ogni prestito è arricchito con `bookTitle`, `memberName` e `locationName` (display della posizione del libro, AM7; `null` se il libro non ne ha) |
-| GET | `/api/loans/{id}` | arricchito: `bookTitle`, `memberName`, `locationName` (posizione del libro, `null` se assente), `overdue` |
+| GET | `/api/loans` | filtri: `status` (PENDING, RETURNED), `overdue=true`, `q` (cerca per titolo/autore del libro o nome/cognome dell'iscritto, sottoset case-insensitive); ordine: `sort` (campi `id, checkoutDate, dueDate, returnDate, status`); paginato. Ogni prestito è arricchito con `bookTitle`, `memberName` e `locationName` (display della posizione del libro, AM7; `null` se il libro non ne ha) e espone `memberId` per il dettaglio dell'iscritto (UX3) |
+| GET | `/api/loans/{id}` | arricchito: `bookTitle`, `memberName`, `memberId` (dettaglio iscritto, UX3), `locationName` (posizione del libro, `null` se assente), `overdue` |
 | POST | `/api/loans` | 201; `bookId`/`memberId` obbligatori; default `checkoutDate`=oggi, `dueDate`=oggi + durata predefinita del prestito (configurabile via `PUT /api/admin/advanced`, default 14gg). FE7: prestito consentito finché i prestiti attivi (PENDING) sono < `copies` del libro; il libro è `CHECKED_OUT` solo se nessuna copia è disponibile (altrove resta `AVAILABLE`). 404 libro/iscritto assenti, 400 iscritto inattivo, 400 senza copie disponibili |
 | POST | `/api/loans/{id}/return` | il libro torna `AVAILABLE`, `returnDate` impostato; 400 se già restituito |
 | POST | `/api/loans/{id}/extend` | LE1: estende un prestito attivo a una nuova scadenza — body `dueDate` (obbligatoria); solo prestiti `PENDING` non scaduti e nuova data successiva all'attuale → **400** altrimenti; 404 se il prestito è assente |
@@ -135,8 +138,15 @@ CRUD delle posizioni dei libri (scaffali/corridoi); disponibile a entrambi i ruo
 
 | Metodo | Path | Note |
 |---|---|---|
-| GET | `/api/admin/advanced` | impostazioni avanzate correnti: `loanDays` (durata predefinita del prestito in giorni, default 14), `csvDelimiter` (separatore di colonne dei CSV, default `,`) |
-| PUT | `/api/admin/advanced` | body `loanDays` (≥ 1) + `csvDelimiter` opzionale (carattere singolo, diverso da `"` e da spazi/a capo; assente → invariato); i nuovi valori sono attivi per i check-out **senza `dueDate` esplicita** e per l'export/import CSV; salvato in `data/amelilib-advanced.json` (fuori dal DB di business) |
+| GET | `/api/admin/advanced` | impostazioni avanzate correnti: `loanDays` (durata predefinita del prestito in giorni, default 14), `csvDelimiter` (separatore di colonne dei CSV, default `,`), `appName` (default `Amelielib`), `appTagline` (default `la libreria di amelie`), `logo` (data URL PNG o `null`) (AM13) |
+| PUT | `/api/admin/advanced` | body `loanDays` (≥ 1) + `csvDelimiter` opzionale (carattere singolo, diverso da `"` e da spazi/a capo; assente → invariato) + `appName`/`appTagline` opzionali (AM13: non vuoti, max 100/200 caratteri, assenti → invariati) + `logo` opzionale (AM13: data URL PNG, max 256 KB, assente → invariato, **400** se non valida); i nuovi valori sono attivi per i check-out **senza `dueDate` esplicita**, per l'export/import CSV e per la sidebar (AM13); salvato in `data/amelilib-advanced.json` (fuori dal DB di business) |
+| DELETE | `/api/admin/advanced/logo` | AM13: rimuove il logo personalizzato (torna al logo predefinito); 204 anche se già assente; gli altri campi restano invariati |
+
+### Identità dell'app (AM13/AM14, pubblico)
+
+| Metodo | Path | Note |
+|---|---|---|
+| GET | `/api/brand` | **pubblico (nessun token, AM14)**: nome e slogan dell'app mostrati sotto il logo nella sidebar dopo il login e nella schermata di login prima dell'autenticazione — `name` (default `Amelielib`) e `tagline` (default `la libreria di amelie`), sempre valorizzati, + `logo` (data URL PNG personalizzata o `null` = logo predefinito). Configurabile in Impostazioni → Avanzate (solo Administrator) |
 
 ### Backup (AM5, solo Administrator)
 
@@ -173,7 +183,8 @@ separatore `;`). La SPA mostra i pulsanti **Esporta CSV** (tutte e 3 le pagine
 Libri/Iscritti/Prestiti) e **Importa CSV** (solo Libri e Iscritti) con download
 client-side e dialog di conferma con il conteggio delle righe.
 
-**Tutti i `/api/**` tranne `POST /api/auth/login` richiedono l'header**
+**Tutti i `/api/**` tranne `POST /api/auth/login` e `GET /api/brand` (AM14:
+identità dell'app mostrata anche nella schermata di login) richiedono l'header**
 `Authorization: Bearer <token>` — token assente o non valido → 401 JSON standard.
 Gli endpoint `/api/admin/**` richiedono il ruolo **`ADMIN`** — gli altri ruoli
 ricevono 403 JSON standard. Cambi di ruolo, reset password, disattivazione o
@@ -225,7 +236,7 @@ Tutti gli errori hanno lo stesso corpo JSON:
 
 | Status | Causa |
 |---|---|
-| 400 | Validazione Bean (`Dati di richiesta non validi: campo (motivo)`); query param enum non valido (`Parametro status non valido: FOO`); regole di dominio (senza copie disponibili, iscritto inattivo, delete con prestiti in corso, doppio return); `sort` non valido (campo/direzione); guard ultimo Administrator: auto-retrogradazione o retrogradazione/delezione dell'unico ADMIN (AM2); impostazioni database invalide: `dbType` non valido o campi obbligatori mancanti per postgres/mysql (AM3) |
+| 400 | Validazione Bean (`Dati di richiesta non validi: campo (motivo)`); query param enum non valido (`Parametro status non valido: FOO`); regole di dominio (senza copie disponibili, iscritto inattivo, delete con prestiti in corso, doppio return); `sort` non valido (campo/direzione); guard ultimo Administrator: auto-retrogradazione o retrogradazione/delezione dell'unico ADMIN (AM2); impostazioni database invalide: `dbType` non valido o campi obbligatori mancanti per postgres/mysql (AM3); impostazioni avanzate: separatore CSV non valido, nome/slogan vuoti o oltre il limite, logo non PNG o oltre 256 KB (AM4/AM12/AM13) |
 | 401 | Non autenticato: token assente/invalido su un endpoint protetto, oppure credenziali errate al login (FE9), vecchia password errata nel cambio password (AM2) |
 | 403 | Ruolo insufficiente: endpoint `/api/admin/**` con un ruolo diverso da `ADMIN` (AM2) |
 | 404 | `Libro non trovato`, `Iscritto non trovato`, `Prestito non trovato`, `Utente non trovato` |
@@ -328,11 +339,16 @@ curl -X PUT localhost:8080/api/admin/settings -H "Authorization: Bearer <token>"
   -d '{"dbType":"postgres","host":"db.lab","port":5433,"name":"lib","username":"u1","password":"pw1"}'
 
 # Impostazioni avanzate (AM4, solo ADMIN): durata predefinita del prestito
-# + separatore CSV (AM12, opzionale: virgola di default)
+# + separatore CSV (AM12) + nome/slogan/logo dell'app (AM13, opzionali)
 curl 'localhost:8080/api/admin/advanced' -H "Authorization: Bearer <token>"
 curl -X PUT localhost:8080/api/admin/advanced -H "Authorization: Bearer <token>" \
   -H 'Content-Type: application/json' \
-  -d '{"loanDays":21,"csvDelimiter":";"}'
+  -d '{"loanDays":21,"csvDelimiter":";","appName":"Amelielib","appTagline":"la libreria di amelie"}'
+
+# Identità dell'app (AM13/AM14): endpoint pubblico (nessun token) — sidebar dopo il login + schermata di login
+curl 'localhost:8080/api/brand'
+# Rimuove il logo personalizzato (AM13, solo ADMIN)
+curl -X DELETE localhost:8080/api/admin/advanced/logo -H "Authorization: Bearer <token>"
 
 # Backup (AM5, solo ADMIN): esporta tutti i dati in un file JSON
 curl 'localhost:8080/api/admin/backup/export' -H "Authorization: Bearer <token>" -o backup.json
@@ -354,7 +370,7 @@ curl -X POST localhost:8080/api/import/books -H "Authorization: Bearer <token>" 
 ## Test
 
 ```bash
-mvn test        # 300 test: unit (Mockito), slice (@DataJpaTest), integrazione (@SpringBootTest + MockMvc)
+mvn test        # 315 test: unit (Mockito), slice (@DataJpaTest), integrazione (@SpringBootTest + MockMvc)
 mvn verify      # aggiunge il report JaCoCo e il check ≥ 80% line coverage sui service
 ```
 
@@ -362,7 +378,7 @@ Report di copertura: `target/site/jacoco/index.html`.
 
 ## Frontend (SPA)
 
-SPA in `frontend/` che consuma l'API: Dashboard, Libri, Iscritti, Prestiti, Posizioni (AM7) — CRUD con filtri e paginazione, ricerca in tutte le tabelle (per i prestiti via `GET /api/loans?q=`), **ordinamento per colonna** (click sull'intestazione: ciclo asc → desc → nessuno, eseguito lato API via `sort`), colonna **Copie** (`disponibili/totale`) con campo `copies` nel form libro (FE7), colonna/filtro **Lingua** (FE8), colonna **Posizione** e combobox posizione nel form libro (AM7), pagina **Posizioni** (CRUD scaffoldali/corridoi, AM7), pulsante **Localizza** sulla riga del prestito con popover della posizione del libro (AM8), **scorciatoie dashboard** — le card e i pannelli della Dashboard navigano alla tabella corrispondente con il filtro già impostato (es. "Disponibili" → `/libri?status=AVAILABLE`; i filtri `status`/`overdue` di Libri/Prestiti sono letti e aggiornati nell'URL, condivisibili) (AM9), **righe per pagina configurabili** — selettore (5/10/25/50) nella barra di paginazione di ogni tabella, scelta condivisa e ricordata tra le sessioni, flussi check-out/return, selettori con ricerca (combobox) nella modale "Nuovo prestito" (solo libri con copie disponibili), evidenziazione overdue, tema chiaro/scuro. **FE9**: schermata di **login** (utente di default `admin`/`admin`) con token persistito in `localStorage`; senza sessione attiva l'app riporta a `#/login`, un 401 dalla API fa lo stesso; pulsante **Esci** nel footer della sidebar. **FE10**: UI **multilingua IT/EN** con selettore nella topbar (vedi sotto).
+SPA in `frontend/` che consuma l'API: Dashboard, Libri, Iscritti, Prestiti, Posizioni (AM7) — CRUD con filtri e paginazione, ricerca in tutte le tabelle (per i prestiti via `GET /api/loans?q=`), **ordinamento per colonna** (click sull'intestazione: ciclo asc → desc → nessuno, eseguito lato API via `sort`), colonna **Copie** (`disponibili/totale`) con campo `copies` nel form libro (FE7), colonna/filtro **Lingua** (FE8), colonna **Posizione** e combobox posizione nel form libro (AM7), pagina **Posizioni** (CRUD scaffoldali/corridoi, AM7), pulsante **Localizza** sulla riga del prestito con popover della posizione del libro (AM8), **scorciatoie dashboard** — le card e i pannelli della Dashboard navigano alla tabella corrispondente con il filtro già impostato (es. "Disponibili" → `/libri?status=AVAILABLE`; i filtri `status`/`overdue` di Libri/Prestiti sono letti e aggiornati nell'URL, condivisibili) (AM9), **righe per pagina configurabili** — selettore (5/10/25/50) nella barra di paginazione di ogni tabella, scelta condivisa e ricordata tra le sessioni, flussi check-out/return, selettori con ricerca (combobox) nella modale "Nuovo prestito" (solo libri con copie disponibili), evidenziazione overdue, tema chiaro/scuro. **FE9**: schermata di **login** (l'utente di default `admin`/`admin` viene creato al primo avvio, ma la schermata non ne fa più riferimento — UX2) con token persistito in `localStorage`; senza sessione attiva l'app riporta a `#/login`, un 401 dalla API fa lo stesso; voce di menù **Esci** con icona log-out nella zona utente della sidebar, sotto Impostazioni (UX1, S63 — prima pulsante nel footer, dove resta solo avatar/username/ruolo); nella versione mobile/compatta (sotto gli 861px) l'avatar nella topbar apre un **menu utente** con Profilo, Impostazioni (solo Administrator) ed Esci (UX1b, S64). **FE10**: UI **multilingua** con selettore nella topbar (vedi sotto). **FE11**: estesa a **8 lingue** — IT/EN/FR/ES/DE/中文/日本語/العربية — con date formattate per locale. **FE12**: estesa a **10 lingue** — aggiunte Русский e فارسی (persiano) — con date formattate per locale (il persiano usa il calendario gregoriano e la numerazione latina). **AM13**: **identità dell'app** — la sidebar mostra sotto il logo il nome e lo slogan dell'app (`GET /api/brand`, default `Amelielib` / `la libreria di amelie`) e il logo personalizzato se configurato (PNG); in **Impostazioni → Avanzate** l'Administrator può cambiare nome, slogan e logo (upload PNG max 256 KB, rimozione con tasto dedicato). **AM14**: **identità dell'app in login** — `GET /api/brand` è **pubblico** (nessun token) e la schermata di login mostra, prima dell'ingresso, il logo personalizzato (o l'icona di default) e il nome dell'app configurato. **UX2**: la schermata di login ha anche il **selettore di lingua** (FE10); la **firma dell'autore** (il nome **Emanuele Paiano** come link al sito <https://emanuelepaiano.com>) è stata **rimossa dalla schermata di login** in **UX2c** (S68); la voce **Guida** (icona domanda) è nel menu utente della topbar e nella zona utente della sidebar, vicino a Profilo e Impostazioni: apre la pagina `#/guida` che mostra la documentazione del progetto in un browser interno (iframe su `/docs/index.html`); la tab **Impostazioni → Avanzate** ha una sezione **Documentazione API** il cui pulsante **Apri Swagger** apre la Swagger UI (`/swagger-ui.html`) in una **nuova scheda del browser** (dal S69/UX2d: prima era un browser integrato in iframe).
 
 ### Sviluppo locale
 
@@ -378,16 +394,17 @@ npm run dev
 
 Apri <http://localhost:5173>.
 
-### Lingua dell'interfaccia (FE10, i18n)
+### Lingua dell'interfaccia (FE10/FE11/FE12, i18n)
 
-Tutte le stringhe per l'utente (sidebar, topbar, pagine, form, toast, stati vuoti, paginazione, schermata di login) sono esternalizzate in due dizionari JSON: `frontend/src/i18n/it.json` e `frontend/src/i18n/en.json`. Il modulo `frontend/src/i18n/index.tsx` espone il provider (`I18nProvider`) e l'hook `useI18n()` → `{ lang, setLang, t }`, dove `t(key, params?)` traduce la chiave (es. `t('loans.createdMsg', { title, name, date })`, interpolazione `{{…}}`).
+Tutte le stringhe per l'utente (sidebar, topbar, pagine, form, toast, stati vuoti, paginazione, schermata di login) sono esternalizzate in **10 dizionari JSON**: `frontend/src/i18n/it.json` (di riferimento), `en.json`, `fr.json`, `es.json`, `de.json`, `zh.json`, `ja.json`, `ar.json`, `ru.json`, `fa.json` — 398 chiavi ciascuno (la completezza degli altri dizionari è verificata dalla build, che li tipa sulle chiavi di `it.json`). Il modulo `frontend/src/i18n/index.tsx` espone il provider (`I18nProvider`) e l'hook `useI18n()` → `{ lang, setLang, t }`, dove `t(key, params?)` traduce la chiave (es. `t('loans.createdMsg', { title, name, date })`, interpolazione `{{…}}`).
 
-- **Selettore**: nella topbar, accanto al toggle del tema; le opzioni mostrano l'esonimo (Italiano / English).
-- **Default**: italiano; la scelta è persistita in `localStorage` (chiave `lib-lang`) e sopravvive al refresh.
-- **Date**: `fmtDate(iso, lang)` in `frontend/src/lib/format.ts` formatta secondo la locale UI (`it-IT` / `en-GB`, day-first).
+- **Selettore**: nella topbar, accanto al toggle del tema; le opzioni mostrano l'esonimo (Italiano / English / Français / Español / Deutsch / 中文 / 日本語 / العربية / Русский / فارسی).
+- **Default**: italiano; la scelta è persistita in `localStorage` (chiave `lib-lang`, validata sul set delle 10 lingue) e sopravvive al refresh.
+- **Date**: `fmtDate(iso, lang)` in `frontend/src/lib/format.ts` formatta secondo la locale UI (`it-IT`, `en-GB`, `fr-FR`, `es-ES` → `gg/mm/aaaa`, `de-DE`/`ru-RU` → `gg.mm.aaaa`, `zh-CN`/`ja-JP` → `aaaa/mm/gg`, `ar-u-nu-latn` con numerazione latina, `fa-IR` con calendario gregoriano — il default è il calendario jalali persiano — e numerazione latina → `aaaa/mm/gg`); day-first per it/en/fr/es/ar.
 - **Messaggi di errore del wrapper fetch** (`frontend/src/lib/api.ts`) usano la lingua persistita (niente contesto React necessario).
+- **Nota RTL**: l'interfaccia resta `dir="ltr"` anche in arabo e persiano (layout non specchiato) — follow-up opzionale.
 
-**Aggiungere una lingua**: (1) copiare `it.json` in `xx.json` e tradurre tutti i valori (le chiavi restano identiche — `en.json` è tipato sulle chiavi di `it.json`); (2) aggiungere la lingua al tipo `Lang` e alla costante `LANGS` in `frontend/src/i18n/index.tsx` (la label dell'esonimo compare nel selettore); (3) se la locale deve cambiare il formato delle date, estendere il mapping in `fmtDate`.
+**Aggiungere una lingua**: (1) copiare `it.json` in `xx.json` e tradurre tutti i valori (le chiavi restano identiche — gli altri dizionari sono tipati sulle chiavi di `it.json`, la build verifica la completezza); (2) aggiungere la lingua al tipo `Lang`, alla costante `LANGS` (la label dell'esonimo compare nel selettore) e a `DICTS` in `frontend/src/i18n/index.tsx`; (3) aggiungere la locale alla map `LOCALES` in `frontend/src/lib/format.ts` se il formato date cambia.
 
 ### Tipi generati dalla spec
 
@@ -426,7 +443,8 @@ docker compose up --build -d
 - **SPA**: in produzione è servita dallo stesso container su <http://localhost:8080> (resorse statiche in `/app/static`, same origin, zero CORS); il `docker-compose.yml` resta invariato (un solo servizio).
 - **Health check**: `GET /actuator/health` (configurato in `docker-compose.yml`, gruppo `liveness`/`readiness`).
 - **Persistenza**: H2 file-based (`jdbc:h2:file:./data/librarydb`) in un volume Docker (`library-data` → `/app/data`): i dati sopravvivono a `docker compose down && docker compose up`. **AM3**: engine selezionabile tra H2/SQLite/PostgreSQL/MySQL — via `PUT /api/admin/settings` (file `data/amelilib-settings.json` nel volume), profili Spring o variabili d'ambiente (vedi sezione "Database e profili").
-- **Swagger UI** raggiungibile dal container su <http://localhost:8080/swagger-ui.html>.
+- **Swagger UI** raggiungibile dal container su <http://localhost:8080/swagger-ui.html> (e, dall'UX2, anche da Impostazioni → Avanzate, che la apre in una nuova scheda — S69).
+- **Documentazione**: la documentazione del progetto è impacchettata nell'immagine (`frontend/public/docs` → `dist/docs` → jar) e servita dal container su <http://localhost:8080/docs/index.html>; è il contenuto della voce **Guida** nell'app.
 
 ## Convenzioni di sviluppo (estratto da AGENTS.md)
 

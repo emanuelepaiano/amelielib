@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Posizioni — Amelielib</title>
+<link rel="stylesheet" href="../stile.css">
+</head>
+<body>
+<nav class="nav"><div class="inner">
+  <a href="../index.html">📚 Home</a>
+  <a href="index.html">Manuale utente</a>
+  <a href="../tecnica/index.html">Documentazione tecnica</a>
+  <a href="../en/index.html">EN</a>
+</div></nav>
+<main>
+<header class="pagina">
+  <div class="crumb">Manuale utente</div>
+  <h1>Posizioni</h1>
+</header>
+
+<h2>A cosa servono</h2>
+<p>Le <strong>posizioni</strong> sono i punti fisici del locale dove stanno i libri: uno scaffale, una zona di un corridoio, una vetrina. Ogni posizione ha un <strong>nome</strong> (es. «Scaffale 3») e, facoltativamente, un <strong>corridio</strong> (es. «Corridoio A»). L'app le mostra sempre come stringa composta:</p>
+<pre><code>Corridoio A · Scaffale 3</code></pre>
+
+<h2>Creare e gestire le posizioni</h2>
+<p>La pagina <strong>Posizioni</strong> è una tabella dove ogni riga è una posizione. Puoi:</p>
+<ul>
+  <li><strong>creare</strong> una nuova posizione (nome obbligatorio, corridio opzionale);</li>
+  <li><strong>modificare</strong> nome e corridio — se rimuovi il corridio, la posizione resta con solo il nome;</li>
+  <li><strong>eliminare</strong> una posizione — possibile solo se <strong>nessun libro</strong> è posizionato lì; se ci sono libri, l'eliminazione viene rifiutata: devi prima spostare o «staccare» i libri.</li>
+</ul>
+<p>La ricerca in alto cerca per <strong>nome</strong> o <strong>corridio</strong> (sottoset, senza distinzione maiuscole/minuscole).</p>
+
+<h2>Collegare i libri alle posizioni</h2>
+<p>La posizione <strong>non</strong> si gestisce qui: si assegna <strong>dal form del libro</strong> (in <a href="libri.html">Libri</a>, campo <em>Posizione</em>). Un libro può anche restare <strong>senza posizione</strong> — è un campo opzionale. Una volta assegnata:</p>
+<ul>
+  <li>nel catalogo compare la colonna <strong>Posizione</strong>, e puoi <strong>filtrare i libri per posizione</strong>;</li>
+  <li>negli elenchi dei <a href="prestiti.html">prestiti</a> ogni riga mostra la posizione del libro, e il pulsante <strong>Localizza</strong> la mostra in un popover.</li>
+</ul>
+
+<div class="note"><strong>Consiglio di organizzazione:</strong> usa un nome per lo scaffale («Scaffale 3») e il corridio per l'area («Corridoio A»): così le combinazioni restano facili da leggere anche per un nuovo collega. Le posizioni sono disponibili a entrambi i ruoli (Administrator e Operator).</div>
+
+<footer class="fine">Manuale utente · <a href="index.html">← Indice</a> · <a href="csv.html">Prossimo: Export e import CSV →</a></footer>
+</main>
+</body>
+</html>

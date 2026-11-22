@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Frontend (SPA) — Amelielib</title>
+<link rel="stylesheet" href="../stile.css">
+</head>
+<body>
+<nav class="nav"><div class="inner">
+  <a href="../index.html">📚 Home</a>
+  <a href="../manuale/index.html">Manuale utente</a>
+  <a href="index.html">Documentazione tecnica</a>
+  <a href="../en/index.html">EN</a>
+</div></nav>
+<main>
+<header class="pagina">
+  <div class="crumb">Documentazione tecnica</div>
+  <h1>Frontend (SPA)</h1>
+  <p>La SPA vive in <code>frontend/</code> — <strong>Vite 6 · React 18 · TypeScript · Tailwind CSS · TanStack Query</strong>. In produzione è impacchettata nel jar del backend (<code>classpath:/static</code>) e servita dallo stesso container su <code>:8080</code> — same origin, zero CORS. In sviluppo gira su <code>:5173</code> con proxy Vite verso <code>:8080</code>.</p>
+</header>
+
+<h2>Struttura</h2>
+<pre><code>frontend/
+├── src/
+│   ├── pages/                # DashboardPage, BooksPage, MembersPage, LoansPage,
+│   │                         #   LocationsPage, SettingsPage, ProfilePage, LoginPage
+│   ├── components/           # layout.tsx, sidebar.tsx, topbar.tsx, mobile-nav.tsx,
+│   │                         #   csv-toolbar.tsx, language-select.tsx, avatar.tsx, icons.tsx
+│   ├── components/ui/        # componenti stile shadcn: button, dialog, table, badge,
+│   │                         #   input, textarea, select, combobox, pagination,
+│   │                         #   popover, sortable-th
+│   ├── hooks/                # query/mutazioni TanStack Query per entità
+│   ├── client/               # types.ts (generato da /v3/api-docs)
+│   ├── i18n/                 # dizionari it/en/fr/es/de/zh/ja/ar/ru/fa + index.tsx
+│   └── lib/                  # api.ts (wrapper fetch), auth.ts (sessione),
+│                             #   format.ts (fmtDate locale-aware), toast.tsx
+├── scripts/generate-types.mjs
+└── package.json
+</code></pre>
+
+<h2>Routing e guard</h2>
+<table>
+  <tr><th>Route</th><th>Accesso</th><th>Guard</th></tr>
+  <tr><td><code>/login</code></td><td>pubblico</td><td>— (se già autenticato → redirect a <code>/</code>)</td></tr>
+  <tr><td><code>/</code> (dashboard)</td><td>autenticato</td><td><code>RequireAuth</code></td></tr>
+  <tr><td><code>/libri</code>, <code>/iscritti</code>, <code>/prestiti</code>, <code>/posizioni</code></td><td>autenticato</td><td><code>RequireAuth</code></td></tr>
+  <tr><td><code>/profilo</code></td><td>autenticato</td><td><code>RequireAuth</code></td></tr>
+  <tr><td><code>/impostazioni</code></td><td>ADMIN</td><td><code>RequireAuth</code> + <code>RequireAdmin</code> (ruolo diverso → toast 403 + redirect a <code>/</code>)</td></tr>
+  <tr><td><code>*</code></td><td>—</td><td>redirect a <code>/</code></td></tr>
+</table>
+<p><strong>Sessione</strong>: il token (TTL 12h) è persistito in <code>localStorage</code>; senza sessione attiva l'app riporta a <code>#/login</code> e un 401 dalla API fa lo stesso (il wrapper <code>api.ts</code> gestisce il redirect). La destinazione da cui si veniva è memorizzata e ripristinata dopo il login.</p>
+
+<h2>Comunicazione con l'API</h2>
+<ul>
+  <li><strong>TanStack Query</strong> per le query (fetch, caching, refetch) e le mutazioni (create/update/delete) di ogni entità.</li>
+  <li><strong>Wrapper fetch</strong> in <code>src/lib/api.ts</code>: aggiunge l'header <code>Authorization: Bearer</code>, traduce gli errori HTTP nel messaggio locale e gestisce il 401 (logout + redirect). I suoi messaggi di errore usano la lingua persistita <em>senza</em> contesto React.</li>
+  <li><strong>Ordinamento e filtri via URL</strong>: gli stati dei filtri <code>status</code>/<code>overdue</code> e i campi di ricerca sono letti/aggiornati nei search params dell'URL — le viste sono quindi <strong>condivisibili</strong> per link (è la base delle scorciatoie dashboard).</li>
+  <li><strong>Paginazione condivisa</strong>: il selettore di righe per pagina (5/10/25/50) è in <code>localStorage</code> e condiviso tra tutte le tabelle.</li>
+</ul>
+
+<h2>i18n — 10 lingue in-house</h2>
+<p>Tutte le stringhe per l'utente (sidebar, topbar, pagine, form, toast, stati vuoti, paginazione, schermata di login) sono esternalizzate in <strong>10 dizionari JSON</strong> in <code>frontend/src/i18n/</code>: <code>it.json</code> (di riferimento), <code>en.json</code>, <code>fr.json</code>, <code>es.json</code>, <code>de.json</code>, <code>zh.json</code>, <code>ja.json</code>, <code>ar.json</code>, <code>ru.json</code>, <code>fa.json</code> — stesso insieme di chiavi in ognuno (verificato dalla build, che tipa gli altri dizionari sulle chiavi di <code>it.json</code>). Nessuna dipendenza aggiuntiva.</p>
+
+<h3>API del modulo</h3>
+<pre><code>// src/i18n/index.tsx
+&lt;I18nProvider&gt; … &lt;/I18nProvider&gt;
+
+const { lang, setLang, t } = useI18n();
+t('loans.createdMsg', { title, name, date });  // interpolazione {{…}}
+const iso = '2026-11-20';
+fmtDate(iso, lang);  // formato locale-aware</code></pre>
+
+<h3>Selettore, default e persistenza</h3>
+<ul>
+  <li><strong>Selettore</strong> nella topbar, accanto al toggle del tema: mostra l'esonimo (Italiano / English / Français / Español / Deutsch / 中文 / 日本語 / العربية / Русский / فارسی).</li>
+  <li><strong>Default</strong>: italiano. La scelta è persistita in <code>localStorage</code> (chiave <code>lib-lang</code>, validata sul set delle 10 lingue) e sopravvive al refresh e al logout.</li>
+</ul>
+
+<h3>Date per locale</h3>
+<p><code>fmtDate(iso, lang)</code> in <code>src/lib/format.ts</code> usa la locale UI corrispondente:</p>
+<table>
+  <tr><th>Lingua</th><th>Locale</th><th>Formato</th></tr>
+  <tr><td>Italiano, English, Français, Español, العربية</td><td><code>it-IT</code>, <code>en-GB</code>, <code>fr-FR</code>, <code>es-ES</code>, <code>ar-u-nu-latn</code> (numerazione latina)</td><td><code>gg/mm/aaaa</code> (day-first)</td></tr>
+  <tr><td>Deutsch, Русский</td><td><code>de-DE</code>, <code>ru-RU</code></td><td><code>gg.mm.aaaa</code></td></tr>
+  <tr><td>中文, 日本語</td><td><code>zh-CN</code>, <code>ja-JP</code></td><td><code>aaaa/mm/gg</code></td></tr>
+  <tr><td>فارسی</td><td><code>fa-IR</code> con <strong>calendario gregoriano</strong> (il default è jalali) e numerazione latina</td><td><code>aaaa/mm/gg</code></td></tr>
+</table>
+
+<h3>Aggiungere una nuova lingua</h3>
+<ol>
+  <li>copiare <code>it.json</code> in <code>xx.json</code> e tradurre tutti i valori (le chiavi restano identiche — la build verifica la completezza);</li>
+  <li>aggiungere la lingua al tipo <code>Lang</code>, alla costante <code>LANGS</code> (la label dell'esonimo compare nel selettore) e a <code>DICTS</code> in <code>src/i18n/index.tsx</code>;</li>
+  <li>aggiungere la locale alla map <code>LOCALES</code> in <code>src/lib/format.ts</code> se il formato date cambia.</li>
+</ol>
+
+<div class="note"><strong>Nota RTL:</strong> l'interfaccia resta <code>dir="ltr"</code> anche in arabo e persiano (layout non specchiato) — è un follow-up opzionale.</div>
+
+<h2>Tipi generati dalla spec</h2>
+<p><code>src/client/types.ts</code> è generato da <code>/v3/api-docs</code> con <strong>openapi-typescript</strong> — nessun tipo mantenuto a mano. Con il backend in esecuzione:</p>
+<pre><code>cd frontend
+npm run gen:types</code></pre>
+<p>Se l'API cambia (nuovo campo, nuovo endpoint), i tipi vanno rigenerati: la build TypeScript fallisce sui campi mancanti.</p>
+
+<h2>Test e build</h2>
+<pre><code>cd frontend
+npm test        # Vitest + Testing Library: 154 test — percorsi happy/error delle pagine, wrapper fetch, componenti
+npm run build   # tsc (tipi) + vite build → dist/</code></pre>
+
+<h2>Produzione locale (senza Docker)</h2>
+<pre><code>cd frontend && npm run build
+cd ..
+cp -r frontend/dist static
+SPRING_WEB_RESOURCES_STATIC_LOCATIONS=file:./static mvn spring-boot:run
+# SPA su http://localhost:8080</code></pre>
+
+<footer class="fine">Documentazione tecnica · <a href="index.html">← Indice</a> · <a href="test.html">Prossimo: Backend — test →</a></footer>
+</main>
+</body>
+</html>

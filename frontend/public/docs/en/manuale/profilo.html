@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Profile — Amelielib</title>
+<link rel="stylesheet" href="../../stile.css">
+</head>
+<body>
+<nav class="nav"><div class="inner">
+  <a href="../index.html">📚 Home</a>
+  <a href="index.html">User manual</a>
+  <a href="../tecnica/index.html">Technical docs</a>
+  <a href="../../index.html">Italiano</a>
+</div></nav>
+<main>
+<header class="pagina">
+  <div class="crumb">User manual</div>
+  <h1>Profile</h1>
+</header>
+
+<h2>Who you are</h2>
+<p>The <strong>Profile</strong> page shows the data of <em>your</em> account: username, role and <strong>avatar</strong>. The avatar is the small image in the top bar (and the sidebar); if you do not have one, a default avatar with your initials is shown.</p>
+
+<h2>Setting the avatar</h2>
+<p>From the Profile page you can <strong>pick an image</strong>:</p>
+<ul>
+  <li>allowed formats: <strong>PNG, JPEG, WebP, GIF</strong>;</li>
+  <li>maximum size: <strong>256 KB</strong> — if the image is larger, the app tells you and does not save it;</li>
+  <li>you can also <strong>remove it</strong> at any time (the default avatar comes back).</li>
+</ul>
+<p>The avatar is yours: it appears only in your context (avatar menu, sidebar) and is saved with your account — so it is included in <a href="impostazioni.html">backups</a> and survives database migrations.</p>
+
+<h2>Changing the password</h2>
+<p>Same page, <strong>password</strong> section: enter the current password and the new one (twice, for confirmation). The rules:</p>
+<ul>
+  <li>the old password must be correct, otherwise the change is refused;</li>
+  <li>on success, <strong>the other active sessions</strong> of this user (other browsers, other computers) are <strong>invalidated</strong>: whoever is using them will have to log in again. The current session stays valid, you can keep working;</li>
+  <li>a new role (if the administrator changes it) applies from the next login or after the invalidation.</li>
+</ul>
+
+<div class="note"><strong>The role is not changed here.</strong> The role (Administrator/Operator) is assigned by the administrator in the <a href="impostazioni.html">Settings → Users</a> section.</div>
+
+<footer class="fine">User manual · <a href="index.html">← Index</a> · <a href="impostazioni.html">Next: Settings →</a></footer>
+</main>
+</body>
+</html>
