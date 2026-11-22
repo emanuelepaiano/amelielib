@@ -1,912 +1,912 @@
-# MILESTONES — Roadmap di refactor e deploy
+# MILESTONES — Refactor and deployment roadmap
 
-> Roadmap per portare il progetto dal **non compilabile** a un'API **testata e deployabile in Docker**, in 6 milestone a dipendenza crescente. Ogni task riporta i defetti di `PROGRESS.md` che risolve. Una milestone si considera chiusa solo se tutti i criteri di accettazione passano.
+> Roadmap for taking the project from **not compilable** to a **tested, Docker-deployable** API, in 6 milestones of increasing dependency. Each task lists the defects from `PROGRESS.md` that it resolves. A milestone is considered closed only if all acceptance criteria pass.
 
 ```
-M0 baseline ──► M1 refactor ──► M2 dominio ──► M3 test ──► M4 docker ──► M5 release
-(compila e    (struttura       (regole di     (copertura  (deploy      (doc e
- si avvia)     pulita)         di business)    verificata)  container)  consegna)
+M0 baseline ──► M1 refactor ──► M2 domain ──► M3 tests ──► M4 docker ──► M5 release
+(compiles and   (clean          (business      (verified   (container   (docs and
+ starts up)     structure)      rules)         coverage)   deploy)     delivery)
 
-Fase Frontend (proposta S12, da validare):
-FE1 scaffold+Libri ──► FE2 Iscritti/Prestiti/Dashboard ──► FE3 test+Docker+doc
+Frontend phase (proposed in S12, to be validated):
+FE1 scaffold+Books ──► FE2 Members/Loans/Dashboard ──► FE3 tests+Docker+docs
 
-Fase v1.1 (pianificata S18):
-FE6 ordini ──► FE7 copie ──► FE8 lingua ──► FE9 login ──► FE10 i18n ──► tag v1.1.0
+v1.1 phase (planned in S18):
+FE6 sorting ──► FE7 copies ──► FE8 language ──► FE9 login ──► FE10 i18n ──► tag v1.1.0
 
-Fase v2.0 (pianificata S25):
-AM1 rename ──► AM2 ruoli/authz ──► AM3 multi-DB ──► AM4 impostazioni UI ──► AM5 backup+release v2.0.0
+v2.0 phase (planned in S25):
+AM1 rename ──► AM2 roles/authz ──► AM3 multi-DB ──► AM4 settings UI ──► AM5 backup+release v2.0.0
 
-Fase v2.1 (pianificata S42):
-AM6 descrizione+genere ──► AM7 posizioni ──► AM8 notifica posizione ──► AM9 dashboard ──► AM10 CSV ──► AM11 reset ──► AM12 separatore CSV
+v2.1 phase (planned in S42):
+AM6 description+genre ──► AM7 locations ──► AM8 location notification ──► AM9 dashboard ──► AM10 CSV ──► AM11 reset ──► AM12 CSV delimiter
 ```
 
 ---
 
-## M0 — Baseline compilabile e funzionante 🔴→🟢
+## M0 — Compilable and working baseline 🔴→🟢
 
-**Obiettivo**: far compilare e avviarsi l'app, con tutti gli endpoint esistenti operativi. Nessuna rifattorizzazione estetica: solo riparare.
+**Goal**: make the app compile and start, with all existing endpoints operational. No cosmetic refactoring: repair only.
 
 ### Task
-- [x] **T0.1** (B-1): creare `src/main/java/com/example/library/model/Book.java` — `@Entity`, campi `id, title, author, isbn, publishedDate (LocalDate), genre, status`; correggere gli import in `BookRepository`, `BookService`, `BookController` a `com.example.library.model.Book`
-- [x] **T0.2** (B-4): aggiungere `@Entity` (e `@Table` dove utile) a `Member` e `Loan`
-- [x] **T0.3** (B-2, B-6): riscrivere `LoanRepository.findByBookIdAndStatus` → `Optional<Loan> findActiveByBookId(Long bookId)` con query JPQL corretta (parametro o costante, nessun parametro orfano)
-- [x] **T0.4** (B-5): correggere la query di ricerca per nome → `LIKE CONCAT('%', :name, '%')`
-- [x] **T0.5** (B-2): allineare `LoanService.save` al nuovo repository (check `Optional`, throws su prestito attivo)
-- [x] **T0.6** (B-3): correggere i due `catch` in `LoanController` — nel M0 basta restituire `ResponseEntity.badRequest().build()`; la risposta strutturata arriva in M1
+- [x] **T0.1** (B-1): create `src/main/java/com/example/library/model/Book.java` — `@Entity`, fields `id, title, author, isbn, publishedDate (LocalDate), genre, status`; fix the imports in `BookRepository`, `BookService`, `BookController` to `com.example.library.model.Book`
+- [x] **T0.2** (B-4): add `@Entity` (and `@Table` where useful) to `Member` and `Loan`
+- [x] **T0.3** (B-2, B-6): rewrite `LoanRepository.findByBookIdAndStatus` → `Optional<Loan> findActiveByBookId(Long bookId)` with a correct JPQL query (parameter or constant, no orphaned parameter)
+- [x] **T0.4** (B-5): fix the name search query → `LIKE CONCAT('%', :name, '%')`
+- [x] **T0.5** (B-2): align `LoanService.save` to the new repository (check the `Optional`, throw on an active loan)
+- [x] **T0.6** (B-3): fix the two `catch` blocks in `LoanController` — in M0 just return `ResponseEntity.badRequest().build()`; the structured response comes in M1
 
-### Criteri di accettazione
-- [x] `mvn -DskipTests package` termina 0
-- [x] `mvn spring-boot:run` avvia senza errori su `:8080`
-- [x] CRUD completo di books/members funzionante via Swagger UI (`/swagger-ui.html`)
-- [x] `POST /api/loans` + `POST /api/loans/{id}/return` funzionanti; doppio prestito sullo stesso libro → 400
+### Acceptance criteria
+- [x] `mvn -DskipTests package` exits 0
+- [x] `mvn spring-boot:run` starts without errors on `:8080`
+- [x] Full books/members CRUD working via Swagger UI (`/swagger-ui.html`)
+- [x] `POST /api/loans` + `POST /api/loans/{id}/return` working; double loan on the same book → 400
 
-> **Milestone M0: CHIUSA** (verificata in sessione S3, 2026-11-14: build verde, app avviata, tutti i criteri di accettazione soddisfatti via curl + Swagger UI).
+> **Milestone M0: CLOSED** (verified in session S3, 2026-11-14: green build, app started, all acceptance criteria satisfied via curl + Swagger UI).
 
-**Dipendenze**: nessuna. **Stima**: 1 sessione.
+**Dependencies**: none. **Estimate**: 1 session.
 
 ---
 
-## M1 — Refactor strutturale
+## M1 — Structural refactor
 
-**Obiettivo**: struttura del codice conforme alle convenzioni di `AGENTS.md` §7. L'API REST esterna non cambia (stessi endpoint, stesso JSON a parità di dati).
+**Goal**: code structure conforming to the conventions in `AGENTS.md` §7. The external REST API does not change (same endpoints, same JSON for the same data).
 
 ### Task
-- [x] **T1.1** (B-10): enum `BookStatus` (`AVAILABLE`, `CHECKED_OUT`, `RETURNED`) e `LoanStatus` (`PENDING`, `RETURNED`); `@Enumerated(STRING)` sulle entità; eliminare le stringhe magiche ✅ S4
-- [x] **T1.2** (B-11): DTO come `record` in package `dto/` — `BookRequest/BookResponse`, `MemberRequest/MemberResponse`, `LoanRequest/LoanResponse`; mappatura entità↔DTO nei service; i controller smettono di esporre entità JPA ✅ S4
-- [x] **T1.3**: constructor injection in tutti i service e controller (togliere `@Autowired` da campi) ✅ S5
-- [x] **T1.4** (B-12): package `exception/` — `ResourceNotFoundException` (404), `BusinessException` (400), `GlobalExceptionHandler` con `@RestControllerAdvice` + body JSON `{timestamp, status, error, message}`; i controller non fanno più `try/catch` ✅ S5
-- [x] **T1.5**: `spring-boot-starter-validation` in `pom.xml`; `@NotBlank` su title/author/email, `@Email` su email, `@NotNull` sui campi obbligatori; `@Valid` sui body ✅ S7
-- [x] **T1.6** (B-14): `BookService.update` → accetta un DTO completo, non 7 parametri ✅ S7
-- [x] **T1.7** (B-13): `MemberRepository.findActive()` derivato da `findAllByActive(true)`; `MemberService.findActive` delega al repository ✅ S7
-- [x] **T1.8**: `@Transactional` sui service writer; `spring.jpa.show-sql=false` mantenuto ✅ S7
-- [x] **T1.9** (B-19): `publishedDate` come `LocalDate` end-to-end (entità, DTO, doc) ✅ S7
+- [x] **T1.1** (B-10): enums `BookStatus` (`AVAILABLE`, `CHECKED_OUT`, `RETURNED`) and `LoanStatus` (`PENDING`, `RETURNED`); `@Enumerated(STRING)` on the entities; remove the magic strings ✅ S4
+- [x] **T1.2** (B-11): DTOs as `record`s in package `dto/` — `BookRequest/BookResponse`, `MemberRequest/MemberResponse`, `LoanRequest/LoanResponse`; entity↔DTO mapping in the services; controllers stop exposing JPA entities ✅ S4
+- [x] **T1.3**: constructor injection in all services and controllers (remove `@Autowired` from fields) ✅ S5
+- [x] **T1.4** (B-12): package `exception/` — `ResourceNotFoundException` (404), `BusinessException` (400), `GlobalExceptionHandler` with `@RestControllerAdvice` + JSON body `{timestamp, status, error, message}`; controllers no longer do `try/catch` ✅ S5
+- [x] **T1.5**: `spring-boot-starter-validation` in `pom.xml`; `@NotBlank` on title/author/email, `@Email` on email, `@NotNull` on required fields; `@Valid` on the bodies ✅ S7
+- [x] **T1.6** (B-14): `BookService.update` → takes a full DTO, not 7 parameters ✅ S7
+- [x] **T1.7** (B-13): `MemberRepository.findActive()` derived from `findAllByActive(true)`; `MemberService.findActive` delegates to the repository ✅ S7
+- [x] **T1.8**: `@Transactional` on writer services; `spring.jpa.show-sql=false` kept ✅ S7
+- [x] **T1.9** (B-19): `publishedDate` as `LocalDate` end-to-end (entities, DTOs, docs) ✅ S7
 
-### Criteri di accettazione
-- [x] `mvn -DskipTests package` verde; nessun `@Autowired` su campi, nessuna stringa di stato, nessun `try/catch` nei controller
-- [x] Risorse inesistenti → 404 con body JSON; body invalidi → 400 con body JSON (verificati via Swagger)
-- [x] Il JSON in/out degli endpoint è identico al pre-refactor (campo per campo)
+### Acceptance criteria
+- [x] `mvn -DskipTests package` green; no `@Autowired` on fields, no status strings, no `try/catch` in controllers
+- [x] Non-existent resources → 404 with JSON body; invalid bodies → 400 with JSON body (verified via Swagger)
+- [x] The endpoint in/out JSON is identical to pre-refactor (field by field)
 
-> **Milestone M1: CHIUSA** (verificata in sessione S7, 2026-11-14: build verde; 404/400 JSON verificati via curl e Swagger UI; JSON in/out identico campo per campo; nessun `@Autowired` su campi, nessuna stringa di stato, nessun `try/catch` nei controller).
+> **Milestone M1: CLOSED** (verified in session S7, 2026-11-14: green build; 404/400 JSON verified via curl and Swagger UI; in/out JSON identical field by field; no `@Autowired` on fields, no status strings, no `try/catch` in controllers).
 
-**Dipendenze**: M0. **Stima**: 1-2 sessioni.
+**Dependencies**: M0. **Estimate**: 1-2 sessions.
 
 ---
 
-## M2 — Logica di dominio corretta
+## M2 — Correct domain logic
 
-**Obiettivo**: le regole di business sono complete e atomiche. L'API può cambiare qui: gli endpoint si normalizzano.
+**Goal**: the business rules are complete and atomic. The API may change here: the endpoints are normalized.
 
 ### Task
-- [x] **T2.1** (B-9): `Loan` riferisce `bookId`/`memberId` (Long) e smette di duplicare `bookTitle`/`memberName` nel DB; `LoanResponse` arricchito con titoli/nomi in lettura; `GET /api/loans/member/{name}` → `GET /api/members/{id}/loans` (vecchio endpoint mantenuto come alias deprecato, rimosso in M5) ✅ S8
-- [x] **T2.2** (B-7): check-out atomico: verifica libro esista → stato `AVAILABLE` → imposta `CHECKED_OUT` + crea prestito in **una transazione**; return: imposta `AVAILABLE` + `returnDate` nella stessa transazione ✅ S8
-- [x] **T2.3** (B-8): validazioni di dominio — prestito solo su libri esistenti e disponibili; solo su iscritti esistenti e `active` ✅ S8
-- [x] **T2.4**: stato di **overdue**: `LoanResponse.overdue = (status == PENDING && dueDate < today)`; endpoint `GET /api/loans?status=PENDING&overdue=true` (query params) ✅ S8
-- [x] **T2.5**: `DELETE` di un libro con prestiti `PENDING` → 400 `BusinessException`; `DELETE` di un iscritto con prestiti attivi → 400 ✅ S8
-- [x] **T2.6**: ricerca/paginazione — `GET /api/books?title=&status=&page=&size=` (stesso pattern per members e loans) ✅ S8
+- [x] **T2.1** (B-9): `Loan` references `bookId`/`memberId` (Long) and stops duplicating `bookTitle`/`memberName` in the DB; `LoanResponse` enriched with titles/names on read; `GET /api/loans/member/{name}` → `GET /api/members/{id}/loans` (old endpoint kept as a deprecated alias, removed in M5) ✅ S8
+- [x] **T2.2** (B-7): atomic check-out: verify the book exists → status `AVAILABLE` → set `CHECKED_OUT` + create the loan in **one transaction**; return: set `AVAILABLE` + `returnDate` in the same transaction ✅ S8
+- [x] **T2.3** (B-8): domain validations — loan only on existing and available books; only on existing and `active` members ✅ S8
+- [x] **T2.4**: **overdue** state: `LoanResponse.overdue = (status == PENDING && dueDate < today)`; endpoint `GET /api/loans?status=PENDING&overdue=true` (query params) ✅ S8
+- [x] **T2.5**: `DELETE` of a book with `PENDING` loans → 400 `BusinessException`; `DELETE` of a member with active loans → 400 ✅ S8
+- [x] **T2.6**: search/pagination — `GET /api/books?title=&status=&page=&size=` (same pattern for members and loans) ✅ S8
 
-### Criteri di accettazione
-- [x] Scenario completo via API: crea libro → crea iscritto → check-out (libro passa a CHECKED_OUT) → return (torna AVAILABLE); ogni passo verifica lo stato via `GET`
-- [x] Prestito su libro assente/non disponibile o iscritto inattivo → 400
-- [x] Eliminare libro/isritto con prestiti attivi → 400
-- [x] Paginazione e filtri rispondono correttamente
+### Acceptance criteria
+- [x] Full scenario via API: create book → create member → check-out (book goes to CHECKED_OUT) → return (back to AVAILABLE); every step verifies the state via `GET`
+- [x] Loan on a missing/unavailable book or an inactive member → 400
+- [x] Deleting a book/member with active loans → 400
+- [x] Pagination and filters respond correctly
 
-> **Milestone M2: CHIUSA** (verificata in sessione S8, 2026-11-14: scenario E2E via curl — check-out/return con sincronizzazione stati, 404/400 su libro assente/non disponibile/iscritto inattivo, 400 su delete con prestiti in corso, paginazione e filtri (incluso `overdue`) verificati; doc README/swagger.yaml/docs.html allineate).
+> **Milestone M2: CLOSED** (verified in session S8, 2026-11-14: E2E scenario via curl — check-out/return with state synchronization, 404/400 on missing book/unavailable book/inactive member, 400 on delete with ongoing loans, pagination and filters (including `overdue`) verified; README/swagger.yaml/docs.html docs aligned).
 
-**Dipendenze**: M1. **Stima**: 1-2 sessioni.
+**Dependencies**: M1. **Estimate**: 1-2 sessions.
 
 ---
 
-## M3 — Test
+## M3 — Tests
 
-**Obiettivo**: il comportamento è bloccato da test; `mvn test` è il gate per ogni modifica futura.
+**Goal**: the behavior is locked in by tests; `mvn test` is the gate for every future change.
 
 ### Task
-- [x] **T3.1** (B-16): `spring-boot-starter-test` in `pom.xml`; directory `src/test/java` ✅ S9
-- [x] **T3.2**: unit test dei service (Mockito) — copertura di tutte le regole di M2: check-out/return atomici, conflitti, validationi di dominio, overdue ✅ S9
-- [x] **T3.3**: test di slice dei repository (`@DataJpaTest`) — query di ricerca, `findActiveByBookId`, `findAllByActive` ✅ S9
-- [x] **T3.4**: test di integrazione API (`@SpringBootTest` + `MockMvc`) — un percorso per endpoint: 200/201, 400, 404 con body JSON atteso ✅ S9
-- [x] **T3.5**: `jacoco` opzionale in `pom.xml`; soglia suggerita: ≥ 80% line coverage sui service ✅ S9
+- [x] **T3.1** (B-16): `spring-boot-starter-test` in `pom.xml`; `src/test/java` directory ✅ S9
+- [x] **T3.2**: service unit tests (Mockito) — coverage of all M2 rules: atomic check-out/return, conflicts, domain validations, overdue ✅ S9
+- [x] **T3.3**: repository slice tests (`@DataJpaTest`) — search queries, `findActiveByBookId`, `findAllByActive` ✅ S9
+- [x] **T3.4**: API integration tests (`@SpringBootTest` + `MockMvc`) — one path per endpoint: 200/201, 400, 404 with the expected JSON body ✅ S9
+- [x] **T3.5**: `jacoco` optional in `pom.xml`; suggested threshold: ≥ 80% line coverage on the services ✅ S9
 
-### Criteri di accettazione
-- [x] `mvn test` verde, 0 fallimenti
-- [x] Ogni regola di business di M2 ha almeno un test nominativo
-- [x] Il percorso E2E "libro → iscritto → check-out → return" è un test eseguibile
+### Acceptance criteria
+- [x] `mvn test` green, 0 failures
+- [x] Every M2 business rule has at least one named test
+- [x] The E2E path "book → member → check-out → return" is a runnable test
 
-> **Milestone M3: CHIUSA** (verificata in sessione S9, 2026-11-14: `mvn verify` verde — 62 test, 0 fallimenti; unit test service (32), slice repository (13), integrazione API (17); JaCoCo line coverage sui service **97,1%** (≥ 80% soglia, check eseguito in fase `verify`; report `target/site/jacoco/index.html`). Test nominativi per ogni regola M2: `loanCheckoutReturnE2E_sincronizzaStati`, conflitti/validazioni, guard delete, overdue, filtri/paginazione.)
+> **Milestone M3: CLOSED** (verified in session S9, 2026-11-14: `mvn verify` green — 62 tests, 0 failures; service unit tests (32), repository slices (13), API integration (17); JaCoCo line coverage on the services **97.1%** (≥ 80% threshold, check run in the `verify` phase; report `target/site/jacoco/index.html`). Named tests for every M2 rule: `loanCheckoutReturnE2E_sincronizzaStati`, conflicts/validations, delete guard, overdue, filters/pagination.)
 
-**Dipendenze**: M2. **Stima**: 1-2 sessioni.
+**Dependencies**: M2. **Estimate**: 1-2 sessions.
 
 ---
 
-## M4 — Docker e deploy
+## M4 — Docker and deployment
 
-**Obiettivo**: `docker compose up --build` produce l'API funzionante con dati persistenti e health check.
+**Goal**: `docker compose up --build` produces a working API with persistent data and a health check.
 
 ### Task
-- [x] **T4.1** (B-18): `Dockerfile` multi-stage — stage 1: `maven:3.9-eclipse-temurin-17` + `mvn package`; stage 2: runtime lean + solo jar + `EXPOSE 8080`; entrypoint `java -jar` ✅ S10 — *deviazione documentata*: base `alpine:3.22` + `openjdk17-jre-headless` (build musl nativa del repo Alpine) al posto di `eclipse-temurin:17-jre-alpine`: i tarball Temurin "standard" sono glibc e non girano su Alpine, e la base temurin-alpine portava l'immagine oltre il limite di 250 MB. Utente non root (`app`).
+- [x] **T4.1** (B-18): multi-stage `Dockerfile` — stage 1: `maven:3.9-eclipse-temurin-17` + `mvn package`; stage 2: lean runtime + jar only + `EXPOSE 8080`; entrypoint `java -jar` ✅ S10 — *documented deviation*: `alpine:3.22` base + `openjdk17-jre-headless` (musl native build from the Alpine repository) instead of `eclipse-temurin:17-jre-alpine`: the "standard" Temurin tarballs are glibc and do not run on Alpine, and the temurin-alpine base pushed the image over the 250 MB limit. Non-root user (`app`).
 - [x] **T4.2**: `.dockerignore` (target/, .git/, .DS_Store, data/, *.md, IDE) ✅ S10
-- [x] **T4.3**: `spring-boot-starter-actuator` — endpoint `/actuator/health` esposto, altri endpoint nascosti; gruppi `liveness`/`readiness` ✅ S10
-- [x] **T4.4** (B-18): persistenza — H2 file-based (`jdbc:h2:file:./data/librarydb`) con volume Docker `library-data:/app/data`; overridibile via env `SPRING_DATASOURCE_URL` (esplicitato in compose) ✅ S10 — **decisione: H2 file** (semplice, nessun container aggiuntivo); PostgreSQL/Flyway resta opzione futura (T4.5 saltato)
-- [ ] **T4.5** (opzionale, solo se scelta PostgreSQL) — saltato: scelta H2 file; il `docker-compose.yml` previsto in T4.6 è il servizio singolo `app` con healthcheck e volume
-- [x] **T4.6**: verifica manuale — `docker compose up --build`, `curl /actuator/health` → `UP`, CRUD E2E via container, down/up → dati ancora presenti ✅ S10
+- [x] **T4.3**: `spring-boot-starter-actuator` — `/actuator/health` endpoint exposed, other endpoints hidden; `liveness`/`readiness` groups ✅ S10
+- [x] **T4.4** (B-18): persistence — file-based H2 (`jdbc:h2:file:./data/librarydb`) with Docker volume `library-data:/app/data`; overridable via the `SPRING_DATASOURCE_URL` env var (stated in compose) ✅ S10 — **decision: H2 file** (simple, no extra container); PostgreSQL/Flyway remains a future option (T4.5 skipped)
+- [ ] **T4.5** (optional, only if PostgreSQL is chosen) — skipped: H2 file chosen; the `docker-compose.yml` planned in T4.6 is the single `app` service with healthcheck and volume
+- [x] **T4.6**: manual verification — `docker compose up --build`, `curl /actuator/health` → `UP`, E2E CRUD via container, down/up → data still present ✅ S10
 
-### Criteri di accettazione
-- [x] Build dell'immagine < 10 min, immagine finale < 250 MB
+### Acceptance criteria
+- [x] Image build < 10 min, final image < 250 MB
 - [x] `docker compose up --build && curl /actuator/health` → `{"status":"UP"}`
-- [x] I dati sopravvivono a `docker compose down && docker compose up`
-- [x] Swagger UI raggiungibile a `localhost:8080/swagger-ui.html` dal container
+- [x] Data survives `docker compose down && docker compose up`
+- [x] Swagger UI reachable at `localhost:8080/swagger-ui.html` from the container
 
-> **Milestone M4: CHIUSA** (verificata in sessione S10, 2026-11-14: `docker compose up --build` verde; `GET /actuator/health` → `{"status":"UP","groups":["liveness","readiness"]}` e container `healthy`; E2E check-out/return via container con doppio-return 400; persistenza verificata con `down`/`up` (volume `library-data`); Swagger UI 200 dal container; immagine reale (push/`docker save`) **≈ 112 MB** < 250 MB — la "virtual size" di `docker images` (369 MB) è l'accounting delle layer non compresse, non la dimensione distribuita.)
+> **Milestone M4: CLOSED** (verified in session S10, 2026-11-14: `docker compose up --build` green; `GET /actuator/health` → `{"status":"UP","groups":["liveness","readiness"]}` and container `healthy`; E2E check-out/return via container with a double-return 400; persistence verified with `down`/`up` (volume `library-data`); Swagger UI 200 from the container; real image size (push/`docker save`) **≈ 112 MB** < 250 MB — the "virtual size" from `docker images` (369 MB) is the accounting of uncompressed layers, not the distributed size.)
 
-**Dipendenze**: M3. **Stima**: 1 sessione (+1 se scelta PostgreSQL).
+**Dependencies**: M3. **Estimate**: 1 session (+1 if PostgreSQL is chosen).
 
 ---
 
-## M5 — Documentazione, igiene e release
+## M5 — Documentation, hygiene and release
 
-**Obiettivo**: chi arriva da zero (umano o agente) può clonare, costruire e operare senza indovinare.
+**Goal**: anyone coming from zero (human or agent) can clone, build and operate without guessing.
 
 ### Task
-- [x] **T5.1** (B-15): README riscritto — struttura, setup locale, **setup Docker**, tabella completa endpoint con esempi curl, sezioni test e deployment ✅ S11
-- [x] **T5.2** (B-15): `swagger.yaml` e `docs.html` **eliminati**; annotazioni `@Operation`/`@Tag` sui 3 controller; Swagger UI / `/v3/api-docs` è l'unica sorgente di verità ✅ S11
-- [x] **T5.3** (B-17): `.gitignore` verificato (`target/`, `data/`, `.DS_Store`, IDE — già creato in S3); `git init`/commit già presenti (ripostoria attiva da S3); **tag `v1.0.0`** ✅ S11
-- [x] **T5.4**: rimosso l'alias deprecato `GET /api/loans/member/{name}` (controller, service, test); percorso sconosciuto → 404 JSON nuovo handler `NoResourceFoundException` ✅ S11
-- [ ] **T5.5**: opzionale — CI GitHub Actions: saltato (fuori scope della v1.0.0)
+- [x] **T5.1** (B-15): README rewritten — structure, local setup, **Docker setup**, full endpoint table with curl examples, test and deployment sections ✅ S11
+- [x] **T5.2** (B-15): `swagger.yaml` and `docs.html` **deleted**; `@Operation`/`@Tag` annotations on the 3 controllers; Swagger UI / `/v3/api-docs` is the single source of truth ✅ S11
+- [x] **T5.3** (B-17): `.gitignore` verified (`target/`, `data/`, `.DS_Store`, IDE — already created in S3); `git init`/commits already in place (repository active since S3); **tag `v1.0.0`** ✅ S11
+- [x] **T5.4**: removed the deprecated alias `GET /api/loans/member/{name}` (controller, service, tests); unknown path → 404 JSON new `NoResourceFoundException` handler ✅ S11
+- [ ] **T5.5**: optional — GitHub Actions CI: skipped (out of scope for v1.0.0)
 
-### Criteri di accettazione
-- [x] Clone fresco → `docker compose up --build` → app UP, zero istruzioni non documentate usate
-- [x] Una sola sorgente di verità per l'API (Swagger UI / `/v3/api-docs`)
-- [x] `git log` coerente, `.DS_Store` e `target/` fuori dal repo
+### Acceptance criteria
+- [x] Fresh clone → `docker compose up --build` → app UP, zero undocumented instructions used
+- [x] A single source of truth for the API (Swagger UI / `/v3/api-docs`)
+- [x] Coherent `git log`, `.DS_Store` and `target/` out of the repo
 
-> **Milestone M5: CHIUSA** (verificata in sessione S11, 2026-11-15: spec springdoc unica con 8 path e 3 tag (Libri, Iscritti, Prestiti); alias deprecato rimosso (404 JSON); `mvn test` verde (61 test); README completo (setup locale/Docker, endpoint, errori, curl, test, deploy); tag `v1.0.0` su `develop`. Nota tecnica: Spring 6.1 lancia `NoResourceFoundException` per i percorsi sconosciuti — gestita esplicitamente come 404 per non essere catturata dall'handler generico 500.)
+> **Milestone M5: CLOSED** (verified in session S11, 2026-11-15: single springdoc spec with 8 paths and 3 tags (`Libri`, `Iscritti`, `Prestiti` — Books, Members, Loans); deprecated alias removed (404 JSON); `mvn test` green (61 tests); complete README (local/Docker setup, endpoints, errors, curl, tests, deploy); tag `v1.0.0` on `develop`. Technical note: Spring 6.1 throws `NoResourceFoundException` for unknown paths — handled explicitly as 404 so it is not caught by the generic 500 handler.)
 
-**Dipendenze**: M4. **Stima**: 1 sessione.
-
----
-
-## Fase Frontend — SPA web
-
-> Stato: **COMPLETATA** (validata e realizzata in S13–S15, 2026-11-15). Regime identico alle milestone: branch `features/implementazione_feX` staccato da `develop`, commit solo lì, merge in `develop` solo a criteri di accettazione verificati, `PROGRESS.md` aggiornato a fine sessione.
-
-**Obiettivo generale**: una SPA che consuma l'API v1.0.0 **senza modificarla** (la spec `/v3/api-docs` resta unica sorgente di verità), servita dallo stesso jar in produzione (single container, zero CORS).
-
-**Stack proposto**: Vite + React + TypeScript · Tailwind CSS + shadcn/ui · TanStack Query · client tipizzato generato da OpenAPI (openapi-typescript) · Vitest + Testing Library.
-
-### FE1 — Scaffold e CRUD Libri
-
-**Obiettivo**: base navigabile della SPA + CRUD completo libri.
-
-- [x] **TFE1.1**: scaffold Vite + React + TS in `frontend/`; react-router (HashRouter, nessun cambio al backend); `vite.config.ts` con proxy `/api` → `localhost:8080` ✅ S13
-- [x] **TFE1.2**: client API tipizzato generato da `/v3/api-docs` (openapi-typescript) + wrapper fetch che mappa gli errori `{timestamp, status, error, message}` in toast ✅ S13
-- [x] **TFE1.3**: Tailwind CSS + shadcn/ui — tema con variabili CSS, `cn()`, componenti: Table, Dialog, Badge, Input, Select, Pagination, Button, Sonner ✅ S13
-- [x] **TFE1.4**: TanStack Query per lo stato server (cache, refetch, paginazione) ✅ S13
-- [x] **TFE1.5**: pagina **Libri** — tabella paginata, filtri `title`/`status`, form create/edit in Dialog, delete con gestione 400/404 ✅ S13
-
-**Criteri di accettazione**
-- [x] `npm run dev` (:5173) con backend su :8080: CRUD libri completo via UI (201/200/204, 404 e 400 in toast)
-- [x] Tipi del client coerenti con `/v3/api-docs`, rigenerabili con un comando (`npm run gen:types`)
-- [x] API v1.0.0 invariata: nessun endpoint modificato
-
-> **Milestone FE1: CHIUSA** (S13, 2026-11-15: commit `745c511`, merge in `develop` `27bfe29`).
-
-**Dipendenze**: nessuna (API chiusa in v1.0.0). **Stima**: 1-2 sessioni.
-
-### FE2 — Iscritti, Prestiti e Dashboard
-
-**Obiettivo**: schermate complete + flussi di business.
-
-- [x] **TFE2.1**: pagina **Iscritti** — tabella con filtri `firstName`/`lastName`/`active`, CRUD, link ai prestiti dell'iscritto (`GET /api/members/{id}/loans`) ✅ S14
-- [x] **TFE2.2**: pagina **Prestiti** — tabella con filtri `status`/`overdue`, badge `overdue`, form check-out (libro + iscritto), azione return ✅ S14
-- [x] **TFE2.3** (opzionale): pagina **Dashboard** — contatori (libri disponibili, prestiti in corso, overdue) riutilizzando gli endpoint di filtro esistenti ✅ S14
-
-**Criteri di accettazione**
-- [x] Scenario E2E via UI: crea libro → crea iscritto → check-out (CHECKED_OUT) → return (AVAILABLE)
-- [x] Prestito non valido (libro indisponibile / iscritto inattivo) → toast 400; righe overdue evidenziate
-- [x] Paginazione e filtri funzionanti su tutte e 3 le entità
-
-> **Milestone FE2: CHIUSA** (S14, 2026-11-15: commit `5be2110`, merge in `develop` `c987a2e`; fix mobile preview seguito in `4c287f8`).
-
-**Dipendenze**: FE1. **Stima**: 2 sessioni.
-
-### FE3 — Test, Docker e doc
-
-**Obiettivo**: SPA testata, deployata nel singolo container esistente, documentata.
-
-- [x] **TFE3.1**: Vitest + Testing Library — percorsi happy/error per books/members/loans e gestione errori del wrapper fetch ✅ S15
-- [x] **TFE3.2**: `Dockerfile` multi-stage (stage `node` → `dist/` copiato in `static/` del jar); `docker-compose.yml` invariato (un solo servizio, same origin, zero CORS) ✅ S15
-- [x] **TFE3.3**: README — sezione frontend (setup dev, build, deploy); AGENTS.md aggiornato (stack e convenzioni frontend) ✅ S15
-
-**Criteri di accettazione**
-- [x] Test frontend verdi (`npm test`): 27 test in 6 file
-- [x] `docker compose up --build` → SPA servita su `:8080` + scenario E2E check-out/return funzionante
-- [x] Clone fresco → dev e prod avviabili senza istruzioni non documentate
-
-> **Milestone FE3: CHIUSA** (S15, 2026-11-15: `npm test` 27/27; `npm run build` verde; `docker compose up --build` → `GET /` restituisce la SPA, health `UP`, E2E check-out/return via container (CHECKED_OUT → AVAILABLE, loan RETURNED); igiene: `frontend/.vite/` de-traccato da git).
-
-**Dipendenze**: FE2. **Stima**: 1-2 sessioni.
-
-### FE5 — Ricerca in Prestiti e fix paginazione (fuori roadmap originale, richiesto a S17)
-
-**Obiettivo**: rendere efficiente la tabella Prestiti con molti dati — ricerca per libro/iscritto (con nuovo parametro `q` sull'API) e correzione dei difetti di paginazione (B-23, B-24).
-
-- [x] **TFE5.1** (backend): `GET /api/loans?q=` — ricerca sottoset case-insensitive su titolo/autore del libro o nome/cognome dell'iscritto; query risolve gli ID di `Book`/`Member` e filtra i prestiti (Specification; filtro `overdue` combinato in memoria); spec springdoc e README aggiornati ✅ S17
-- [x] **TFE5.2** (frontend): search box in Prestiti (debounce 300 ms, azzera la pagina) + parametro `q` in `useLoans`; tipi client rigenerati da `/v3/api-docs` ✅ S17
-- [x] **TFE5.3** (frontend): fix **B-23** — off-by-one in `Pagination.onPage` (il "precedente" era un no-op e il "successivo" saltava una pagina; tutte e 3 le tabelle) e **B-24** — clamp della pagina fuori range in Prestiti (allineato a Libri/Iscritti) ✅ S17
-- [x] **TFE5.4**: test — backend 9 nuovi (unit `LoanService` ×4, slice `Book`/`Member` ×4, integrazione ×1), frontend 5 nuovi (`pagination.test.tsx` ×4, ricerca Prestiti ×1) ✅ S17
-
-**Criteri di accettazione**
-- [x] `mvn verify` verde: 70 test, gate JaCoCo ≥ 80% sui service soddisfatto
-- [x] `npm test` 40/40 + `npm run build` verde
-- [x] Ricerca per titolo/autore/nome/cognome verificata via API (curl + test di integrazione), combinabile con `status`/`overdue`
-- [x] Paginazione: ‹/› naviga pagina per pagina in tutte le tabelle; pagina fuori range rientra all'ultima
-
-> **Milestone FE5: CHIUSA** (S17, 2026-11-15: `mvn verify` verde (70 test, JaCoCo gate OK), `npm test` 40/40, build verde; verifica live: `GET /api/loans?q=…` per titolo/autore/nome/cognome + `status`, pagina vuota senza match).
-
-**Dipendenze**: FE1–FE4. **Stima**: 1 sessione.
-
-> **Fase Frontend: COMPLETATA** (S13–S17). Nota: l'API è stata ampliata in FE5 con il parametro opzionale `q` su `GET /api/loans` (nessun endpoint rimosso o ridenominato; spec springdoc aggiornata).
+**Dependencies**: M4. **Estimate**: 1 session.
 
 ---
 
-## Fase v1.1 — Evoluzioni richieste a S18 (FE6–FE10)
+## Frontend phase — web SPA
 
-> Stato: **COMPLETATA** — FE6 (S19), FE7 (S20), FE8 (S21), FE9 (S22) e FE10 (S23) chiuse; **tag `v1.1.0`** su `develop`. Regime identico alle milestone precedenti: branch `features/implementazione_feX` staccato da `develop`, commit solo lì, merge in `develop` solo a criteri di accettazione verificati, `PROGRESS.md` aggiornato a fine sessione. Queste milestone cambiano l'API (nuovi campi/endpoint) → a chiusura si tagga **`v1.1.0`** su `develop`.
+> Status: **COMPLETED** (validated and implemented in S13–S15, 2026-11-15). Regime identical to the milestones: branch `features/implementazione_feX` branched off `develop`, commits only there, merge into `develop` only once the acceptance criteria are verified, `PROGRESS.md` updated at the end of the session.
 
-**Ordine consigliato e razionale**: FE6 (ordini, pura) → FE7 (copie, dominio) → FE8 (lingua, stesso modello di FE7) → FE9 (login, trasversale) → FE10 (i18n, tocca tutte le stringhe UI inclusa la login).
+**Overall goal**: a SPA that consumes the v1.0.0 API **without modifying it** (the `/v3/api-docs` spec remains the single source of truth), served from the same jar in production (single container, zero CORS).
 
-### FE6 — Ordini per colonna (Pageable)
+**Proposed stack**: Vite + React + TypeScript · Tailwind CSS + shadcn/ui · TanStack Query · typed client generated from OpenAPI (openapi-typescript) · Vitest + Testing Library.
 
-**Obiettivo**: ordinare le tabelle (Libri, Iscritti, Prestiti) cliccando sulle intestazioni delle colonne; l'ordinamento è eseguito lato API con `Pageable` (`sort=campo,asc|desc`).
+### FE1 — Scaffold and Books CRUD
 
-- [x] **TFE6.1** (backend): parametro `sort` opzionale su `GET /api/books`, `/api/members`, `/api/loans` — `PageRequest.of(page, size, Sort)` con whitelist di campi ordinabili per entità (campo non ordinabile → 400 JSON). Campi previsti: books `title, author, publishedDate, status`; members `firstName, lastName, registrationDate, active`; loans `id, checkoutDate, dueDate, returnDate, status` (eventuale `bookTitle`/`memberName` via JOIN solo se richiesto) ✅ S19
-- [x] **TFE6.2** (frontend): intestazioni di colonna cliccabili nelle 3 tabelle (ciclo asc → desc → nessuno, indicatore visivo ↑/↓), sort nello `queryKey` TanStack Query, azzeramento di `page` al cambio di ordine ✅ S19
-- [x] **TFE6.3**: test (integrazione: ordine asc/desc, campo invalido → 400; frontend: click header → param `sort` + page reset) + spec `@Operation` e README aggiornati ✅ S19
+**Goal**: navigable SPA base + full books CRUD.
 
-**Criteri di accettazione**
-- [x] `GET /api/books?sort=title,desc` (e analoghi) restituisce pagine ordinate; sort invalido → 400
-- [x] In UI il click su una colonna ordina la tabella con indicatore persistente tra le navigazioni di pagina
-- [x] `mvn verify` + `npm test` + build verdi
+- [x] **TFE1.1**: Vite + React + TS scaffold in `frontend/`; react-router (HashRouter, no backend changes); `vite.config.ts` with proxy `/api` → `localhost:8080` ✅ S13
+- [x] **TFE1.2**: typed API client generated from `/v3/api-docs` (openapi-typescript) + fetch wrapper that maps the `{timestamp, status, error, message}` errors into toasts ✅ S13
+- [x] **TFE1.3**: Tailwind CSS + shadcn/ui — theme with CSS variables, `cn()`, components: Table, Dialog, Badge, Input, Select, Pagination, Button, Sonner ✅ S13
+- [x] **TFE1.4**: TanStack Query for server state (cache, refetch, pagination) ✅ S13
+- [x] **TFE1.5**: **Books** page — paginated table, `title`/`status` filters, create/edit forms in a Dialog, delete with 400/404 handling ✅ S13
 
-> **Milestone FE6: CHIUSA** (S19, 2026-11-16: `mvn verify` verde — 81 test, gate JaCoCo OK; `npm test` 41/41 + build verde; verifica live `sort=title,desc` e 400 su campo non ordinabile. Nota: scoperto e risolto **B-25** — la navigazione tra pagine non avanzava perché il clamp si attivava durante il fetch della nuova pagina (fix: `placeholderData` nei hook).)
+**Acceptance criteria**
+- [x] `npm run dev` (:5173) with backend on :8080: full books CRUD via UI (201/200/204, 404 and 400 as toasts)
+- [x] Client types coherent with `/v3/api-docs`, regenerable with a single command (`npm run gen:types`)
+- [x] v1.0.0 API unchanged: no endpoint modified
 
-**Dipendenze**: nessuna. **Stima**: 1-2 sessioni.
+> **Milestone FE1: CLOSED** (S13, 2026-11-15: commit `745c511`, merge to `develop` `27bfe29`).
 
-### FE7 — Copie per libro
+**Dependencies**: none (API closed in v1.0.0). **Estimate**: 1-2 sessions.
 
-**Obiettivo**: ogni libro ha un attributo `copies` (numero di copie); la business logic del prestito considera le copie disponibili invece del binario `AVAILABLE`/`CHECKED_OUT`.
+### FE2 — Members, Loans and Dashboard
 
-**Decisione di design da chiudere in apertura di milestone** (documentare in `PROGRESS.md`): `copies` int ≥ 1 (default 1 per i dati esistenti); regola check-out = `prestiti attivi del libro < copies`; `BookStatus` resta lo stato aggregato del libro (CHECKED_OUT solo se nessuna copia disponibile) oppure si introduce un campo derivato `availableCopies` in `BookResponse`.
+**Goal**: complete screens + business flows.
 
-- [x] **TFE7.1**: dominio — `Book.copies` (Bean Validation `@Min(1)`), DTO request/response, default 1 sui dati esistenti ✅ S20
-- [x] **TFE7.2**: business logic — check-out consentito se `prestiti attivi < copies` (altrimenti 400 "copie non disponibili"); return che libera una copia; stato libro sincronizzato; guard delete invariato (prestiti PENDING) ✅ S20
-- [x] **TFE7.3**: UI — colonna "Copie" nella tabella Libri (es. `1/2`), campo copie nel form create/edit (validazione ≥ 1), hint aggiornati nella modale "Nuovo prestito" (solo libri con copie disponibili) ✅ S20
-- [x] **TFE7.4**: test (2 copie → 2 check-out simultanei; il terzo → 400; return libera una copia; librerie esistenti con `copies=1` invariati) + spec/README ✅ S20
+- [x] **TFE2.1**: **Members** page — table with `firstName`/`lastName`/`active` filters, CRUD, link to the member's loans (`GET /api/members/{id}/loans`) ✅ S14
+- [x] **TFE2.2**: **Loans** page — table with `status`/`overdue` filters, `overdue` badge, check-out form (book + member), return action ✅ S14
+- [x] **TFE2.3** (optional): **Dashboard** page — counters (available books, ongoing loans, overdue) reusing the existing filter endpoints ✅ S14
 
-**Criteri di accettazione**
-- [x] Libro con `copies=2`: 2 prestiti attivi possibili, il terzo → 400
-- [x] Il return libera una copia (il libro torna disponibile se ne resta almeno una)
-- [x] UI mostra copie disponibili/totali; il form valida ≥ 1
-- [x] `mvn verify` + `npm test` + build verdi
+**Acceptance criteria**
+- [x] E2E scenario via UI: create book → create member → check-out (CHECKED_OUT) → return (AVAILABLE)
+- [x] Invalid loan (unavailable book / inactive member) → 400 toast; overdue rows highlighted
+- [x] Pagination and filters working on all 3 entities
 
-> **Milestone FE7: CHIUSA** (S20, 2026-11-16: `mvn verify` verde — 93 test, gate JaCoCo OK; `npm test` 42/42 + build verde; verifica live E2E: 1° check-out → `AVAILABLE 2/1`, 2° → `CHECKED_OUT 2/0`, 3° → 400 "non ha copie disponibili (2 di 2 in prestito)", return → `AVAILABLE 2/1`. Decisione di design: `copies` int ≥ 1 con default 1 (righe pre-FE7 con NULL lette come 1), regola di prestito sul conteggio dei PENDING, `BookStatus` aggregato ricalcolato al check-out/return, `availableCopies` derivata in `BookResponse` — dettagli in `PROGRESS.md` §4.)
+> **Milestone FE2: CLOSED** (S14, 2026-11-15: commit `5be2110`, merge to `develop` `c987a2e`; mobile preview fix followed in `4c287f8`).
 
-**Dipendenze**: nessuna (FE8 consigliata subito dopo). **Stima**: 2 sessioni.
+**Dependencies**: FE1. **Estimate**: 2 sessions.
 
-### FE8 — Lingua del libro
+### FE3 — Tests, Docker and docs
 
-**Obiettivo**: nuovo campo `Book.language` (es. "Italiano", "English"), modificabile, mostrato e filtrabile.
+**Goal**: tested SPA, deployed in the existing single container, documented.
 
-- [x] **TFE8.1**: dominio — `language` su entità e DTO (opzionale nel request) ✅ S21
-- [x] **TFE8.2**: filtro `language` su `GET /api/books` (sottoset case-insensitive, stesso pattern di `title`) + spec `@Operation` ✅ S21
-- [x] **TFE8.3**: UI — colonna "Lingua", campo nel form, filtro opzionale nell'header della pagina Libri ✅ S21
-- [x] **TFE8.4**: test (CRUD con language + filtro) + README ✅ S21
+- [x] **TFE3.1**: Vitest + Testing Library — happy/error paths for books/members/loans and fetch wrapper error handling ✅ S15
+- [x] **TFE3.2**: multi-stage `Dockerfile` (stage `node` → `dist/` copied into the jar's `static/`); `docker-compose.yml` unchanged (single service, same origin, zero CORS) ✅ S15
+- [x] **TFE3.3**: README — frontend section (dev setup, build, deploy); AGENTS.md updated (frontend stack and conventions) ✅ S15
 
-**Criteri di accettazione**
-- [x] CRUD libri con `language`; `GET /api/books?language=it` filtra correttamente
-- [x] `mvn verify` + `npm test` + build verdi
+**Acceptance criteria**
+- [x] Frontend tests green (`npm test`): 27 tests in 6 files
+- [x] `docker compose up --build` → SPA served on `:8080` + working E2E check-out/return scenario
+- [x] Fresh clone → dev and prod startable without undocumented instructions
 
-> **Milestone FE8: CHIUSA** (S21, 2026-11-16: `mvn verify` verde — 99 test, gate JaCoCo OK; `npm test` 43/43 + build verde; verifica live: create con `language`, `GET /api/books?language=ita` → 1 match, `language=ENG` case-insensitive, combinato con `title`, PUT che aggiorna la lingua. Nota: l'istanza di verifica era su :8081 (in-memory) perché un'istanza obsoleta occupava :8080.)
+> **Milestone FE3: CLOSED** (S15, 2026-11-15: `npm test` 27/27; `npm run build` green; `docker compose up --build` → `GET /` returns the SPA, health `UP`, E2E check-out/return via container (CHECKED_OUT → AVAILABLE, loan RETURNED); hygiene: `frontend/.vite/` untracked in git).
 
-**Dipendenze**: FE7 (stesso modello, per evitare conflitti). **Stima**: 1 sessione.
+**Dependencies**: FE2. **Estimate**: 1-2 sessions.
+
+### FE5 — Search in Loans and pagination fixes (outside the original roadmap, requested in S17)
+
+**Goal**: make the Loans table efficient with large amounts of data — search by book/member (with the new `q` API parameter) and fixing the pagination defects (B-23, B-24).
+
+- [x] **TFE5.1** (backend): `GET /api/loans?q=` — case-insensitive substring search on the book's title/author or the member's first/last name; the query resolves the `Book`/`Member` IDs and filters the loans (Specification; the `overdue` filter combined in memory); springdoc spec and README updated ✅ S17
+- [x] **TFE5.2** (frontend): search box in Loans (300 ms debounce, resets the page) + `q` parameter in `useLoans`; client types regenerated from `/v3/api-docs` ✅ S17
+- [x] **TFE5.3** (frontend): fixes **B-23** — off-by-one in `Pagination.onPage` (the "previous" was a no-op and the "next" skipped a page; all 3 tables) and **B-24** — out-of-range page clamping in Loans (aligned with Books/Members) ✅ S17
+- [x] **TFE5.4**: tests — 9 new on the backend (unit `LoanService` ×4, slice `Book`/`Member` ×4, integration ×1), 5 new on the frontend (`pagination.test.tsx` ×4, Loans search ×1) ✅ S17
+
+**Acceptance criteria**
+- [x] `mvn verify` green: 70 tests, JaCoCo ≥ 80% gate on the services met
+- [x] `npm test` 40/40 + `npm run build` green
+- [x] Search by title/author/first/last name verified via API (curl + integration tests), combinable with `status`/`overdue`
+- [x] Pagination: ‹/› navigates page by page in all tables; an out-of-range page falls back to the last one
+
+> **Milestone FE5: CLOSED** (S17, 2026-11-15: `mvn verify` green (70 tests, JaCoCo gate OK), `npm test` 40/40, green build; live verification: `GET /api/loans?q=…` by title/author/first/last name + `status`, empty page with no match).
+
+**Dependencies**: FE1–FE4. **Estimate**: 1 session.
+
+> **Frontend phase: COMPLETED** (S13–S17). Note: the API was extended in FE5 with the optional `q` parameter on `GET /api/loans` (no endpoint removed or renamed; springdoc spec updated).
+
+---
+
+## v1.1 phase — Evolutions requested in S18 (FE6–FE10)
+
+> Status: **COMPLETED** — FE6 (S19), FE7 (S20), FE8 (S21), FE9 (S22) and FE10 (S23) closed; **tag `v1.1.0`** on `develop`. Regime identical to previous milestones: branch `features/implementazione_feX` branched off `develop`, commits only there, merge into `develop` only once the acceptance criteria are verified, `PROGRESS.md` updated at the end of the session. These milestones change the API (new fields/endpoints) → at closure the tag **`v1.1.0`** is applied to `develop`.
+
+**Recommended, rational order**: FE6 (sorting, pure) → FE7 (copies, domain) → FE8 (language, same model as FE7) → FE9 (login, cross-cutting) → FE10 (i18n, touches all UI strings including login).
+
+### FE6 — Sorting by column (Pageable)
+
+**Goal**: sort the tables (Books, Members, Loans) by clicking the column headers; the sorting is executed on the API side with `Pageable` (`sort=field,asc|desc`).
+
+- [x] **TFE6.1** (backend): optional `sort` parameter on `GET /api/books`, `/api/members`, `/api/loans` — `PageRequest.of(page, size, Sort)` with a whitelist of sortable fields per entity (non-sortable field → 400 JSON). Planned fields: books `title, author, publishedDate, status`; members `firstName, lastName, registrationDate, active`; loans `id, checkoutDate, dueDate, returnDate, status` (optional `bookTitle`/`memberName` via JOIN only if required) ✅ S19
+- [x] **TFE6.2** (frontend): clickable column headers in the 3 tables (asc → desc → none cycle, visual ↑/↓ indicator), sort in the TanStack Query `queryKey`, `page` reset on sort change ✅ S19
+- [x] **TFE6.3**: tests (integration: asc/desc order, invalid field → 400; frontend: header click → `sort` param + page reset) + `@Operation` spec and README updated ✅ S19
+
+**Acceptance criteria**
+- [x] `GET /api/books?sort=title,desc` (and similar) returns sorted pages; invalid sort → 400
+- [x] In the UI, clicking a column sorts the table with an indicator persistent across page navigation
+- [x] `mvn verify` + `npm test` + green build
+
+> **Milestone FE6: CLOSED** (S19, 2026-11-16: `mvn verify` green — 81 tests, JaCoCo gate OK; `npm test` 41/41 + green build; live verification of `sort=title,desc` and 400 on a non-sortable field. Note: discovered and fixed **B-25** — navigation between pages did not advance because the clamp triggered during the fetch of the new page (fix: `placeholderData` in the hooks).)
+
+**Dependencies**: none. **Estimate**: 1-2 sessions.
+
+### FE7 — Copies per book
+
+**Goal**: every book has a `copies` attribute (number of copies); the loan business logic considers the available copies instead of the binary `AVAILABLE`/`CHECKED_OUT`.
+
+**Design decision to be settled at the start of the milestone** (documented in `PROGRESS.md`): `copies` int ≥ 1 (default 1 for existing data); check-out rule = active loans of the book < copies; `BookStatus` remains the book's aggregated status (CHECKED_OUT only if no copy is available) or a derived `availableCopies` field is introduced in `BookResponse`.
+
+- [x] **TFE7.1**: domain — `Book.copies` (Bean Validation `@Min(1)`), request/response DTOs, default 1 on existing data ✅ S20
+- [x] **TFE7.2**: business logic — check-out allowed if `active loans < copies` (otherwise 400 "copie non disponibili" (no copies available)); return that frees a copy; book status synchronized; delete guard unchanged (PENDING loans) ✅ S20
+- [x] **TFE7.3**: UI — "Copie" (Copies) column in the Books table (e.g. `1/2`), copies field in the create/edit form (≥ 1 validation), updated hints in the "Nuovo prestito" (New loan) modal (only books with available copies) ✅ S20
+- [x] **TFE7.4**: tests (2 copies → 2 simultaneous check-outs; the third → 400; return frees a copy; existing libraries with `copies=1` unchanged) + spec/README ✅ S20
+
+**Acceptance criteria**
+- [x] Book with `copies=2`: 2 active loans possible, the third → 400
+- [x] The return frees a copy (the book becomes available again if at least one copy remains)
+- [x] UI shows available/total copies; the form validates ≥ 1
+- [x] `mvn verify` + `npm test` + green build
+
+> **Milestone FE7: CLOSED** (S20, 2026-11-16: `mvn verify` green — 93 tests, JaCoCo gate OK; `npm test` 42/42 + green build; live E2E verification: 1st check-out → `AVAILABLE 2/1`, 2nd → `CHECKED_OUT 2/0`, 3rd → 400 "non ha copie disponibili (2 di 2 in prestito)" (no available copies, 2 of 2 on loan), return → `AVAILABLE 2/1`. Design decision: `copies` int ≥ 1 with default 1 (pre-FE7 rows with NULL read as 1), loan rule on the PENDING count, `BookStatus` aggregated and recomputed at check-out/return, `availableCopies` derived in `BookResponse` — details in `PROGRESS.md` §4.)
+
+**Dependencies**: none (FE8 recommended immediately after). **Estimate**: 2 sessions.
+
+### FE8 — Book language
+
+**Goal**: new `Book.language` field (e.g. "Italiano", "English"), editable, displayed and filterable.
+
+- [x] **TFE8.1**: domain — `language` on the entity and DTOs (optional in the request) ✅ S21
+- [x] **TFE8.2**: `language` filter on `GET /api/books` (case-insensitive substring, same pattern as `title`) + `@Operation` spec ✅ S21
+- [x] **TFE8.3**: UI — "Lingua" (Language) column, field in the form, optional filter in the Books page header ✅ S21
+- [x] **TFE8.4**: tests (CRUD with language + filter) + README ✅ S21
+
+**Acceptance criteria**
+- [x] Books CRUD with `language`; `GET /api/books?language=it` filters correctly
+- [x] `mvn verify` + `npm test` + green build
+
+> **Milestone FE8: CLOSED** (S21, 2026-11-16: `mvn verify` green — 99 tests, JaCoCo gate OK; `npm test` 43/43 + green build; live verification: create with `language`, `GET /api/books?language=ita` → 1 match, `language=ENG` case-insensitive, combined with `title`, PUT updating the language. Note: the verification instance was on :8081 (in-memory) because an obsolete instance occupied :8080.)
+
+**Dependencies**: FE7 (same model, to avoid conflicts). **Estimate**: 1 session.
 
 ### FE9 — Login (default admin/admin)
 
-**Obiettivo**: schermata di login nella SPA con utente di default `admin`/`admin`; endpoint API protetti; sessione persistente.
+**Goal**: login screen in the SPA with default user `admin`/`admin`; protected API endpoints; persistent session.
 
-**Decisione di design (chiusa in S22, dettagli in `PROGRESS.md`)**: auth minima **in-house senza Spring Security/OAuth** — entità `User` in H2 (tabella `app_user`) con seed `admin`/`admin`, password hash SHA-256 + salt per utente; `POST /api/auth/login` → token UUID in memoria (TTL 12h); `POST /api/auth/logout` → invalidazione; `AuthFilter` protegge `/api/**` (tranne il login) con 401 JSON standard; `app.auth.enabled` per disattivare il filtro nella suite di test ermetica. La SPA non modifica gli endpoint esistenti: solo nuove rotte `/api/auth/*`.
+**Design decision (closed in S22, details in `PROGRESS.md`)**: minimal **in-house auth without Spring Security/OAuth** — `User` entity in H2 (table `app_user`) seeded with `admin`/`admin`, SHA-256 + salt password hash per user; `POST /api/auth/login` → in-memory UUID token (12h TTL); `POST /api/auth/logout` → invalidation; `AuthFilter` protects `/api/**` (except login) with a standard JSON 401; `app.auth.enabled` to disable the filter in the hermetic test suite. The SPA does not modify existing endpoints: only new `/api/auth/*` routes.
 
-- [x] **TFE9.1** (backend): `User` (model + seed), endpoint `login`/`logout`, validazione token su `/api/**`, 401 gestito dal `GlobalExceptionHandler` ✅ S22
-- [x] **TFE9.2** (frontend): schermata login (redirect a `#/login` se non autenticato), token persistito in `localStorage`, 401 → redirect alla login, pulsante di logout in sidebar; il wrapper `api.ts` invia l'header ✅ S22
-- [x] **TFE9.3**: test (login 200/401, endpoint protetto senza token → 401 / con token → 200, logout che invalida; frontend: flusso login e pagina protetta) + README (credenziali di default documentate) ✅ S22
+- [x] **TFE9.1** (backend): `User` (model + seed), `login`/`logout` endpoints, token validation on `/api/**`, 401 handled by the `GlobalExceptionHandler` ✅ S22
+- [x] **TFE9.2** (frontend): login screen (redirect to `#/login` if not authenticated), token persisted in `localStorage`, 401 → redirect to the login, logout button in the sidebar; the `api.ts` wrapper sends the header ✅ S22
+- [x] **TFE9.3**: tests (login 200/401, protected endpoint without token → 401 / with token → 200, logout that invalidates; frontend: login flow and protected page) + README (default credentials documented) ✅ S22
 
-**Criteri di accettazione**
-- [x] Apertura fresca dell'app senza sessione → schermata login; `admin`/`admin` → app utilizzabile
-- [x] Credenziali errate → 401 + messaggio; il refresh mantiene la sessione; il logout riporta alla login
-- [x] `mvn verify` + `npm test` + build verdi
+**Acceptance criteria**
+- [x] Fresh app open with no session → login screen; `admin`/`admin` → usable app
+- [x] Wrong credentials → 401 + message; refresh keeps the session; logout returns to the login
+- [x] `mvn verify` + `npm test` + green build
 
-> **Milestone FE9: CHIUSA** (S22, 2026-11-16: `mvn verify` verde — **118 test**, gate JaCoCo OK; `npm test` **51/51** + build verde; verifica live via container `docker compose up --build`: SPA servita su `:8080`, 401 JSON senza token, login `admin`/`admin` → 200 + token, 401 credenziali errate con messaggio, 200/201 con token, logout 204 → 401. Note: login fallito → 401 (allineato al criterio), token in memoria → a ogni restart la sessione va rifatta; container su fuso CET vs host CEST (cosmetico). Merge in `develop`.)
+> **Milestone FE9: CLOSED** (S22, 2026-11-16: `mvn verify` green — **118 tests**, JaCoCo gate OK; `npm test` **51/51** + green build; live verification via `docker compose up --build` container: SPA served on `:8080`, JSON 401 without a token, login `admin`/`admin` → 200 + token, 401 wrong credentials with message, 200/201 with a token, logout 204 → 401. Notes: failed login → 401 (aligned with the criterion), in-memory token → the session must be redone after every restart; container in CET time zone vs host CEST (cosmetic). Merged to `develop`.)
 
-**Dipendenze**: FE6–FE8 (consigliato avere il dominio stabile prima). **Stima**: 2 sessioni.
+**Dependencies**: FE6–FE8 (having a stable domain first is recommended). **Estimate**: 2 sessions.
 
-### FE10 — i18n multilingua
+### FE10 — Multilingual i18n
 
-**Obiettivo**: UI multilingua (IT/EN) con selettore di lingua; tutte le stringhe per l'utente esternalizzate.
+**Goal**: multilingual (IT/EN) UI with a language selector; all user-facing strings externalized.
 
-- [x] **TFE10.1**: approccio — contesto in-house leggero (scelta documentata in `PROGRESS.md`, senza dipendenza i18next) con `it.json`/`en.json` in `frontend/src/i18n/`; `I18nProvider` + hook `useI18n()` (`t(key, params?)` con interpolazione `{{…}}`); selettore IT/EN nella topbar; scelta persistita in `localStorage` (`lib-lang`); default italiano ✅ S23
-- [x] **TFE10.2**: estrazione di tutte le stringhe UI (sidebar, topbar, pagine, form, dialog, toast, stati vuoti, paginazione, selettore) inclusa la schermata login di FE9; date che rispettano la locale (`fmtDate(iso, lang)` in `format.ts`: `it-IT`/`en-GB` day-first); messaggi fallback del wrapper `api.ts` nella lingua persistita ✅ S23
-- [x] **TFE10.3**: test (cambio lingua che cambia le label, default `it`, persistenza, interpolazione; `i18n.test.tsx` + caso locale in `format.test.ts`) + README (sezione "Lingua dell'interfaccia" con procedura per aggiungere una lingua) ✅ S23
+- [x] **TFE10.1**: approach — lightweight in-house context (choice documented in `PROGRESS.md`, no i18next dependency) with `it.json`/`en.json` in `frontend/src/i18n/`; `I18nProvider` + `useI18n()` hook (`t(key, params?)` with `{{…}}` interpolation); IT/EN selector in the topbar; choice persisted in `localStorage` (`lib-lang`); default Italian ✅ S23
+- [x] **TFE10.2**: extraction of all UI strings (sidebar, topbar, pages, forms, dialogs, toasts, empty states, pagination, selector) including the FE9 login screen; locale-respecting dates (`fmtDate(iso, lang)` in `format.ts`: `it-IT`/`en-GB` day-first); fallback messages of the `api.ts` wrapper in the persisted language ✅ S23
+- [x] **TFE10.3**: tests (language switch changing the labels, default `it`, persistence, interpolation; `i18n.test.tsx` + locale case in `format.test.ts`) + README ("Lingua dell'interfaccia" (Interface language) section with a procedure to add a language) ✅ S23
 
-**Criteri di accettazione**
-- [x] Il selettore IT/EN cambia tutte le label della UI (nessuna stringa hardcoded nei componenti — verificato con grep: restano solo stringhe in test, commenti e tipi generati)
-- [x] `npm test` (56 test) + build verdi
+**Acceptance criteria**
+- [x] The IT/EN selector changes all UI labels (no hardcoded strings in components — verified with grep: only strings in tests, comments and generated types remain)
+- [x] `npm test` (56 tests) + green build
 
-> **Milestone FE10: CHIUSA** (S23, 2026-11-16: i18n in-house senza dipendenze — dizionari `it.json`/`en.json` (chiavi tipate da `it.json`), `I18nProvider` + `useI18n()`, selettore in topbar, scelta persistita (`lib-lang`, default `it`), date `it-IT`/`en-GB`; tutte le stringhe UI esternalizzate (pagine, sidebar, topbar, dialog, toasts, paginazione, login); `npm test` 56/56 + build verdi; topbar: nome utente dalla sessione al posto del nome hardcoded del mockup.)
+> **Milestone FE10: CLOSED** (S23, 2026-11-16: dependency-free in-house i18n — `it.json`/`en.json` dictionaries (keys typed from `it.json`), `I18nProvider` + `useI18n()`, topbar selector, persisted choice (`lib-lang`, default `it`), `it-IT`/`en-GB` dates; all UI strings externalized (pages, sidebar, topbar, dialogs, toasts, pagination, login); `npm test` 56/56 + green build; topbar: username from the session instead of the hardcoded name from the mockup.)
 
-**Dipendenze**: FE9 (anche la schermata login va tradotta). **Stima**: 2 sessioni.
+**Dependencies**: FE9 (the login screen has to be translated too). **Estimate**: 2 sessions.
 
-> **Chiusura fase: ESEGUITA (S23)** — FE6–FE10 completi → **release `v1.1.0`**: tag `v1.1.0` su `develop`, versione pom `1.1.0`, README/AGENTS/PROGRESS allineati, `mvn -DskipTests package` + rebuild Docker verificata.
+> **Phase closure: DONE (S23)** — FE6–FE10 complete → **release `v1.1.0`**: tag `v1.1.0` on `develop`, pom version `1.1.0`, README/AGENTS/PROGRESS aligned, `mvn -DskipTests package` + Docker rebuild verified.
 
 ---
 
-## Fase v2.0 — "Amelielib" (AM1–AM5)
+## v2.0 phase — "Amelielib" (AM1–AM5)
 
-> Stato: **COMPLETATA** (pianificata S25, 2026-11-16): **AM1** chiusa (S26), **AM2** chiusa (S27–S29), **AM3** chiusa (S30–S31), **AM4** chiusa (S32–S34), **AV1** chiusa (S37), **LE1** chiusa (S39), **AM5** chiusa (S43); **tag `v2.0.0` su `develop`**. Regime identico alle fasi precedenti: branch `features/implementazione_amX` staccato da `develop`, commit solo lì, merge in `develop` solo a criteri di accettazione verificati, `PROGRESS.md` aggiornato a fine sessione. A chiusura si tagga **`v2.0.0`** su `develop`.
+> Status: **COMPLETED** (planned in S25, 2026-11-16): **AM1** closed (S26), **AM2** closed (S27–S29), **AM3** closed (S30–S31), **AM4** closed (S32–S34), **AV1** closed (S37), **LE1** closed (S39), **AM5** closed (S43); **tag `v2.0.0` on `develop`**. Regime identical to previous phases: branch `features/implementazione_amX` branched off `develop`, commits only there, merge into `develop` only once the acceptance criteria are verified, `PROGRESS.md` updated at the end of the session. At closure the tag **`v2.0.0`** is applied to `develop`.
 
-**Decisioni di design (chiusure S25; dettagli in `PROGRESS.md`)**:
-- **Rename**: solo nome applicativo/jar/doc/UI. Il package Java `com.example.library` resta invariato (decisione esplicita).
-- **Multi-DB**: cambio database = nuova configurazione + restart dell'app (l'`EntityManagerFactory` si costruisce all'avvio; nessun live switch). I dati esistenti si portano via export/import JSON (AM5).
-- **Config DB fuori dal database di business**: `data/amelilib-settings.json` (sovrascrivibile via env per Docker), letto all'avvio.
-- **Ruoli**: enum `Role {ADMIN, OPERATOR}` — Operator = CRUD libri/iscritti/prestiti + cambio password propria; Administrator = tutto + `/api/admin/**` (CRUD utenti, config DB, avanzate, backup). Guard: ultimo ADMIN non eliminabile/retrogradabile; al cambio ruolo/delezione si invalidano i token dell'utente.
-- **"Avanzate"**: durata predefinita del prestito + config DB (+ backup in AM5). Flyway resta fuori scope; `ddl-auto=update` su tutti e 4 i DB (decisione esplicita, §8).
-- **Backup (AM5, decisione S43)**: l'import è atomico (una riga invalida → 400, nessun dato scritto) e gli ID sono riassegnati dal DB di destinazione. Gli **utenti sono identificati dall'username**: se esiste già nel database viene aggiornato (salt/hash/ruolo/attivo/avatar/createdAt) — necessario perché la migrazione tra engine parte da un DB di destinazione che ha già l'`admin` di seed (trovato durante la verifica E2E TAM5.3). Libri/iscritti/prestiti vengono sempre aggiunti, mai sovrascritti.
+**Design decisions (closed in S25; details in `PROGRESS.md`)**:
+- **Rename**: application/jar/doc/UI name only. The `com.example.library` Java package remains unchanged (explicit decision).
+- **Multi-DB**: database change = new configuration + app restart (the `EntityManagerFactory` is built at startup; no live switch). Existing data is carried over via JSON export/import (AM5).
+- **DB config outside the business database**: `data/amelilib-settings.json` (overridable via env for Docker), read at startup.
+- **Roles**: enum `Role {ADMIN, OPERATOR}` — Operator = books/members/loans CRUD + own password change; Administrator = everything + `/api/admin/**` (users CRUD, DB config, advanced settings, backup). Guard: the last ADMIN cannot be deleted/demoted; on role change/deletion the user's tokens are invalidated.
+- **"Avanzate" (Advanced settings)**: default loan duration + DB config (+ backup in AM5). Flyway remains out of scope; `ddl-auto=update` on all 4 DBs (explicit decision, §8).
+- **Backup (AM5, decision S43)**: the import is atomic (one invalid row → 400, no data written) and the IDs are reassigned by the destination DB. **Users are identified by username**: if one already exists in the database it is updated (salt/hash/role/active/avatar/createdAt) — necessary because engine-to-engine migration starts from a destination DB that already has the seeded `admin` (found during the TAM5.3 E2E verification). Books/members/loans are always added, never overwritten.
 
 ### AM1 — Rename "Amelielib"
 
-**Obiettivo**: l'app è identificata come "Amelielib" ovunque (config, artifact, doc, UI); API e codice invariati.
+**Goal**: the app is identified as "Amelielib" everywhere (config, artifact, docs, UI); API and code unchanged.
 
 - [x] **TAM1.1**: `spring.application.name=amelilib` in `application.properties` ✅ S26
-- [x] **TAM1.2**: `artifactId` in `pom.xml` `spring-controller` → `amelilib` (jar `amelilib-<version>.jar`); aggiornati i riferimenti nel `Dockerfile` (riga `COPY` jar) e nell'immagine di `docker-compose.yml` ✅ S26
-- [x] **TAM1.3**: frontend — `common.brand`/`login.title` in `it.json`/`en.json` → "Amelielib"; titolo di `frontend/index.html` ✅ S26
-- [x] **TAM1.4**: titoli README/AGENTS/PROMPT/MILESTONES aggiornati; `mvn -DskipTests package` + `mvn test` + `npm test` + build verdi ✅ S26
+- [x] **TAM1.2**: `artifactId` in `pom.xml` `spring-controller` → `amelilib` (jar `amelilib-<version>.jar`); references updated in the `Dockerfile` (jar `COPY` line) and in the `docker-compose.yml` image ✅ S26
+- [x] **TAM1.3**: frontend — `common.brand`/`login.title` in `it.json`/`en.json` → "Amelielib"; title of `frontend/index.html` ✅ S26
+- [x] **TAM1.4**: README/AGENTS/PROMPT/MILESTONES titles updated; `mvn -DskipTests package` + `mvn test` + `npm test` + green build ✅ S26
 
-**Criteri di accettazione**
-- [x] "Amelielib" visibile nella SPA (sidebar, login) e nei doc; nessuna variazione funzionale (tutti i test verdi)
+**Acceptance criteria**
+- [x] "Amelielib" visible in the SPA (sidebar, login) and in the docs; no functional change (all tests green)
 
-> **Milestone AM1: CHIUSA** (S26, 2026-11-16: `spring.application.name=amelilib`, artifactId `amelilib` (jar `amelilib-1.1.0.jar`), Dockerfile/compose allineati, brand "Amelielib" in `it.json`/`en.json` + titolo `index.html`, titoli README/AGENTS/PROMPT aggiornati; `mvn verify` verde (118 test, gate JaCoCo OK), `npm test` 56/56 + build verdi; package Java `com.example.library` invariato per decisione di design S25).
+> **Milestone AM1: CLOSED** (S26, 2026-11-16: `spring.application.name=amelilib`, artifactId `amelilib` (jar `amelilib-1.1.0.jar`), aligned Dockerfile/compose, brand "Amelielib" in `it.json`/`en.json` + `index.html` title, README/AGENTS/PROMPT titles updated; `mvn verify` green (118 tests, JaCoCo gate OK), `npm test` 56/56 + green build; `com.example.library` Java package unchanged by the S25 design decision).
 
-**Dipendenze**: nessuna. **Stima**: 1 sessione.
+**Dependencies**: none. **Estimate**: 1 session.
 
-### AM2 — Ruoli e autorizzazione (backend)
+### AM2 — Roles and authorization (backend)
 
-**Obiettivo**: l'API distingue Operator e Administrator: Operator = CRUD + cambio password; Administrator = gestione utenti.
+**Goal**: the API distinguishes Operator and Administrator: Operator = CRUD + password change; Administrator = user management.
 
-- [x] **TAM2.1**: enum `Role` (`ADMIN`, `OPERATOR`) su `User` con `@Enumerated(STRING)`; migrazione dei valori esistenti (oggi stringa `"ADMIN"`); `DataSeeder` aggiornato ✅ S27
-- [x] **TAM2.2**: `ForbiddenException` (403) + handler in `GlobalExceptionHandler`; `AuthFilter` espone l'utente autenticato alla request; regole: `/api/admin/**` solo ADMIN, CRUD libri/iscritti/prestiti a entrambi i ruoli ✅ S27
-- [x] **TAM2.3**: `POST /api/auth/password` (self): vecchia password + nuova; invalida gli altri token dell'utente (il corrente resta valido); 401 se la vecchia password è errata ✅ S28
-- [x] **TAM2.4**: gestione utenti — `GET /api/admin/users` (paginato), `POST /api/admin/users` (username/password/role), `PUT /api/admin/users/{id}` (role, reset password, attivo/inattivo), `DELETE /api/admin/users/{id}` ✅ S28 — `User.active` (righe pre-AM2 con NULL → attive; login degli inattivi rifiutato con 401)
-- [x] **TAM2.5**: guard — ultimo ADMIN non eliminabile/retrogradabile (400), auto-retrogradazione → 400; invalidazione dei token dell'utente al cambio ruolo/delezione ✅ S29 (l'invalidazione era già in TAM2.4; aggiunto `UserRepository.countByRole` + guard in `UserService.update/delete` + utente corrente dalla request nel controller)
-- [x] **TAM2.6**: test (Operator su `/api/admin/**` → 403, Admin → 200; cambio password 200/400/401; guard ultimo admin) + spec springdoc e README ✅ S29 (+5 test: auto-retrogradazione 400, demotion 2° admin 200, delete ultimo admin 400, cambio password 400 Bean Validation, guard ultimo admin con auth disabilitata; `@Operation`/README/AGENTS allineati)
+- [x] **TAM2.1**: enum `Role` (`ADMIN`, `OPERATOR`) on `User` with `@Enumerated(STRING)`; migration of the existing values (currently the string `"ADMIN"`); `DataSeeder` updated ✅ S27
+- [x] **TAM2.2**: `ForbiddenException` (403) + handler in `GlobalExceptionHandler`; `AuthFilter` exposes the authenticated user to the request; rules: `/api/admin/**` ADMIN only, books/members/loans CRUD for both roles ✅ S27
+- [x] **TAM2.3**: `POST /api/auth/password` (self): old password + new password; invalidates the user's other tokens (the current one stays valid); 401 if the old password is wrong ✅ S28
+- [x] **TAM2.4**: user management — `GET /api/admin/users` (paginated), `POST /api/admin/users` (username/password/role), `PUT /api/admin/users/{id}` (role, password reset, active/inactive), `DELETE /api/admin/users/{id}` ✅ S28 — `User.active` (pre-AM2 rows with NULL → active; login of inactive users rejected with 401)
+- [x] **TAM2.5**: guard — the last ADMIN cannot be deleted/demoted (400), self-demotion → 400; invalidation of the user's tokens on role change/deletion ✅ S29 (invalidation was already in TAM2.4; added `UserRepository.countByRole` + guard in `UserService.update/delete` + current user from the request in the controller)
+- [x] **TAM2.6**: tests (Operator on `/api/admin/**` → 403, Admin → 200; password change 200/400/401; last-admin guard) + springdoc spec and README ✅ S29 (+5 tests: self-demotion 400, 2nd admin demotion 200, last-admin delete 400, password change 400 Bean Validation, last-admin guard with auth disabled; `@Operation`/README/AGENTS aligned)
 
-**Criteri di accettazione**
-- [x] Operator: CRUD OK, `/api/admin/**` → 403; Admin: CRUD utenti OK
-- [x] Cambio password funzionante; ultimo admin non rimuovibile/retrogradabile
-- [x] `mvn verify` verde, spec e README aggiornati
+**Acceptance criteria**
+- [x] Operator: CRUD OK, `/api/admin/**` → 403; Admin: users CRUD OK
+- [x] Password change working; last admin not removable/demotable
+- [x] `mvn verify` green, spec and README updated
 
-> **Milestone AM2: CHIUSA** (S29, 2026-11-17: `mvn verify` verde — **131 test**, gate JaCoCo OK; guard ultimo Administrator (auto-retrogradazione e retrogradazione/delezione dell'unico ADMIN → 400, l'app mantiene sempre almeno un ADMIN); Operator 403 su `/api/admin/**` e CRUD utenti Admin verificati; cambio password 200/400/401; spec springdoc, README e AGENTS.md allineati).
+> **Milestone AM2: CLOSED** (S29, 2026-11-17: `mvn verify` green — **131 tests**, JaCoCo gate OK; last-Administrator guard (self-demotion and demotion/deletion of the only ADMIN → 400, the app always keeps at least one ADMIN); Operator 403 on `/api/admin/**` and Admin user CRUD verified; password change 200/400/401; springdoc spec, README and AGENTS.md aligned).
 
-**Dipendenze**: AM1. **Stima**: 2 sessioni.
+**Dependencies**: AM1. **Estimate**: 2 sessions.
 
-### AM3 — Supporto multi-database (SQLite/PostgreSQL/MySQL)
+### AM3 — Multi-database support (SQLite/PostgreSQL/MySQL)
 
-**Obiettivo**: l'app gira su H2 (default), SQLite, PostgreSQL o MySQL; l'amministratore cambia la configurazione via API.
+**Goal**: the app runs on H2 (default), SQLite, PostgreSQL or MySQL; the administrator changes the configuration via the API.
 
-- [x] **TAM3.1**: driver `org.xerial:sqlite-jdbc`, `org.postgresql:postgresql`, `com.mysql:mysql-connector-j` (runtime) nel `pom.xml`; profili `h2` (default) / `sqlite` / `postgres` / `mysql`; rimossa `spring.jpa.database-platform` hardcodata (dialetto auto-rilevato da Hibernate) ✅ S30 (commit `3092868`)
-- [x] **TAM3.2**: `data/amelilib-settings.json` — dbType + connessione (host/port/name/user/password o jdbcUrl), letto all'avvio e scritto al save; sovrascrivibile via env per Docker; la config resta sempre fuori dal DB di business ✅ S30 (`DbSettingsEnvironmentPostProcessor` + `DbSettingsService`; priorità env > file > profilo; dialetto SQLite via `hibernate-community-dialects`)
-- [x] **TAM3.3**: API `GET /api/admin/settings` / `PUT /api/admin/settings` (solo ADMIN; password mascherata nella risposta) ✅ S30
-- [x] **TAM3.4**: verifica E2E su ogni engine: H2 default, SQLite file, PostgreSQL e MySQL (docker); persistenza dati tra restart; suite test invariata (H2 in-memory come test DB) ✅ S31
-- [x] **TAM3.5**: doc — README (profili, env, procedura cambio DB) e AGENTS.md §2 (stack) ✅ S30–S31 (sezioni README/AGENTS scritte in S30; allineamento finale e conteggi in S31)
+- [x] **TAM3.1**: drivers `org.xerial:sqlite-jdbc`, `org.postgresql:postgresql`, `com.mysql:mysql-connector-j` (runtime) in `pom.xml`; profiles `h2` (default) / `sqlite` / `postgres` / `mysql`; hardcoded `spring.jpa.database-platform` removed (dialect auto-detected by Hibernate) ✅ S30 (commit `3092868`)
+- [x] **TAM3.2**: `data/amelilib-settings.json` — dbType + connection (host/port/name/user/password or jdbcUrl), read at startup and written on save; overridable via env for Docker; the config always stays outside the business DB ✅ S30 (`DbSettingsEnvironmentPostProcessor` + `DbSettingsService`; priority env > file > profile; SQLite dialect via `hibernate-community-dialects`)
+- [x] **TAM3.3**: `GET /api/admin/settings` / `PUT /api/admin/settings` API (ADMIN only; password masked in the response) ✅ S30
+- [x] **TAM3.4**: E2E verification on every engine: H2 default, file SQLite, PostgreSQL and MySQL (Docker); data persistence across restarts; test suite unchanged (in-memory H2 as the test DB) ✅ S31
+- [x] **TAM3.5**: docs — README (profiles, env, DB-change procedure) and AGENTS.md §2 (stack) ✅ S30–S31 (README/AGENTS sections written in S30; final alignment and counts in S31)
 
-**Criteri di accettazione**
-- [x] L'app si avvia su ciascuno dei 4 engine con `/actuator/health` → UP e persistenza dati (S31: E2E H2/SQLite/PostgreSQL/MySQL, dati sopravvissuti al restart su tutti e 4)
-- [x] Cambio config DB via API funzionante; switch engine = config + restart (documentato) (S31: H2 → `PUT /api/admin/settings` postgres → restart → boot PostgreSQL; idem per MySQL)
-- [x] `mvn verify` verde (S31: 162 test, gate JaCoCo OK)
+**Acceptance criteria**
+- [x] The app starts on each of the 4 engines with `/actuator/health` → UP and data persistence (S31: H2/SQLite/PostgreSQL/MySQL E2E, data survived restart on all 4)
+- [x] DB config change via API working; engine switch = config + restart (documented) (S31: H2 → `PUT /api/admin/settings` postgres → restart → PostgreSQL boot; same for MySQL)
+- [x] `mvn verify` green (S31: 162 tests, JaCoCo gate OK)
 
-> **Milestone AM3: CHIUSA** (S31, 2026-11-17: E2E verificato su tutti e 4 gli engine — H2 (default, file), SQLite (file settings), PostgreSQL e MySQL (Docker): in ogni caso health `UP`, scenario libro/iscritto/prestito/return, dati persistenti tra restart; switch engine via `PUT /api/admin/settings` + restart verificato per PG e MySQL; fix **B-28** (URL derivato nella risposta settings per file senza `jdbcUrl`); `mvn verify` 162 test verdi, gate JaCoCo OK; doc README/AGENTS allineate).
+> **Milestone AM3: CLOSED** (S31, 2026-11-17: E2E verified on all 4 engines — H2 (default, file), SQLite (file settings), PostgreSQL and MySQL (Docker): in every case health `UP`, book/member/loan/return scenario, data persistent across restarts; engine switch via `PUT /api/admin/settings` + restart verified for PG and MySQL; fix **B-28** (derived URL in the settings response for files without a `jdbcUrl`); `mvn verify` 162 green tests, JaCoCo gate OK; README/AGENTS docs aligned).
 
-**Dipendenze**: AM2. **Stima**: 2-3 sessioni.
+**Dependencies**: AM2. **Estimate**: 2-3 sessions.
 
-### AM4 — Pannello impostazioni e profilo (frontend)
+### AM4 — Settings panel and profile (frontend)
 
-**Obiettivo**: la SPA gestisce utenti, config DB e avanzate in base al ruolo.
+**Goal**: the SPA manages users, DB config and advanced settings based on the role.
 
-- [x] **TAM4.1**: guard per ruolo — nav "Impostazioni" nascosta a Operator, route guard, 403 → toast + redirect ✅ S32
-- [x] **TAM4.2**: pagina **Impostazioni** (solo Admin) — tab **Utenti**: CRUD utenti (lista, crea, edit ruolo/password, elimina) ✅ S32
-- [x] **TAM4.3**: tab **Database** (scelta H2/SQLite/Postgres/MySQL + campi di connessione, save con avviso "richiede restart") e tab **Avanzate** (durata predefinita del prestito) ✅ S33 (nuovo endpoint backend `GET/PUT /api/admin/advanced` — `loanDays` ≥ 1, salvata in `data/amelilib-advanced.json`, usata dal `LoanService` per la `dueDate` di default; `PUT /api/admin/settings`: password omessa → mantiene quella già salvata, utile perché la GET la restituisce mascherata)
-- [x] **TAM4.4**: pagina **Profilo** (tutti i ruoli): form di cambio password ✅ S33 (route `/profilo`, voce nav per tutti i ruoli, `POST /api/auth/password` esistente in AM2; 401 vecchia password errata → toast)
-- [x] **TAM4.5**: i18n (chiavi it/en nuove), tipi rigenerati da `/v3/api-docs`, test UI (visibilità per ruolo, 403) ✅ S34
+- [x] **TAM4.1**: role guard — "Impostazioni" (Settings) nav hidden from Operator, route guard, 403 → toast + redirect ✅ S32
+- [x] **TAM4.2**: **Settings** page (Admin only) — **Utenti** (Users) tab: users CRUD (list, create, edit role/password, delete) ✅ S32
+- [x] **TAM4.3**: **Database** tab (choice of H2/SQLite/Postgres/MySQL + connection fields, save with the "richiede restart" (restart required) warning) and **Avanzate** (Advanced) tab (default loan duration) ✅ S33 (new backend endpoint `GET/PUT /api/admin/advanced` — `loanDays` ≥ 1, stored in `data/amelilib-advanced.json`, used by `LoanService` for the default `dueDate`; `PUT /api/admin/settings`: omitted password → keeps the one already saved, useful because the GET returns it masked)
+- [x] **TAM4.4**: **Profilo** (Profile) page (all roles): password change form ✅ S33 (`/profilo` route, nav entry for all roles, `POST /api/auth/password` already existing from AM2; 401 wrong old password → toast)
+- [x] **TAM4.5**: i18n (new it/en keys), types regenerated from `/v3/api-docs`, UI tests (visibility by role, 403) ✅ S34
 
-**Criteri di accettazione**
-- [x] E2E via UI: Admin crea un Operator → l'Operator login vede solo CRUD + Profilo, senza Impostazioni (S34: E2E live — Admin crea Operator 201, Operator 403 su `/api/admin/**` e CRUD OK; visibilità UI coperta da `App.test.tsx`)
-- [x] Le tab Impostazioni salvano config DB e avanzate; test UI + build verdi (S34: `SettingsPage.test.tsx` 9 test, `npm test` 73/73 + build verdi, `mvn verify` 175 test)
+**Acceptance criteria**
+- [x] E2E via UI: Admin creates an Operator → the Operator logs in and sees only CRUD + Profile, without Settings (S34: live E2E — Admin creates Operator 201, Operator 403 on `/api/admin/**` and CRUD OK; UI visibility covered by `App.test.tsx`)
+- [x] The Settings tabs save the DB config and advanced settings; UI tests + green build (S34: `SettingsPage.test.tsx` 9 tests, `npm test` 73/73 + green build, `mvn verify` 175 tests)
 
-> **Milestone AM4: CHIUSA** (S34, 2026-11-17: guard per ruolo + tab Utenti/Database/Avanzate + pagina Profilo; tipi rigenerati da spec live, i18n completo, test UI 73 + build verdi, `mvn verify` 175 test; E2E live ruoli verificato).
+> **Milestone AM4: CLOSED** (S34, 2026-11-17: role guard + Users/Database/Advanced tabs + Profile page; types regenerated from the live spec, complete i18n, 73 UI tests + green build, `mvn verify` 175 tests; live roles E2E verified).
 
-**Dipendenze**: AM2, AM3. **Stima**: 2-3 sessioni.
+**Dependencies**: AM2, AM3. **Estimate**: 2-3 sessions.
 
-### AV1 — Avatar utente (fuori roadmap originale, richiesta a S37)
+### AV1 — User avatar (outside the original roadmap, requested in S37)
 
-**Obiettivo**: ogni utente può avere un'immagine avatar opzionale; se assente, l'UI mostra l'iniziale del nome (come oggi).
+**Goal**: every user can have an optional avatar image; if absent, the UI shows the name's initial (as today).
 
-**Decisione di design (S37)**: l'avatar è un **data URL base64** (PNG/JPEG/WebP/GIF, max 256 KB) persistito su `User.avatar` (TEXT) — nessun file su disco, quindi funziona identicamente su tutti e 4 gli engine (H2/SQLite/PostgreSQL/MySQL) e nell'export/import di AM5; gestione self-service in Profilo (non serve un endpoint admin dedicato).
+**Design decision (S37)**: the avatar is a **base64 data URL** (PNG/JPEG/WebP/GIF, max 256 KB) persisted on `User.avatar` (TEXT) — no file on disk, so it works identically on all 4 engines (H2/SQLite/PostgreSQL/MySQL) and in the AM5 export/import; self-service management in Profile (no dedicated admin endpoint needed).
 
-- [x] **TAV1.1** (backend): `User.avatar`; `GET /api/auth/me` (username/ruolo/avatar), `PUT /api/auth/avatar` (data URL; 400 tipo non supportato/oversize), `DELETE /api/auth/avatar`; validazione in `AuthService` + spec springdoc e README ✅ S37
-- [x] **TAV1.2** (frontend): pagina Profilo — sezione avatar (visualizzazione immagine/iniziale, caricamento con validazione client tipo/dimensione, rimozione); footer sidebar mostra l'immagine se presente; hook `use-me` (query + mutazioni con invalidazione); i18n it/en; tipi rigenerati da `/v3/api-docs`; test UI ✅ S37
+- [x] **TAV1.1** (backend): `User.avatar`; `GET /api/auth/me` (username/role/avatar), `PUT /api/auth/avatar` (data URL; 400 unsupported type/oversize), `DELETE /api/auth/avatar`; validation in `AuthService` + springdoc spec and README ✅ S37
+- [x] **TAV1.2** (frontend): Profile page — avatar section (image/initial display, upload with client-side type/size validation, removal); sidebar footer shows the image when present; `use-me` hook (query + mutations with invalidation); it/en i18n; types regenerated from `/v3/api-docs`; UI tests ✅ S37
 
-**Criteri di accettazione**
-- [x] Impostazione/rimozione dell'avatar via UI funzionante; se assente compare l'iniziale; file non valido → toast 400 (S37: E2E live `me`/`PUT`/`DELETE` verificati su istanza sandbox; `mvn verify` 190 test, `npm test` 80 + build verdi)
+**Acceptance criteria**
+- [x] Avatar set/remove via UI working; if absent the initial appears; invalid file → 400 toast (S37: live E2E `me`/`PUT`/`DELETE` verified on a sandbox instance; `mvn verify` 190 tests, `npm test` 80 + green build)
 
-**Dipendenze**: FE9 (auth). **Stima**: 1-2 sessioni.
+**Dependencies**: FE9 (auth). **Estimate**: 1-2 sessions.
 
-### LE1 — Estensione del prestito (fuori roadmap originale, richiesta in S39)
+### LE1 — Loan extension (outside the original roadmap, requested in S39)
 
-**Obiettivo**: l'operatore può estendere la data di scadenza di un prestito ancora attivo, senza bisogno di renderlo e ricrearlo.
+**Goal**: the operator can extend the due date of a still-active loan, without having to return it and create a new one.
 
-**Decisione di design (S39)**: nuovo endpoint `POST /api/loans/{id}/extend` con body `dueDate` obbligatoria; vincoli: solo prestiti `PENDING` (400 se già restituito), prestito non scaduto (400 se `dueDate < oggi`), nuova data successiva all'attuale (400); lo stato del libro non cambia (la copia resta in prestito fino al return). Nessun nuovo campo su `Loan`.
+**Design decision (S39)**: new endpoint `POST /api/loans/{id}/extend` with a mandatory `dueDate` body; constraints: only `PENDING` loans (400 if already returned), loan not expired (400 if `dueDate < today`), new date later than the current one (400); the book's status does not change (the copy stays on loan until the return). No new field on `Loan`.
 
-- [x] **TLE1.1** (backend): `POST /api/loans/{id}/extend` — `dto/LoanExtendRequest` (`dueDate` `@NotNull`), `LoanService.extend` (404 assente, 400 già restituito / scaduto / data non successiva), `@Operation` springdoc + README ✅ S39
-- [x] **TLE1.2** (frontend): pulsante **Estendi** sulle righe `PENDING` di Prestiti + dialog con la nuova data (preimpostata con la scadenza attuale), toast di conferma/errore, hook `use-loans` (mutazione `extend`), i18n it/en, tipi client rigenerati da `/v3/api-docs` ✅ S39
-- [x] **TLE1.3**: test — backend 5 test di integrazione (200 con nuova scadenza, 400 già restituito, 400 scaduto, 400 data non successiva, 400 Bean Validation), frontend 2 test (estensione con toast, 400 con toast + dialog aperto) ✅ S39
+- [x] **TLE1.1** (backend): `POST /api/loans/{id}/extend` — `dto/LoanExtendRequest` (`dueDate` `@NotNull`), `LoanService.extend` (404 missing, 400 already returned / expired / date not later), springdoc `@Operation` + README ✅ S39
+- [x] **TLE1.2** (frontend): **Estendi** (Extend) button on the `PENDING` rows of Loans + dialog with the new date (pre-filled with the current due date), confirmation/error toasts, `use-loans` hook (`extend` mutation), it/en i18n, client types regenerated from `/v3/api-docs` ✅ S39
+- [x] **TLE1.3**: tests — 5 backend integration tests (200 with the new due date, 400 already returned, 400 expired, 400 date not later, 400 Bean Validation), 2 frontend tests (extension with toast, 400 with toast + dialog open) ✅ S39
 
-**Criteri di accettazione**
-- [x] Estensione funzionante via API e UI; i 4 casi 400 e il 404 sono verificati dai test (S39: `mvn verify` 195 test, `npm test` 83 + build verdi)
+**Acceptance criteria**
+- [x] Extension working via API and UI; the 4 cases of 400 and the 404 are verified by tests (S39: `mvn verify` 195 tests, `npm test` 83 + green build)
 
-**Dipendenze**: nessuna (FE2). **Stima**: 1 sessione.
+**Dependencies**: none (FE2). **Estimate**: 1 session.
 
-### AM5 — Backup import/export e release v2.0
+### AM5 — Backup import/export and v2.0 release
 
-**Obiettivo**: i dati si esportano/importano (anche per la migrazione tra engine di DB); release `v2.0.0`.
+**Goal**: data can be exported/imported (also for migration between DB engines); release `v2.0.0`.
 
-- [x] **TAM5.1**: `GET /api/admin/backup/export` (JSON: books, members, loans, users con ID stabili) e `POST /api/admin/backup/import` (solo ADMIN; validazione JSON → 400) ✅ S43
-- [x] **TAM5.2**: frontend — tab **Backup** in Impostazioni (download file JSON, upload file, conferma) ✅ S43
-- [x] **TAM5.3**: flusso di migrazione DB: export → cambio engine (restart) → import — verificato E2E (es. H2 → SQLite o PostgreSQL) ✅ S43
-- [x] **TAM5.4**: release `v2.0.0` — tag su `develop`, versione pom, README/AGENTS/PROGRESS allineati, rebuild Docker + verifica health ✅ S43
+- [x] **TAM5.1**: `GET /api/admin/backup/export` (JSON: books, members, loans, users with stable IDs) and `POST /api/admin/backup/import` (ADMIN only; JSON validation → 400) ✅ S43
+- [x] **TAM5.2**: frontend — **Backup** tab in Settings (JSON file download, file upload, confirmation) ✅ S43
+- [x] **TAM5.3**: DB migration flow: export → engine change (restart) → import — verified E2E (e.g. H2 → SQLite or PostgreSQL) ✅ S43
+- [x] **TAM5.4**: release `v2.0.0` — tag on `develop`, pom version, README/AGENTS/PROGRESS aligned, Docker rebuild + health check ✅ S43
 
-**Criteri di accettazione**
-- [x] Export → cambio engine → import conserva i dati (verificato E2E)
-- [x] Clone → `docker compose up --build` → UP; `mvn verify` + `npm test` + build verdi
+**Acceptance criteria**
+- [x] Export → engine change → import preserves the data (verified E2E)
+- [x] Clone → `docker compose up --build` → UP; `mvn verify` + `npm test` + green build
 
-> **Milestone AM5: CHIUSA** (S43, 2026-11-17: TAM5.1/TAM5.2 export/import atomico + tab Backup; TAM5.3 migrazione E2E H2→SQLite verificata live — 2 libri/2 iscritti/1 prestito/2 utenti conservati, salt/hash migrati (login operatore OK), riferimenti prestiti rimappati, fix upsert username (decisione di design: il DB di destinazione ha già l'`admin` di seed); TAM5.4 release **`v2.0.0`** — pom `2.0.0`, Dockerfile/compose allineati, doc allineate, tag `v2.0.0` su `develop`, rebuild Docker + health verificati. **Fase v2.0 "Amelielib": COMPLETATA**).
+> **Milestone AM5: CLOSED** (S43, 2026-11-17: TAM5.1/TAM5.2 atomic export/import + Backup tab; TAM5.3 H2→SQLite E2E migration verified live — 2 books/2 members/1 loan/2 users preserved, salt/hash migrated (operator login OK), loan references remapped, username upsert fix (design decision: the destination DB already has the seeded `admin`); TAM5.4 release **`v2.0.0`** — pom `2.0.0`, aligned Dockerfile/compose, aligned docs, tag `v2.0.0` on `develop`, Docker rebuild + health verified. **v2.0 "Amelielib" phase: COMPLETED**).
 
-**Dipendenze**: AM3, AM4. **Stima**: 1-2 sessioni.
+**Dependencies**: AM3, AM4. **Estimate**: 1-2 sessions.
 
-> **Totale fase v2.0: ~8-11 sessioni → chiusura con tag `v2.0.0`.**
+> **v2.0 phase total: ~8-11 sessions → closure with the `v2.0.0` tag.**
 
 ---
 
-## Fase v2.1 — Nuove funzionalità (richieste a S42, 2026-11-17)
+## v2.1 phase — New features (requested in S42, 2026-11-17)
 
-> Stato: **COMPLETATA** (pianificata S42, dopo la chiusura di AM5 — tag `v2.0.0`): **AM6 chiusa (S44), AM7 chiusa (S45), AM8 chiusa (S46), AM9 chiusa (S47), AM10 chiusa (S50), AM11 chiusa (S55–S56), AM12 chiusa (S53)**. Regime identico alle fasi precedenti: branch `features/implementazione_amX` staccato da `develop`, commit solo lì, merge in `develop` solo a criteri di accettazione verificati, `PROGRESS.md` aggiornato a fine sessione. Ordine proposto: **AM5 → AM6 → AM7 → AM8 → AM9 → AM10 → AM11 → AM12** (AM8 dipende da AM7; AM10 dopo AM6/AM7 perché il CSV deve includere i nuovi campi; AM11 prima di AM12, essendo l'operazione più distruttiva; AM12 dipende da AM10). A chiusura della fase si propone il tag **`v2.1.0`**.
+> Status: **COMPLETED** (planned in S42, after the closure of AM5 — tag `v2.0.0`): **AM6 closed (S44), AM7 closed (S45), AM8 closed (S46), AM9 closed (S47), AM10 closed (S50), AM11 closed (S55–S56), AM12 closed (S53)**. Regime identical to previous phases: branch `features/implementazione_amX` branched off `develop`, commits only there, merge into `develop` only once the acceptance criteria are verified, `PROGRESS.md` updated at the end of the session. Proposed order: **AM5 → AM6 → AM7 → AM8 → AM9 → AM10 → AM11 → AM12** (AM8 depends on AM7; AM10 after AM6/AM7 because the CSV must include the new fields; AM11 before AM12, being the most destructive operation; AM12 depends on AM10). At the closure of the phase the tag **`v2.1.0`** is proposed.
 >
-> **Decisioni di design per i punti 6 e 7 — CHIUSE in S42 con l'utente**: posizione **nullable senza record di default** (AM7); notifica al checkout via **pulsante "Localizza"** sulla riga del prestito (AM8). Ruoli CSV (AM10): export/import disponibili a tutti i ruoli autenticati.
+> **Design decisions for points 6 and 7 — CLOSED in S42 with the user**: **nullable** position with no default record (AM7); notification at checkout via the **"Localizza" (Locate) button** on the loan row (AM8). CSV roles (AM10): export/import available to all authenticated roles.
 
-### AM6 — Descrizione del libro e ricerca per genere
+### AM6 — Book description and search by genre
 
-**Obiettivo**: (1) nuovo campo opzionale `description` (riassunto/recensione) sul libro, modificabile e mostrato; (2) ricerca/filtro dei libri per genere.
+**Goal**: (1) new optional `description` field (summary/review) on the book, editable and displayed; (2) book search/filter by genre.
 
-Nota di contesto: `Book.genre` esiste già (entità, DTO, colonna e campo form in UI) — manca solo il filtro API. `description` è completamente nuovo.
+Context note: `Book.genre` already exists (entity, DTO, column and form field in the UI) — only the API filter is missing. `description` is entirely new.
 
-- [x] **TAM6.1** (backend): `Book.description` `String` opzionale (`@Size(max = 4000)`, colonna `@Column(length = 4000)`), presente nei DTO request/response; nuovo filtro `GET /api/books?genre=` (sottoset case-insensitive, stesso pattern di `language`); `genre` aggiunto alla whitelist sort; spec springdoc e README aggiornati ✅ S44
-- [x] **TAM6.2** (frontend): textarea "Descrizione" nel form libro (create/edit, max 4000 caratteri client-side); colonna "Descrizione" in tabella (testo troncato con ellipsis + tooltip, `hidden mob:table-cell`); filtro **Genere** nell'header della pagina Libri (sottoset, debounce 300 ms come lingua); i18n it/en; tipi client rigenerati da `/v3/api-docs` ✅ S44
-- [x] **TAM6.3**: test (CRUD con description, `@Size` oltre 4000 → 400; filtro `genre` case-insensitive, combinabile con `title`; sort `genre`; frontend: campo nel form, colonna, filtro) + doc ✅ S44
+- [x] **TAM6.1** (backend): `Book.description` optional `String` (`@Size(max = 4000)`, column `@Column(length = 4000)`), present in the request/response DTOs; new filter `GET /api/books?genre=` (case-insensitive substring, same pattern as `language`); `genre` added to the sort whitelist; springdoc spec and README updated ✅ S44
+- [x] **TAM6.2** (frontend): "Descrizione" (Description) textarea in the book form (create/edit, max 4000 characters client-side); "Descrizione" (Description) column in the table (truncated text with ellipsis + tooltip, `hidden mob:table-cell`); **Genere** (Genre) filter in the Books page header (substring, 300 ms debounce like language); it/en i18n; client types regenerated from `/v3/api-docs` ✅ S44
+- [x] **TAM6.3**: tests (CRUD with description, `@Size` over 4000 → 400; `genre` filter case-insensitive, combinable with `title`; `sort` `genre`; frontend: field in the form, column, filter) + docs ✅ S44
 
-**Criteri di accettazione**
-- [x] CRUD libri con `description`; i libri senza descrizione restano NULL e la UI mostra "—"
-- [x] `GET /api/books?genre=fant` restituisce i libri Fantasy; combinabile con gli altri filtri
-- [x] `mvn verify` + `npm test` + build verdi
+**Acceptance criteria**
+- [x] Books CRUD with `description`; books without a description stay NULL and the UI shows "—"
+- [x] `GET /api/books?genre=fant` returns the Fantasy books; combinable with the other filters
+- [x] `mvn verify` + `npm test` + green build
 
-> **Milestone AM6: CHIUSA** (S44, 2026-11-18: `Book.description` (max 4000, NULL se assente) nei DTO + colonna troncata in UI, filtro `GET /api/books?genre=` (sottoset case-insensitive) + `genre` ordinabile, textarea nel form libro; `mvn verify` verde — **215 test** (gate JaCoCo OK), `npm test` **89/89** + build verde; verifica live: `genre=fant` (2 match), `genre=fantasc` case-insensitive, `sort=genre,desc`, CRUD description via API).
+> **Milestone AM6: CLOSED** (S44, 2026-11-18: `Book.description` (max 4000, NULL when absent) in the DTOs + truncated column in the UI, `GET /api/books?genre=` filter (case-insensitive substring) + sortable `genre`, textarea in the book form; `mvn verify` green — **215 tests** (JaCoCo gate OK), `npm test` **89/89** + green build; live verification: `genre=fant` (2 matches), `genre=fantasc` case-insensitive, `sort=genre,desc`, description CRUD via API).
 
-**Dipendenze**: AM5. **Stima**: 1 sessione.
+**Dependencies**: AM5. **Estimate**: 1 session.
 
-### AM7 — Posizioni dei libri (scaffali/corridoi)
+### AM7 — Book locations (shelves/corridors)
 
-**Obiettivo**: nuova tabella `Location` (posizione: scaffale/corridio) in associazione **molti-a-uno** con i libri, utile per biblioteche grandi; per le piccole biblioteche l'uso è opzionale.
+**Goal**: new `Location` table (position: shelf/corridor) in a many-to-one association with books, useful for large libraries; optional for small libraries.
 
-**Decisioni di design (proposte S42, da validare in apertura di milestone)**:
-- Entità `Location` (tabella `location`): `id`, `name` (obbligatoria, es. "Scaffale 3"), `corridor` (opzionale, es. "Corridoio A"); display composto **"Corridoio A · Scaffale 3"**.
-- `Book.locationId` **nullable — decisione chiusa (S42)**: **nessun record generico di default**; i libri esistenti restano senza posizione (display "—"). Alternative scartate: auto-creare "Area generale" all'avvio (dati inventati da migrare) o posizione obbligatoria (frizione per le piccole biblioteche).
-- `BookRequest.locationId` opzionale; `BookResponse.locationName` = stringa composta (`null` se il libro non ha posizione).
-- CRUD posizioni: `GET /api/locations?q=&page=&size=` (sottoset su name/corridor), `POST /api/locations`, `PUT /api/locations/{id}`, `DELETE /api/locations/{id}` (**400 se libri si riferiscono** — stesso guard pattern di libri/iscritti). Ruoli: **entrambi** (l'OPERATOR piazza i libri in scaffale).
-- Filtro libri per posizione: `GET /api/books?locationId=` (id esatto; UI: combobox posizioni, riuso del componente `combobox.tsx`).
-- UI: voce nav **Posizioni** (tabella paginata + dialog CRUD); pagina Libri: colonna "Posizione" + combobox nel form (opzione "—").
+**Design decisions (proposed in S42, to be validated at the start of the milestone)**:
+- `Location` entity (`location` table): `id`, `name` (mandatory, e.g. "Scaffale 3"), `corridor` (optional, e.g. "Corridoio A"); composed display **"Corridoio A · Scaffale 3"**.
+- `Book.locationId` **nullable — decision closed (S42)**: **no generic default record**; existing books remain without a position (display "—"). Rejected alternatives: auto-create an "Area generale" (General area) at startup (invented data to migrate) or a mandatory position (friction for small libraries).
+- `BookRequest.locationId` optional; `BookResponse.locationName` = composed string (`null` if the book has no position).
+- Positions CRUD: `GET /api/locations?q=&page=&size=` (substring on name/corridor), `POST /api/locations`, `PUT /api/locations/{id}`, `DELETE /api/locations/{id}` (**400 if books refer to it** — same guard pattern as books/members). Roles: **both** (the OPERATOR places books on shelves).
+- Books filter by position: `GET /api/books?locationId=` (exact id; UI: positions combobox, reuse of the `combobox.tsx` component).
+- UI: **Posizioni** (Positions) nav entry (paginated table + CRUD dialog); Books page: "Posizione" (Position) column + combobox in the form (option "—").
 
-- [x] **TAM7.1** (backend): entità `Location` + repository, `Book.locationId`, CRUD `/api/locations` (400 delete con libri posizionati), `locationName` derivata in `BookResponse`, filtro `locationId` su `GET /api/books` + spec springdoc e README ✅ S45
-- [x] **TAM7.2** (frontend): pagina **Posizioni** (CRUD) + voce nav; Libri: colonna "Posizione" + combobox nel form; i18n it/en; tipi rigenerati da `/v3/api-docs` ✅ S45
-- [x] **TAM7.3**: test (CRUD posizioni, delete con libri → 400, libro con/senza posizione, filtro `locationId`; frontend: pagina Posizioni + colonna/form) + doc ✅ S45
+- [x] **TAM7.1** (backend): `Location` entity + repository, `Book.locationId`, `/api/locations` CRUD (400 delete with positioned books), `locationName` derived in `BookResponse`, `locationId` filter on `GET /api/books` + springdoc spec and README ✅ S45
+- [x] **TAM7.2** (frontend): **Posizioni** (Positions) page (CRUD) + nav entry; Books: "Posizione" (Position) column + combobox in the form; it/en i18n; types regenerated from `/v3/api-docs` ✅ S45
+- [x] **TAM7.3**: tests (positions CRUD, delete with books → 400, book with/without position, `locationId` filter; frontend: Positions page + column/form) + docs ✅ S45
 
-**Criteri di accettazione**
-- [x] CRUD posizioni via API e UI; delete di una posizione con libri → 400
-- [x] Libro con posizione: la colonna mostra "Corridoio A · Scaffale 3"; senza: "—"
-- [x] `GET /api/books?locationId=1` filtra correttamente
-- [x] `mvn verify` + `npm test` + build verdi
+**Acceptance criteria**
+- [x] Positions CRUD via API and UI; deleting a position with books → 400
+- [x] Book with a position: the column shows "Corridoio A · Scaffale 3"; without: "—"
+- [x] `GET /api/books?locationId=1` filters correctly
+- [x] `mvn verify` + `npm test` + green build
 
-> **Milestone AM7: CHIUSA** (S45, 2026-11-18: entità `Location` (tabella `location`, `name` obbligatoria + `corridor` opzionale, display composto "Corridoio A · Scaffale 3"), `Book.locationId` nullable senza record di default, CRUD `/api/locations` (filtro `q` su nome/corridio, delete con guard 400), `locationId`/`locationName` in `BookResponse` + filtro `GET /api/books?locationId=`; frontend: pagina **Posizioni** (CRUD + search `q` debounced), voce nav a entrambi i ruoli, colonna "Posizione" in Libri + combobox nel form; `mvn verify` verde — **242 test** (gate JaCoCo OK), `npm test` **97/97** + build verdi; verifica live: CRUD posizioni, delete con libri → 400, display composto, filtro `locationId`, `q` case-insensitive su nome e corridio. Fix test S45: filtro `q` positions reso ermetico (dati univoci, B-30) + build TS (tipi opzionali `LocationResponse`).)
+> **Milestone AM7: CLOSED** (S45, 2026-11-18: `Location` entity (`location` table, mandatory `name` + optional `corridor`, composed display "Corridoio A · Scaffale 3"), `Book.locationId` nullable with no default record, `/api/locations` CRUD (`q` filter on name/corridor, delete with 400 guard), `locationId`/`locationName` in `BookResponse` + `GET /api/books?locationId=` filter; frontend: **Posizioni** (Positions) page (CRUD + debounced `q` search), nav entry for both roles, "Posizione" (Position) column in Books + combobox in the form; `mvn verify` green — **242 tests** (JaCoCo gate OK), `npm test` **97/97** + green build; live verification: positions CRUD, delete with books → 400, composed display, `locationId` filter, `q` case-insensitive on name and corridor. S45 test fix: `q` filter on positions made hermetic (unique data, B-30) + TS build (optional `LocationResponse` types).)
 
-**Dipendenze**: AM5. **Stima**: 2 sessioni.
+**Dependencies**: AM5. **Estimate**: 2 sessions.
 
-### AM8 — Notifica della posizione al check-out
+### AM8 — Position notification at check-out
 
-**Obiettivo**: dopo il prestito di un libro con posizione (AM7), l'operatore sa subito dove trovarlo senza cercare.
+**Goal**: after lending a book with a position (AM7), the operator immediately knows where to find it without searching.
 
-**Decisione di design (chiusa S42 con l'utente)**: nessun toast né colonna automatica — **pulsante "Localizza" sulla riga del prestito** che apre un popover con la posizione ("Corridoio A · Scaffale 3") oppure il messaggio "Posizione non registrata" se il libro non ce l'ha. Per alimentare il popover, `LoanResponse.locationName` viene comunque arricchita in lettura (stesso pattern di `bookTitle`/`memberName`, `null` se assente).
+**Design decision (closed in S42 with the user)**: no toast nor automatic column — **"Localizza" (Locate) button on the loan row** that opens a popover with the position ("Corridoio A · Scaffale 3") or the "Posizione non registrata" (Position not registered) message if the book has none. To feed the popover, `LoanResponse.locationName` is enriched on read anyway (same pattern as `bookTitle`/`memberName`, `null` when absent).
 
-- [x] **TAM8.1** (backend): enrichment `locationName` in `LoanResponse` (listing e dettaglio) + test ✅ S46
-- [x] **TAM8.2** (frontend): pulsante "Localizza" sulle righe di Prestiti + popover (posizione o "Posizione non registrata"); i18n it/en; tipi rigenerati + test UI ✅ S46
+- [x] **TAM8.1** (backend): `locationName` enrichment in `LoanResponse` (listing and detail) + tests ✅ S46
+- [x] **TAM8.2** (frontend): "Localizza" (Locate) button on the Loans rows + popover (position or "Posizione non registrata" (Position not registered)); it/en i18n; regenerated types + UI tests ✅ S46
 
-**Criteri di accettazione**
-- [x] `GET /api/loans` restituisce `locationName` quando il libro ce l'ha, `null` altrimenti
-- [x] Il pulsante "Localizza" mostra la posizione nel popover; libro senza posizione → messaggio "Posizione non registrata"
-- [x] `mvn verify` + `npm test` + build verdi
+**Acceptance criteria**
+- [x] `GET /api/loans` returns `locationName` when the book has one, `null` otherwise
+- [x] The "Localizza" (Locate) button shows the position in the popover; book without a position → "Posizione non registrata" (Position not registered) message
+- [x] `mvn verify` + `npm test` + green build
 
-> **Milestone AM8: CHIUSA** (S46, 2026-11-18: `LoanResponse.locationName` arricchito in listing e dettaglio (stesso pattern batch di `bookTitle`/`memberName`, null se il libro non ha posizione; `LoanService` dipende da `LocationRepository`), `@Operation` e README aggiornati; frontend: pulsante **Localizza** su ogni riga di Prestiti + popover (posizione o "Posizione non registrata") via nuovo `components/ui/popover.tsx` (chiudi a click fuori/Escape), i18n it/en (4 chiavi `loans.localize*`), tipi rigenerati da `/v3/api-docs` live; `mvn verify` verde — **246 test** (gate JaCoCo OK), `npm test` **99/99** + build verdi; verifica live (istanza :8090): checkout con posizione → `locationName: "Corridoio Z · Scaffale Z"` in POST/GET/listing, libro senza posizione → null. Nota: durante la sessione `mvn verify` ha dato sporadici `NoClassDefFoundError` causati dal Eclipse JDT Language Server (VS Code) che riscrive `target/classes` in parallelo al surefire — fattore ambientale, risolto con un riesecuzione; nessun difetto di codice.)
+> **Milestone AM8: CLOSED** (S46, 2026-11-18: `LoanResponse.locationName` enriched in listing and detail (same batch pattern as `bookTitle`/`memberName`, null if the book has no position; `LoanService` depends on `LocationRepository`), `@Operation` and README updated; frontend: **Localizza** (Locate) button on every Loans row + popover (position or "Posizione non registrata" (Position not registered)) via the new `components/ui/popover.tsx` (closes on outside click/Escape), it/en i18n (4 `loans.localize*` keys), types regenerated from the live `/v3/api-docs`; `mvn verify` green — **246 tests** (JaCoCo gate OK), `npm test` **99/99** + green build; live verification (instance :8090): checkout with a position → `locationName: "Corridoio Z · Scaffale Z"` in POST/GET/listing, book without a position → null. Note: during the session `mvn verify` gave sporadic `NoClassDefFoundError` caused by the Eclipse JDT Language Server (VS Code) rewriting `target/classes` in parallel with surefire — environmental factor, resolved with a rerun; no code defect.)
 
-**Dipendenze**: AM7. **Stima**: 1 sessione.
+**Dependencies**: AM7. **Estimate**: 1 session.
 
-### AM9 — Dashboard: i riquadri sono scorciatoie
+### AM9 — Dashboard: the cards are shortcuts
 
-**Obiettivo**: i widget della dashboard funzionano da pulsanti che portano alla tabella corrispondente con il filtro già impostato (es. click su "Disponibili" → tabella Libri con filtro Stato = Disponibile).
+**Goal**: the dashboard widgets act as buttons leading to the corresponding table with the filter already set (e.g. click on "Disponibili" (Available) → Books table with the status = Available filter).
 
-**Decisioni di design (proposte S42)**:
-- Navigazione via **URL search params** (HashRouter): il filtro diventa parte dell'URL → condivisibile, persistente e testabile.
-- Mappatura: "Libri in catalogo" → `/libri`; "Disponibili" → `/libri?status=AVAILABLE`; "Prestiti in corso" → `/prestiti?status=PENDING`; "Scaduti" → `/prestiti?status=PENDING&overdue=true`; pannello "Prestiti recenti" → `/prestiti`; pannello "Da richiamare" → `/prestiti?status=PENDING&overdue=true`.
-- `BooksPage`/`LoansPage`: i filtri `status` (e `overdue` su Prestiti) derivano dai **URL params** (fonte di verità unica; il cambio filtro dalla pagina aggiorna l'URL, reset della pagina al cambio); la ricerca testuale resta locale. Le card/pannelli diventano `<button>` con affordance visiva (hover + freccia).
+**Design decisions (proposed in S42)**:
+- Navigation via **URL search params** (HashRouter): the filter becomes part of the URL → shareable, persistent and testable.
+- Mapping: "Libri in catalogo" (Books in catalog) → `/libri`; "Disponibili" (Available) → `/libri?status=AVAILABLE`; "Prestiti in corso" (Loans in progress) → `/prestiti?status=PENDING`; "Scaduti" (Overdue) → `/prestiti?status=PENDING&overdue=true`; "Prestiti recenti" (Recent loans) panel → `/prestiti`; "Da richiamare" (To collect) panel → `/prestiti?status=PENDING&overdue=true`.
+- `BooksPage`/`LoansPage`: the `status` filters (and `overdue` on Loans) derive from the **URL params** (single source of truth; changing the filter from the page updates the URL, page reset on change); the text search stays local. The cards/panels become `<button>` elements with visual affordance (hover + arrow).
 
-- [x] **TAM9.1**: card dashboard cliccabili (4 card + 2 pannelli) con le navigazioni sopra; affordance visiva ✅ S47
-- [x] **TAM9.2**: `BooksPage`/`LoansPage` leggono/scrivono `status`/`overdue` da `useSearchParams` (sync con i filtri esistenti) ✅ S47
-- [x] **TAM9.3**: i18n + test UI (click card → naviga con i params; pagina applica il filtro letto dall'URL) ✅ S47
+- [x] **TAM9.1**: clickable dashboard cards (4 cards + 2 panels) with the navigation above; visual affordance ✅ S47
+- [x] **TAM9.2**: `BooksPage`/`LoansPage` read/write `status`/`overdue` from `useSearchParams` (sync with the existing filters) ✅ S47
+- [x] **TAM9.3**: i18n + UI tests (card click → navigates with the params; page applies the filter read from the URL) ✅ S47
 
-**Criteri di accettazione**
-- [x] Click "Disponibili" → tabella Libri con il filtro Stato = Disponibile già applicato; il filtro cambiato in pagina riflette l'URL
-- [x] `npm test` + build verdi
+**Acceptance criteria**
+- [x] Click on "Disponibili" (Available) → Books table with the status = Available filter already applied; changing the filter on the page reflects in the URL
+- [x] `npm test` + green build
 
-> **Milestone AM9: CHIUSA** (S47, 2026-11-18: le 4 card e i 2 pannelli della Dashboard sono cliccabili (affordance hover + freccia `IconArrowUpRight`): "Libri in catalogo" → `/libri`, "Disponibili" → `/libri?status=AVAILABLE`, "Prestiti in corso" → `/prestiti?status=PENDING`, "Scaduti" → `/prestiti?status=PENDING&overdue=true`, pannello "Prestiti recenti" → `/prestiti`, pannello "Attenzione" → `/prestiti?status=PENDING&overdue=true`; `BooksPage`/`LoansPage`: filtri `status` (+ `overdue` su Prestiti) derivati da `useSearchParams` — l'URL è la fonte di verità unica, il cambio filtro aggiorna l'URL (parametro rimosso se "tutti") e la pagina applica il filtro letto dall'URL; ricerca testuale resta locale; nessuna nuova stringa per l'utente (i18n invariato); test: 5 nuovi (3 navigazioni dashboard + 2 sync bidirezionale URL↔filtri, probe `useLocation`) e render pagine avvolte in `MemoryRouter`; `npm test` **106/106** + build verdi; verifica live: SPA servita e endpoint target verificati).
+> **Milestone AM9: CLOSED** (S47, 2026-11-18: the 4 Dashboard cards and 2 panels are clickable (hover affordance + `IconArrowUpRight` arrow): "Libri in catalogo" (Books in catalog) → `/libri`, "Disponibili" (Available) → `/libri?status=AVAILABLE`, "Prestiti in corso" (Loans in progress) → `/prestiti?status=PENDING`, "Scaduti" (Overdue) → `/prestiti?status=PENDING&overdue=true`, "Prestiti recenti" (Recent loans) panel → `/prestiti`, "Attenzione" (Attention) panel → `/prestiti?status=PENDING&overdue=true`; `BooksPage`/`LoansPage`: `status` filters (+ `overdue` on Loans) derived from `useSearchParams` — the URL is the single source of truth, changing the filter updates the URL (parameter removed if "tutti" (all)) and the page applies the filter read from the URL; text search stays local; no new user-facing strings (i18n unchanged); tests: 5 new (3 dashboard navigations + 2 bidirectional URL↔filter syncs, `useLocation` probe) and pages rendered wrapped in `MemoryRouter`; `npm test` **106/106** + green build; live verification: SPA served and target endpoints verified).
 
-**Dipendenze**: nessuna (frontend puro). **Stima**: 1 sessione.
+**Dependencies**: none (pure frontend). **Estimate**: 1 session.
 
-### FIX S48 — Indirizzo di domicilio iscritti e ricerca per descrizione (fuori roadmap, richiesta a S48)
+### FIX S48 — Member address and search by description (outside the roadmap, requested in S48)
 
-**Obiettivo**: (1) campi opzionali per l'indirizzo di domicilio degli iscritti (`street`, `zipCode`, `city`, `province`); (2) il flag `active` dell'iscritto, presente nel modello ma non modificabile, diventa modificabile via `PUT /api/members/{id}`; (3) la ricerca dei libri (`GET /api/books?title=`) matcha anche il campo `description`.
+**Goal**: (1) optional fields for the members' address (`street`, `zipCode`, `city`, `province`); (2) the member's `active` flag, present in the model but not editable, becomes editable via `PUT /api/members/{id}`; (3) book search (`GET /api/books?title=`) also matches the `description` field.
 
-- [x] **T48.1** (backend): `Member.street/zipCode/city/province` opzionali (entità + DTO, `@Size` 200/10/100/10); `MemberService.update` accetta il `MemberRequest` completo — indirizzo opzionale (assente/null → svuotato) e `active` modificabile (assente → invariato); backup export/import (AM5) portato ai nuovi campi; filtro `title` dei libri = OR title/description (sottoset case-insensitive); `@Operation` springdoc + README ✅ S48
-- [x] **T48.2** (frontend): Iscritti — sezione "Indirizzo di domicilio (facoltativo)" nel form create/edit + selettore **Stato** (Attivo/Inattivo) + colonna **Indirizzo** (display composto, "—" se assente); placeholder/aria ricerca Libri → "Cerca per titolo o descrizione"; i18n it/en; tipi rigenerati da `/v3/api-docs` ✅ S48
-- [x] **T48.3**: test — backend +7 (unit `MemberService` ×3, slice `BookRepository` ×2, integrazione ×2) → **253 test** `mvn verify` verde (gate JaCoCo OK); frontend +3 (`MembersPage.test.tsx`) → **112 test** verdi + build verde; verifica live su istanza :8081 ✅ S48
+- [x] **T48.1** (backend): `Member.street/zipCode/city/province` optional (entity + DTOs, `@Size` 200/10/100/10); `MemberService.update` accepts the full `MemberRequest` — address optional (absent/null → cleared) and `active` editable (absent → unchanged); backup export/import (AM5) carried over to the new fields; books `title` filter = OR of title/description (case-insensitive substring); springdoc `@Operation` + README ✅ S48
+- [x] **T48.2** (frontend): Members — "Indirizzo di domicilio (facoltativo)" (Address (optional)) section in the create/edit form + **Stato** (Status) selector (Attivo/Inattivo (Active/Inactive)) + **Indirizzo** (Address) column (composed display, "—" when absent); Books search placeholder/aria → "Cerca per titolo o descrizione" (Search by title or description); it/en i18n; types regenerated from `/v3/api-docs` ✅ S48
+- [x] **T48.3**: tests — backend +7 (`MemberService` unit ×3, `BookRepository` slice ×2, integration ×2) → **253 tests** `mvn verify` green (JaCoCo gate OK); frontend +3 (`MembersPage.test.tsx`) → **112 green tests** + green build; live verification on instance :8081 ✅ S48
 
-**Criteri di accettazione**
-- [x] Iscritto creato/modificato con indirizzo opzionale; `active` attivabile/disattivabile via UI e API (assente → invariato)
-- [x] `GET /api/books?title=<termine>` restituisce i libri che lo contengono nel titolo **o** nella descrizione
-- [x] `mvn verify` + `npm test` + build verdi (S48: 253 / 112 / verde)
+**Acceptance criteria**
+- [x] Member created/modified with the optional address; `active` can be enabled/disabled via UI and API (absent → unchanged)
+- [x] `GET /api/books?title=<term>` returns the books containing it in the title **or** the description
+- [x] `mvn verify` + `npm test` + green build (S48: 253 / 112 / green)
 
-> **Fix S48: CHIUSO** (S48, 2026-11-18: branch `feature/member-address-active` — backend della sessione precedente interrotta completato e verificato, frontend + test + doc aggiunti; merge in `develop`).
+> **Fix S48: CLOSED** (S48, 2026-11-18: branch `feature/member-address-active` — backend of the previous interrupted session completed and verified, frontend + tests + docs added; merged to `develop`).
 
-**Dipendenze**: nessuna. **Stima**: 1 sessione.
+**Dependencies**: none. **Estimate**: 1 session.
 
-### AM10 — Esportazione CSV e importazione tabelle
+### AM10 — CSV export and table import
 
-**Obiettivo**: esportare le tabelle (libri, iscritti, prestiti) in singoli file CSV e importare singoli CSV per libri e iscritti.
+**Goal**: export the tables (books, members, loans) to single CSV files and import single CSVs for books and members.
 
-**Decisioni di design (ruoli chiusi S42: export/import a tutti i ruoli autenticati)**:
-- **Export** (tutti i ruoli autenticati): `GET /api/export/books`, `GET /api/export/members`, `GET /api/export/loans` → `Content-Type: text/csv`, **UTF-8 con BOM** (compatibilità Excel con accenti), tutte le righe (no paginazione), streaming.
-- **Import** (tutti i ruoli; conferma esplicita in UI): `POST /api/import/books`, `POST /api/import/members` (multipart `file`). **Atomico**: tutte le righe o nessuna; errore → 400 con dettaglio per riga ("Riga N: motivo"). La colonna `id` è ignorata (righe nuove); date ISO-8601; `status`/`active` case-insensitive.
-- **Colonne = nomi canonici in inglese, stabili e non tradotti** (round-trip identico in entrambe le lingue UI):
-  - books: `title, author, isbn, publishedDate, genre, language, copies, status, description, location` — `location` = stringa composta "Corridoio A · Scaffale 3"; all'import: match esatto, riga in errore se la posizione non esiste
+**Design decisions (roles closed in S42: export/import for all authenticated roles)**:
+- **Export** (all authenticated roles): `GET /api/export/books`, `GET /api/export/members`, `GET /api/export/loans` → `Content-Type: text/csv`, **UTF-8 with BOM** (Excel compatibility with accents), all rows (no pagination), streaming.
+- **Import** (all roles; explicit confirmation in the UI): `POST /api/import/books`, `POST /api/import/members` (multipart `file`). **Atomic**: all rows or none; error → 400 with per-row detail ("Riga N: motivo" (Row N: reason)). The `id` column is ignored (new rows); dates ISO-8601; `status`/`active` case-insensitive.
+- **Columns = canonical stable English names, untranslated** (identical round-trip in both UI languages):
+  - books: `title, author, isbn, publishedDate, genre, language, copies, status, description, location` — `location` = composed string "Corridoio A · Scaffale 3"; on import: exact match, error row if the position does not exist
   - members: `firstName, lastName, email, active, registrationDate`
-  - loans (solo export): `bookId, memberId, checkoutDate, dueDate, returnDate, status`
-- **UI**: toolbar in Libri/Iscritti/Prestiti — pulsante **Esporta CSV** (download blob client-side) su tutte e 3 le pagine; pulsante **Importa CSV** (file input + dialog di conferma con conteggio righe, toast di successo/errore) **solo su Libri e Iscritti**. i18n it/en.
+  - loans (export only): `bookId, memberId, checkoutDate, dueDate, returnDate, status`
+- **UI**: toolbar in Books/Members/Loans — **Esporta CSV** (Export CSV) button (client-side blob download) on all 3 pages; **Importa CSV** (Import CSV) button (file input + confirmation dialog with row count, success/error toasts) **only on Books and Members**. it/en i18n.
 
-- [x] **TAM10.1** (backend): endpoint export (3) + import (2) con parsing e validazione riga-per-riga, risposta CSV in streaming; `@Operation` springdoc + README ✅ S50
-- [x] **TAM10.2** (frontend): pulsanti Esporta/Importa, download client-side, dialog import con conferma, toast; i18n it/en ✅ S50
-- [x] **TAM10.3**: test (export: header + righe + BOM; import: file valido, riga invalida → 400 con la riga indicata e nessun dato importato, file vuoto → 400, round-trip books; frontend: export genera il download, import con/esito errore) + doc ✅ S50
+- [x] **TAM10.1** (backend): export endpoints (3) + import (2) with row-by-row parsing and validation, streaming CSV response; springdoc `@Operation` + README ✅ S50
+- [x] **TAM10.2** (frontend): Export/Import buttons, client-side download, import dialog with confirmation, toasts; it/en i18n ✅ S50
+- [x] **TAM10.3**: tests (export: header + rows + BOM; import: valid file, invalid row → 400 with the row indicated and no data imported, empty file → 400, books round-trip; frontend: export triggers the download, import with/without an error outcome) + docs ✅ S50
 
-**Criteri di accettazione**
-- [x] I 3 export restituiscono CSV UTF-8 con header e tutte le righe, apribili in Excel senza problemi di encoding (S50: BOM `\uFEFF` + `text/csv;charset=UTF-8` + escaping RFC-4180 verificati dai test)
-- [x] Import CSV libri/iscritti funzionante; riga invalida → nessun dato importato + messaggio che indica la riga (S50: import atomico `@Transactional`, 400 con "Riga N: motivo" e max 10 errori nel messaggio)
-- [x] `mvn verify` + `npm test` + build verdi (S50: `mvn verify` **284 test** gate JaCoCo OK, `npm test` **124/124**, build verde)
+**Acceptance criteria**
+- [x] The 3 exports return UTF-8 CSV with a header and all rows, openable in Excel without encoding issues (S50: BOM `\uFEFF` + `text/csv;charset=UTF-8` + RFC-4180 escaping verified by tests)
+- [x] Books/members CSV import working; invalid row → no data imported + message indicating the row (S50: atomic `@Transactional` import, 400 with "Riga N: motivo" (Row N: reason) and a maximum of 10 errors in the message)
+- [x] `mvn verify` + `npm test` + green build (S50: `mvn verify` **284 tests** JaCoCo gate OK, `npm test` **124/124**, green build)
 
-**Dipendenze**: AM6, AM7 (le colonne CSV includono i nuovi campi `description` e `location`). **Stima**: 2 sessioni.
+**Dependencies**: AM6, AM7 (the CSV columns include the new `description` and `location` fields). **Estimate**: 2 sessions.
 
-> **Milestone AM10: CHIUSA** (S50, 2026-11-18: ripresa della sessione interrotta — backend `CsvService`/`CsvController` già scritto, aggiunti il fix dei test e i mancanti: export CSV UTF-8 con BOM (tutte le righe, ordinate per ID, escaping RFC-4180, allegato `books/members/loans-<data>.csv`) su `GET /api/export/books|members|loans`; import atomico multipart su `POST /api/import/books|members` (validazione riga-per-riga, 400 "Riga N: motivo" max 10 errori, `location` = match esatto sul display, colonne extra ignorate, multipart 10 MB); handler `MissingServletRequestPartException` → 400; frontend: `CsvToolbar` (pulsanti Esporta/Importa CSV, download client-side, dialog import con conteggio righe, toasts) su Libri/Iscritti/Prestiti (import solo Libri e Iscritti), `countCsvRows` + `apiText`/FormData nel wrapper `api.ts`, i18n it/en; tipi rigenerati da `/v3/api-docs` live; `mvn verify` verde — **284 test** (gate JaCoCo OK), `npm test` **124/124** + build verdi).
+> **Milestone AM10: CLOSED** (S50, 2026-11-18: resuming the interrupted session — the `CsvService`/`CsvController` backend was already written, the test fixes and the missing pieces were added: UTF-8 CSV export with BOM (all rows, sorted by ID, RFC-4180 escaping, attachment `books/members/loans-<data>.csv`) on `GET /api/export/books|members|loans`; atomic multipart import on `POST /api/import/books|members` (row-by-row validation, 400 "Riga N: motivo" (Row N: reason) with a maximum of 10 errors, `location` = exact match on the display, extra columns ignored, multipart 10 MB); `MissingServletRequestPartException` handler → 400; frontend: `CsvToolbar` (Export/Import CSV buttons, client-side download, import dialog with row count, toasts) on Books/Members/Loans (import only for Books and Members), `countCsvRows` + `apiText`/FormData in the `api.ts` wrapper, it/en i18n; types regenerated from the live `/v3/api-docs`; `mvn verify` green — **284 tests** (JaCoCo gate OK), `npm test` **124/124** + green build).
 
-### AM11 — Reset del database (Impostazioni → Database)
+### AM11 — Database reset (Settings → Database)
 
-**Obiettivo**: l'amministratore può azzerare tutti i dati dal pannello Impostazioni → tab Database, in un contenitore a parte, con warning esplicito; dopo il reset l'unico utente è `admin`/`admin`.
+**Goal**: the administrator can wipe all data from the Settings panel → Database tab, in a separate container, with an explicit warning; after the reset the only user is `admin`/`admin`.
 
-**Decisioni di design (proposte S42)**:
-- `POST /api/admin/reset` (**solo ADMIN**; 403 per gli altri ruoli, 401 senza token): `@Transactional` — elimina i dati di business in ordine `loans → books → members → users`, poi **ricrea l'utente `admin` con password `admin`** (nuovo salt/hash, stessa logica del `DataSeeder`) nella stessa transazione → subito loggabile. La configurazione (file `data/amelilib-settings.json` / `data/amelilib-advanced.json`) è **fuori** dal database di business e non viene toccata.
-- **UI**: tab Database, contenitore separato **"Zona a rischio"** (bordo rosso): tasto rosso **Reset database** → dialog di warning (elenca cosa viene cancellato, inclusi gli utenti) + **conferma digitando "RESET"** → toast di successo. i18n it/en.
+**Design decisions (proposed in S42)**:
+- `POST /api/admin/reset` (**ADMIN only**; 403 for the other roles, 401 without a token): `@Transactional` — deletes the business data in the order `loans → books → members → users`, then **recreates the `admin` user with the `admin` password** (new salt/hash, same logic as the `DataSeeder`) in the same transaction → immediately loggable. The configuration (files `data/amelilib-settings.json` / `data/amelilib-advanced.json`) is **outside** the business database and is not touched.
+- **UI**: Database tab, separate **"Zona a rischio"** (Danger zone) container (red border): red **Reset database** button → warning dialog (lists what is deleted, including users) + **confirmation by typing "RESET"** → success toast. it/en i18n.
 
-- [x] **TAM11.1** (backend): `POST /api/admin/reset` + `@Operation` springdoc + README (403 Operator documentato) ✅ S55
-- [x] **TAM11.2** (frontend): zona a rischio nella tab Database, dialog con digitazione di "RESET", toast; i18n it/en ✅ S55
-- [x] **TAM11.3**: test (reset → 200 + tabelle business vuote + login `admin`/`admin` immediato; OPERATOR → 403; senza token → 401) + doc ✅ S56 (backend: `ResetApiIntegrationTest` 3 test — 200 con conteggi + tabelle business vuote + unico utente `admin` + token pre-reset invalidi + login `admin`/`admin` immediato, OPERATOR → 403, senza token → 401; frontend: `SettingsPage.test.tsx` +3 — zona a rischio, doppia conferma (pulsante disabilitato finché non digiti "RESET"), 200 → toast + dialog chiuso, errore → toast + dialog aperto)
+- [x] **TAM11.1** (backend): `POST /api/admin/reset` + springdoc `@Operation` + README (403 Operator documented) ✅ S55
+- [x] **TAM11.2** (frontend): danger zone in the Database tab, dialog with "RESET" typing, toast; it/en i18n ✅ S55
+- [x] **TAM11.3**: tests (reset → 200 + empty business tables + immediate `admin`/`admin` login; OPERATOR → 403; without a token → 401) + docs ✅ S56 (backend: `ResetApiIntegrationTest` 3 tests — 200 with counts + empty business tables + the only user `admin` + pre-reset tokens invalid + immediate `admin`/`admin` login, OPERATOR → 403, without a token → 401; frontend: `SettingsPage.test.tsx` +3 — danger zone, double confirmation (button disabled until "RESET" is typed), 200 → toast + dialog closed, error → toast + dialog open)
 
-**Criteri di accettazione**
-- [x] Dopo il reset: nessun libro/iscritto/prestito/utente residuo; login `admin`/`admin` funziona subito (S56: `resetDaAdmin_200ETableBusinessVuoteEAdminSubitoLoggabile` — totalElements 0 su books/members/loans, unico utente `admin`, token pre-reset → 401, login immediato OK; utenti eliminati non si autenticano)
-- [x] L'azione richiede doppia conferma (dialog + digitazione) e solo l'ADMIN può vederla e avviarla (S56: frontend — pulsante conferma disabilitato finché non digiti "RESET", solo nella tab Database raggiungibile dagli ADMIN (guard `RequireAdmin` + 403 testati in S32/S34); backend — OPERATOR → 403, senza token → 401)
-- [x] `mvn verify` + `npm test` + build verdi (S56: `mvn verify` **300 test** gate JaCoCo OK, `npm test` **133/133**, build verde)
+**Acceptance criteria**
+- [x] After the reset: no book/member/loan/user left; `admin`/`admin` login works immediately (S56: `resetDaAdmin_200ETableBusinessVuoteEAdminSubitoLoggabile` — totalElements 0 on books/members/loans, the only user `admin`, pre-reset tokens → 401, immediate login OK; deleted users cannot authenticate)
+- [x] The action requires double confirmation (dialog + typing) and only the ADMIN can see it and start it (S56: frontend — confirmation button disabled until "RESET" is typed, only in the Database tab reachable by ADMINs (`RequireAdmin` guard + 403 tested in S32/S34); backend — OPERATOR → 403, without a token → 401)
+- [x] `mvn verify` + `npm test` + green build (S56: `mvn verify` **300 tests** JaCoCo gate OK, `npm test` **133/133**, green build)
 
-> **Milestone AM11: CHIUSA** (S56, 2026-11-19: TAM11.3 — `ResetApiIntegrationTest` (3 test: 200 + conteggi + tabelle business vuote + unico utente `admin` subito loggabile + token pre-reset invalidati, OPERATOR → 403, senza token → 401) + test UI della zona a rischio (doppia conferma con digitazione "RESET", 200 → toast + dialog chiuso, errore → toast + dialog aperto). **Fase v2.1: tutti i task AM6–AM12 completati → release `v2.1.0` (S57: pom `2.1.0`, Dockerfile/compose allineati, tag `v2.1.0` su `develop`).**
+> **Milestone AM11: CLOSED** (S56, 2026-11-19: TAM11.3 — `ResetApiIntegrationTest` (3 tests: 200 + counts + empty business tables + the only user `admin` immediately loggable + pre-reset tokens invalidated, OPERATOR → 403, without a token → 401) + danger zone UI tests (double confirmation with "RESET" typing, 200 → toast + dialog closed, error → toast + dialog open). **v2.1 phase: all AM6–AM12 tasks completed → release `v2.1.0` (S57: pom `2.1.0`, aligned Dockerfile/compose, tag `v2.1.0` on `develop`).**
 
-**Dipendenze**: AM5 (per ultima, a sistema stabile). **Stima**: 1 sessione.
+**Dependencies**: AM5 (last, once the system is stable). **Estimate**: 1 session.
 
-### AM12 — Separatore CSV configurabile (impostazioni avanzate)
+### AM12 — Configurable CSV delimiter (advanced settings)
 
-**Obiettivo**: il carattere separatore di colonne dell'export/import CSV (oggi virgola hardcodata in `CsvService`) diventa configurabile dalle impostazioni avanzate, così da importare/esportare CSV con un separatore diverso (es. `;`, comune in Excel e nelle localizzazioni).
+**Goal**: the column delimiter character of the CSV export/import (today a hardcoded comma in `CsvService`) becomes configurable from the advanced settings, so that CSVs can be imported/exported with a different delimiter (e.g. `;`, common in Excel and localizations).
 
-**Decisioni di design (da validare in apertura di milestone)**:
-- Nuovo campo `csvDelimiter` in `GET/PUT /api/admin/advanced`: carattere singolo, esclusi `"` e spazi/a capo (il quoting RFC-4180 resta basato su `"`); default `,` (backward-compatibile: senza il campo l'export non cambia).
-- `CsvService` usa il separatore dalle avanzate sia per l'**export** (writer) sia per l'**import** (parser) → il round-trip export→import resta sempre coerente dentro la stessa app.
-- Nessun cambio di `Content-Type`, BOM, nomi di allegato o regole di validazione dell'import; le colonne restano canoniche.
-- UI (tab Avanzate, solo Admin): campo separatore CSV (input carattere singolo o select `,`/`;`/tab); i18n it/en; tipi rigenerati da `/v3/api-docs`.
-- PUT: `csvDelimiter` opzionale (assente → invariato, stesso pattern di `active`/campi utente).
+**Design decisions (to be validated at the start of the milestone)**:
+- New `csvDelimiter` field in `GET/PUT /api/admin/advanced`: single character, excluding `"` and spaces/newlines (RFC-4180 quoting stays based on `"`); default `,` (backward-compatible: without the field the export does not change).
+- `CsvService` uses the delimiter from the advanced settings for both the **export** (writer) and the **import** (parser) → the export→import round-trip always stays coherent within the same app.
+- No change to `Content-Type`, BOM, attachment names or the import validation rules; the columns stay canonical.
+- UI (Advanced tab, Admin only): CSV delimiter field (single-character input or select of `,`/`;`/tab); it/en i18n; types regenerated from `/v3/api-docs`.
+- PUT: `csvDelimiter` optional (absent → unchanged, same pattern as `active`/user fields).
 
-- [x] **TAM12.1** (backend): `csvDelimiter` in `AdvancedSettings` (default `,`) + validazione (1 carattere, ≠ `"`/whitespace); `CsvService` export/import usano il valore delle avanzate; `@Operation` springdoc + README ✅ S53
-- [x] **TAM12.2** (frontend): tab Avanzate — campo separatore CSV (select virgola/punto e virgola + validazione client carattere singolo), i18n it/en, tipi rigenerati ✅ S53
-- [x] **TAM12.3**: test (backend: PUT avanzate con `;` → 200, export con `;`, import di file `;` funzionante, delimitatore invalido → 400, default `,` quando assente; frontend: campo nella tab Avanzate) + doc ✅ S53
+- [x] **TAM12.1** (backend): `csvDelimiter` in `AdvancedSettings` (default `,`) + validation (1 character, ≠ `"`/whitespace); `CsvService` export/import use the value from the advanced settings; springdoc `@Operation` + README ✅ S53
+- [x] **TAM12.2** (frontend): Advanced tab — CSV delimiter field (comma/semicolon select + client-side single-character validation), it/en i18n, types regenerated ✅ S53
+- [x] **TAM12.3**: tests (backend: PUT advanced settings with `;` → 200, export with `;`, import of a `;` file working, invalid delimiter → 400, default `,` when absent; frontend: field in the Advanced tab) + docs ✅ S53
 
-**Criteri di accettazione**
-- [x] `PUT /api/admin/advanced` con `csvDelimiter` valida (e con o senza `loanDays`) → 200; separatore invalido → 400 (S53: test di integrazione `adminSalvaCsvDelimiter_200EExportImportLoUsano` + `adminSalvaCsvDelimiterNonValido_400`)
-- [x] Con `csvDelimiter=";"`: gli export CSV usano `;` e l'import di un file `;` funziona (atomico, stesse regole); senza campo il formato resta virgola (esportazioni esistenti invariate) (S53: round-trip export→import con `;` nei test unit)
-- [x] `mvn verify` + `npm test` + build verdi (S53: `mvn verify` **297 test** gate JaCoCo OK, `npm test` **130/130**, build verde)
+**Acceptance criteria**
+- [x] `PUT /api/admin/advanced` with a valid `csvDelimiter` (and with or without `loanDays`) → 200; invalid delimiter → 400 (S53: integration tests `adminSalvaCsvDelimiter_200EExportImportLoUsano` + `adminSalvaCsvDelimiterNonValido_400`)
+- [x] With `csvDelimiter=";"`: the CSV exports use `;` and importing a `;` file works (atomic, same rules); without the field the format stays comma (existing exports unchanged) (S53: export→import round-trip with `;` in the unit tests)
+- [x] `mvn verify` + `npm test` + green build (S53: `mvn verify` **297 tests** JaCoCo gate OK, `npm test` **130/130**, green build)
 
-**Dipendenze**: AM10. **Stima**: 1 sessione.
+**Dependencies**: AM10. **Estimate**: 1 session.
 
-> **Milestone AM12: CHIUSA** (S53, 2026-11-18: `csvDelimiter` in `GET/PUT /api/admin/advanced` (default `,`; carattere singolo ≠ `"`/whitespace, 400 se invalido; assente nel PUT → invariato), nuova interfaccia `CsvConfigProvider` (stesso pattern di `LoanPeriodProvider`) implementata da `AdvancedSettingsService`; `CsvService` writer+parser usano il separatore configurato (round-trip export→import coerente); frontend: select virgola/punto e virgola nella tab Avanzate (il tab è escluso: il server rifiuta i whitespace), i18n it/en, tipi rigenerati da spec live; `mvn verify` verde — **297 test** (gate JaCoCo OK), `npm test` **130/130** + build verde).
+> **Milestone AM12: CLOSED** (S53, 2026-11-18: `csvDelimiter` in `GET/PUT /api/admin/advanced` (default `,`; single character ≠ `"`/whitespace, 400 if invalid; absent in the PUT → unchanged), new `CsvConfigProvider` interface (same pattern as `LoanPeriodProvider`) implemented by `AdvancedSettingsService`; `CsvService` writer+parser use the configured delimiter (coherent export→import round-trip); frontend: comma/semicolon select in the Advanced tab (tab is excluded: the server rejects whitespace), it/en i18n, types regenerated from the live spec; `mvn verify` green — **297 tests** (JaCoCo gate OK), `npm test` **130/130** + green build).
 
-> **Totale fase v2.1: ~9 sessioni (AM6 1 + AM7 2 + AM8 1 + AM9 1 + AM10 2 + AM11 1 + AM12 1), dopo la chiusura di AM5 (tag `v2.0.0`) → chiusura con il tag proposto `v2.1.0`.**
+> **v2.1 phase total: ~9 sessions (AM6 1 + AM7 2 + AM8 1 + AM9 1 + AM10 2 + AM11 1 + AM12 1), after the closure of AM5 (tag `v2.0.0`) → closure with the proposed `v2.1.0` tag.**
 
-### FE11 — i18n: nuove lingue (fuori roadmap, richiesta in S59)
+### FE11 — i18n: new languages (outside the roadmap, requested in S59)
 
-**Obiettivo**: estendere l'i18n dell'interfaccia da IT/EN a **8 lingue**: francese, spagnolo, tedesco, cinese, giapponese, arabo.
+**Goal**: extend the interface i18n from IT/EN to **8 languages**: French, Spanish, German, Chinese, Japanese, Arabic.
 
-**Decisioni di design (S59)**:
-- Un dizionario JSON per lingua in `frontend/src/i18n/` (`fr.json`/`es.json`/`de.json`/`zh.json`/`ja.json`/`ar.json`), stesse 391 chiavi di `it.json` (dizionario di riferimento); completezza garantita dal tipo `Record<Lang, Record<MessageKey, string>>` (la build tsc fallisce se manca una chiave).
-- `Lang` a 8 valori e `LANGS` a 8 voci in `index.tsx` con esonimi nativi (Italiano/English/Français/Español/Deutsch/中文/日本語/العربية); `getStoredLang` valida il valore persistito in `lib-lang` contro `LANGS`.
-- `fmtDate` locale-aware per tutte le lingue (`LOCALES`: `it-IT`, `en-GB`, `fr-FR`, `es-ES`, `de-DE`, `zh-CN`, `ja-JP`, `ar-u-nu-latn` — l'arabo usa la numerazione latina per coerenza con le altre lingue UI).
-- Nessun cambio API; il selettore in topbar è invariato nel codice (si amplia da solo con `LANGS`). **Il layout RTL per l'arabo non è implementato** (follow-up opzionale).
+**Design decisions (S59)**:
+- One JSON dictionary per language in `frontend/src/i18n/` (`fr.json`/`es.json`/`de.json`/`zh.json`/`ja.json`/`ar.json`), the same 391 keys as `it.json` (reference dictionary); completeness guaranteed by the `Record<Lang, Record<MessageKey, string>>` type (the tsc build fails if a key is missing).
+- `Lang` with 8 values and `LANGS` with 8 entries in `index.tsx` with native endonyms (Italiano/English/Français/Español/Deutsch/中文/日本語/العربية); `getStoredLang` validates the value persisted in `lib-lang` against `LANGS`.
+- `fmtDate` locale-aware for all languages (`LOCALES`: `it-IT`, `en-GB`, `fr-FR`, `es-ES`, `de-DE`, `zh-CN`, `ja-JP`, `ar-u-nu-latn` — Arabic uses Latin numerals for consistency with the other UI languages).
+- No API change; the topbar selector is unchanged in code (it expands on its own with `LANGS`). **The RTL layout for Arabic is not implemented** (optional follow-up).
 
-- [x] **TFE11.1**: 6 nuovi dizionari (391 chiavi ciascuno, allineati su `it.json`) ✅ S59
-- [x] **TFE11.2**: `index.tsx` (`Lang`, `LANGS`, `DICTS`, `getStoredLang`), `format.ts` (map `LOCALES`), `SettingsPage.tsx` (prop `lang: Lang`) ✅ S59
-- [x] **TFE11.3**: test (selettore fr/de, persistenza `ja`, `getStoredLang` valore invalido, `translate` in 8 lingue, locale date fr/es/de/zh/ja/ar) + doc README/AGENTS/PROGRESS ✅ S59
+- [x] **TFE11.1**: 6 new dictionaries (391 keys each, aligned on `it.json`) ✅ S59
+- [x] **TFE11.2**: `index.tsx` (`Lang`, `LANGS`, `DICTS`, `getStoredLang`), `format.ts` (`LOCALES` map), `SettingsPage.tsx` (`lang: Lang` prop) ✅ S59
+- [x] **TFE11.3**: tests (fr/de selector, `ja` persistence, `getStoredLang` with an invalid value, `translate` in 8 languages, fr/es/de/zh/ja/ar date locales) + README/AGENTS/PROGRESS docs ✅ S59
 
-**Criteri di accettazione**
-- [x] UI disponibile in tutte le 8 lingue con selettore e persistenza funzionanti; `npm test` **137/137** verdi + `npm run build` verde (S59)
+**Acceptance criteria**
+- [x] UI available in all 8 languages with working selector and persistence; `npm test` **137/137** green + `npm run build` green (S59)
 
-> **Milestone FE11: CHIUSA** (S59, 2026-11-19: 8 lingue UI (IT/EN/FR/ES/DE/中文/日本語/العربية) — 6 dizionari nuovi (391 chiavi ciascuno), `Lang`/`LANGS`/`getStoredLang` aggiornati, `fmtDate` locale-aware per tutte le lingue (arabo con numerazione latina); `npm test` **137/137** + build verdi; nessun cambio API; branch `features/implementazione_fe11`). **Nota**: layout RTL arabo non implementato (follow-up opzionale).
+> **Milestone FE11: CLOSED** (S59, 2026-11-19: 8 UI languages (IT/EN/FR/ES/DE/中文/日本語/العربية) — 6 new dictionaries (391 keys each), `Lang`/`LANGS`/`getStoredLang` updated, `fmtDate` locale-aware for all languages (Arabic with Latin numerals); `npm test` **137/137** + green build; no API change; branch `features/implementazione_fe11`. **Note**: Arabic RTL layout not implemented (optional follow-up).
 
-**Dipendenze**: FE10. **Stima**: 1 sessione (effettiva: 1).
+**Dependencies**: FE10. **Estimate**: 1 session (actual: 1).
 
-### FE12 — i18n: nuove lingue (fuori roadmap, richiesta in S60)
+### FE12 — i18n: new languages (outside the roadmap, requested in S60)
 
-**Obiettivo**: estendere l'i18n dell'interfaccia da 8 a **10 lingue**: russo, persiano.
+**Goal**: extend the interface i18n from 8 to **10 languages**: Russian, Persian.
 
-**Decisioni di design (S60)**:
-- Un dizionario JSON per lingua in `frontend/src/i18n/` (`ru.json`/`fa.json`), stesse 391 chiavi di `it.json` (dizionario di riferimento); completezza garantita dal tipo `Record<Lang, Record<MessageKey, string>>` (la build tsc fallisce se manca una chiave).
-- `Lang` a 10 valori e `LANGS` a 10 voci in `index.tsx` con esonimi nativi (…/Русский/فارسی); `getStoredLang` valida il valore persistito in `lib-lang` contro `LANGS`.
-- `fmtDate` locale-aware per tutte le lingue (`LOCALES` aggiunte: `ru-RU` → `gg.mm.aaaa`; `fa-IR-u-ca-gregory-nu-latn` → `aaaa/mm/gg` con calendario gregoriano — il default del locale persiano è il calendario jalali — e numerazione latina per coerenza con l'arabo).
-- Nessun cambio API; il selettore in topbar è invariato nel codice (si amplia da solo con `LANGS`). **Il layout RTL per arabo/persiano non è implementato** (follow-up opzionale).
+**Design decisions (S60)**:
+- One JSON dictionary per language in `frontend/src/i18n/` (`ru.json`/`fa.json`), the same 391 keys as `it.json` (reference dictionary); completeness guaranteed by the `Record<Lang, Record<MessageKey, string>>` type (the tsc build fails if a key is missing).
+- `Lang` with 10 values and `LANGS` with 10 entries in `index.tsx` with native endonyms (…/Русский/فارسی); `getStoredLang` validates the value persisted in `lib-lang` against `LANGS`.
+- `fmtDate` locale-aware for all languages (`LOCALES` added: `ru-RU` → `gg.mm.aaaa`; `fa-IR-u-ca-gregory-nu-latn` → `aaaa/mm/gg` with the Gregorian calendar — the Persian locale default is the Jalali calendar — and Latin numerals for consistency with Arabic).
+- No API change; the topbar selector is unchanged in code (it expands on its own with `LANGS`). **The RTL layout for Arabic/Persian is not implemented** (optional follow-up).
 
-- [x] **TFE12.1**: 2 nuovi dizionari `ru.json`/`fa.json` (391 chiavi ciascuno, allineati su `it.json`) ✅ S60
-- [x] **TFE12.2**: `index.tsx` (`Lang`, `LANGS`, `DICTS`, `getStoredLang`), `format.ts` (map `LOCALES`) ✅ S60
-- [x] **TFE12.3**: test (selettore `ru`, persistenza `fa`, `getStoredLang` valore `ru`, `translate` in 10 lingue, locale date `ru`/`fa`) + doc README/AGENTS/PROGRESS ✅ S60
+- [x] **TFE12.1**: 2 new dictionaries `ru.json`/`fa.json` (391 keys each, aligned on `it.json`) ✅ S60
+- [x] **TFE12.2**: `index.tsx` (`Lang`, `LANGS`, `DICTS`, `getStoredLang`), `format.ts` (`LOCALES` map) ✅ S60
+- [x] **TFE12.3**: tests (`ru` selector, `fa` persistence, `getStoredLang` with the `ru` value, `translate` in 10 languages, `ru`/`fa` date locales) + README/AGENTS/PROGRESS docs ✅ S60
 
-**Criteri di accettazione**
-- [x] UI disponibile in tutte le 10 lingue con selettore e persistenza funzionanti; `npm test` **139/139** verdi + `npm run build` verde (S60)
+**Acceptance criteria**
+- [x] UI available in all 10 languages with working selector and persistence; `npm test` **139/139** green + `npm run build` green (S60)
 
-> **Milestone FE12: CHIUSA** (S60, 2026-11-19: 10 lingue UI (IT/EN/FR/ES/DE/中文/日本語/العربية/Русский/فارسی) — 2 dizionari nuovi (391 chiavi ciascuno), `Lang`/`LANGS`/`getStoredLang` aggiornati, `fmtDate` locale-aware (russo `gg.mm.aaaa`, persiano calendario gregoriano + numerazione latina `aaaa/mm/gg`); `npm test` **139/139** + build verdi; nessun cambio API; branch `features/implementazione_fe12`). **Nota**: layout RTL arabo/persiano non implementato (follow-up opzionale).
+> **Milestone FE12: CLOSED** (S60, 2026-11-19: 10 UI languages (IT/EN/FR/ES/DE/中文/日本語/العربية/Русский/فارسی) — 2 new dictionaries (391 keys each), `Lang`/`LANGS`/`getStoredLang` updated, `fmtDate` locale-aware (Russian `gg.mm.aaaa`, Persian Gregorian calendar + Latin numerals `aaaa/mm/gg`); `npm test` **139/139** + green build; no API change; branch `features/implementazione_fe12`. **Note**: Arabic/Persian RTL layout not implemented (optional follow-up).
 
-**Dipendenze**: FE11. **Stima**: 1 sessione (effettiva: 1).
+**Dependencies**: FE11. **Estimate**: 1 session (actual: 1).
 
-### AM13 — Identità dell'app: nome, slogan e logo configurabili (fuori roadmap, richiesta in S61)
+### AM13 — App identity: configurable name, slogan and logo (outside the roadmap, requested in S61)
 
-**Obiettivo**: dopo il login la sidebar mostra sotto il logo un **nome** e una **slogan** dell'app, configurabili in Impostazioni → Avanzate (default `Amelielib` / `la libreria di amelie`), e dà la possibilità di **cambiare il logo con una PNG**. Il nome `spring-controller` residuo nel `frontend/package.json` viene rinominato in `amelilib-frontend`.
+**Goal**: after login the sidebar shows the app **name** and **slogan** under the logo, configurable in Settings → Advanced (defaults `Amelielib` / `la libreria di amelie`), and allows **changing the logo with a PNG**. The residual `spring-controller` name in `frontend/package.json` is renamed to `amelilib-frontend`.
 
-**Decisioni di design (S61)**:
-- I brand restano nelle impostazioni avanzate (`data/amelilib-advanced.json`, fuori dal DB di business): `appName`/`appTagline` (assenti nel PUT → invariati; validati dal service: non vuoti, max 100/200 caratteri) e `logo` (data URL **PNG** solo, max 256 KB dopo il decoding — stesso limite dell'avatar AV1).
-- **`GET /api/brand`** (tutti i ruoli autenticati, NON `/api/admin/**`) restituisce `{name, tagline, logo}` con i default applicati server-side: la sidebar lo usa dopo il login (l'endpoint richiede autenticazione, quindi la schermata di login resta con l'identità i18n di sempre).
-- **`DELETE /api/admin/advanced/logo`** (solo ADMIN) rimuove il logo (204 idempotente, come `DELETE /api/auth/avatar`); gli altri campi restano invariati.
-- Frontend: `useBrand()` (query `['brand']`) nella sidebar (logo `<img>` se configurato, altrimenti icona predefinita; nome/slogan con fallback `Amelielib`/`la libreria di amelie` durante il caricamento); tab Avanzate: campi Nome app/Slogan + upload PNG (validazione client PNG + 256 KB) + tasto Rimuovi logo; `useSaveAdvanced`/`useRemoveLogo` invalidano anche la query `['brand']`. Le chiavi i18n `common.brand`/`common.brandTagline` sono rimosse (sostituite dai dati dinamici); +9 chiavi `settings.adv.*` per le 10 lingue (398 chiavi/dizionario).
+**Design decisions (S61)**:
+- The brand stays in the advanced settings (`data/amelilib-advanced.json`, outside the business DB): `appName`/`appTagline` (absent in the PUT → unchanged; validated by the service: not empty, max 100/200 characters) and `logo` (data URL, **PNG** only, max 256 KB after decoding — same limit as the AV1 avatar).
+- **`GET /api/brand`** (all authenticated roles, NOT `/api/admin/**`) returns `{name, tagline, logo}` with the defaults applied server-side: the sidebar uses it after login (the endpoint requires authentication, so the login screen stays with the usual i18n identity).
+- **`DELETE /api/admin/advanced/logo`** (ADMIN only) removes the logo (idempotent 204, like `DELETE /api/auth/avatar`); the other fields remain unchanged.
+- Frontend: `useBrand()` (query `['brand']`) in the sidebar (logo `<img>` if configured, otherwise the default icon; name/slogan with the `Amelielib`/`la libreria di amelie` fallback during loading); Advanced tab: app name/tagline fields + PNG upload (client-side PNG + 256 KB validation) + Remove logo button; `useSaveAdvanced`/`useRemoveLogo` also invalidate the `['brand']` query. The `common.brand`/`common.brandTagline` i18n keys are removed (replaced by the dynamic data); +9 `settings.adv.*` keys for the 10 languages (398 keys/dictionary).
 
-- [x] **TAM13.1**: backend — `AdvancedSettingsService` (`appName`/`appTagline`/`logo`/`removeLogo`/`brand()`, default `Amelielib`/`la libreria di amelie`, `MAX_LOGO_BYTES` 256 KB, `isValidLogo`), DTO `AdvancedSettingsRequest`/`Response` + `BrandResponse`, `BrandController` (`GET /api/brand`), `AdvancedController` (`DELETE /api/admin/advanced/logo`), spec springdoc aggiornata ✅ S61
-- [x] **TAM13.2**: test — `AdvancedSettingsServiceTest` (+7: brand default, round-trip, preservazione, validazioni nome/slogan/logo, removeLogo) + `BrandApiIntegrationTest` (+4: 401 senza token, 200 default, 200 per OPERATOR, rimozione logo idempotente) + `AdvancedApiIntegrationTest` (+1: logo non valido 400; assert brand nei default) ✅ S61
-- [x] **TAM13.3**: frontend — sidebar brand dinamico, `use-brand.ts`/`useRemoveLogo`, tab Avanzate (nome/slogan/logo PNG + rimozione), i18n 10 lingue, `frontend/package.json` → `amelilib-frontend`, tipi rigenerati da `/v3/api-docs` (istanza temporanea :8090 in-memory), test (+7: sidebar brand ×2, Avanzate ×5) + doc README/AGENTS/MILESTONES/PROGRESS ✅ S61
+- [x] **TAM13.1**: backend — `AdvancedSettingsService` (`appName`/`appTagline`/`logo`/`removeLogo`/`brand()`, defaults `Amelielib`/`la libreria di amelie`, `MAX_LOGO_BYTES` 256 KB, `isValidLogo`), `AdvancedSettingsRequest`/`Response` DTOs + `BrandResponse`, `BrandController` (`GET /api/brand`), `AdvancedController` (`DELETE /api/admin/advanced/logo`), springdoc spec updated ✅ S61
+- [x] **TAM13.2**: tests — `AdvancedSettingsServiceTest` (+7: brand defaults, round-trip, preservation, name/slogan/logo validations, removeLogo) + `BrandApiIntegrationTest` (+4: 401 without a token, 200 defaults, 200 for OPERATOR, idempotent logo removal) + `AdvancedApiIntegrationTest` (+1: invalid logo 400; brand assertions in the defaults) ✅ S61
+- [x] **TAM13.3**: frontend — dynamic sidebar brand, `use-brand.ts`/`useRemoveLogo`, Advanced tab (name/slogan/PNG logo + removal), 10-language i18n, `frontend/package.json` → `amelilib-frontend`, types regenerated from `/v3/api-docs` (temporary in-memory instance :8090), tests (+7: sidebar brand ×2, Advanced ×5) + README/AGENTS/MILESTONES/PROGRESS docs ✅ S61
 
-**Criteri di accettazione**
-- [x] Sidebar mostra `Amelielib` / `la libreria di amelie` di default e riflette nome/slogan/logo salvati in Impostazioni → Avanzate (tutti i ruoli); upload PNG max 256 KB con rimozione; logo non PNG/oversize → 400; `mvn verify` **315 test** verdi (gate JaCoCo OK), `npm test` **146/146** + build verdi (S61)
+**Acceptance criteria**
+- [x] Sidebar shows `Amelielib` / `la libreria di amelie` by default and reflects the name/slogan/logo saved in Settings → Advanced (all roles); PNG upload max 256 KB with removal; non-PNG/oversize logo → 400; `mvn verify` **315 green tests** (JaCoCo gate OK), `npm test` **146/146** + green build (S61)
 
-> **Milestone AM13: CHIUSA** (S61, 2026-11-20: `appName`/`appTagline`/`logo` in `GET/PUT /api/admin/advanced` (default `Amelielib` / `la libreria di amelie`; logo data URL PNG max 256 KB), `DELETE /api/admin/advanced/logo`, `GET /api/brand` (tutti i ruoli autenticati); sidebar con logo/nome/slogan dinamici, tab Avanzate con nome/slogan + upload/rimozione logo PNG, i18n 10 lingue (398 chiavi/dizionario), `name` in `frontend/package.json` → `amelilib-frontend`; `mvn verify` **315 test** verdi + `npm test` **146/146** + build verdi; branch `features/implementazione_am13`).
+> **Milestone AM13: CLOSED** (S61, 2026-11-20: `appName`/`appTagline`/`logo` in `GET/PUT /api/admin/advanced` (defaults `Amelielib` / `la libreria di amelie`; logo data URL PNG max 256 KB), `DELETE /api/admin/advanced/logo`, `GET /api/brand` (all authenticated roles); sidebar with dynamic logo/name/slogan, Advanced tab with name/slogan + PNG logo upload/removal, 10-language i18n (398 keys/dictionary), `name` in `frontend/package.json` → `amelilib-frontend`; `mvn verify` **315 green tests** + `npm test` **146/146** + green build; branch `features/implementazione_am13`).
 
-**Dipendenze**: AM4 (impostazioni avanzate), AV1 (pattern data URL). **Stima**: 1 sessione (effettiva: 1).
-
----
-
-### AM14 — Identità dell'app nella schermata di login (fuori roadmap, richiesta in S62)
-
-**Obiettivo**: il logo personalizzato e il nome dell'app configurati in Impostazioni → Avanzate (AM13) sono visibili anche nella **schermata di login**, prima di entrare nell'app.
-
-**Decisioni di design (S62)**:
-- **`GET /api/brand` diventa pubblico** (nessun token): il brand non contiene dati sensibili (nome/slogan/logo dell'app, già esposti nella sidebar) e la schermata di login li mostra prima dell'autenticazione. Whitelist `AuthFilter`: `/api/auth/login` + `/api/brand`.
-- Frontend: `LoginPage` usa l'hook esistente `useBrand()` (il wrapper `api()` allega `Authorization` solo se c'è una sessione): logo personalizzato come `<img>` (altrimenti icona predefinita) e titolo `brand.name` con fallback `t('login.title')` durante il caricamento/in caso di errore; il sottotitolo resta la stringa i18n "Accedi per continuare".
-- Nessun nuovo endpoint né cambio di schema: cambia solo la description di `GET /api/brand` nella spec springdoc (tipi frontend rigenerati).
-
-- [x] **TAM14.1**: backend — `AuthFilter` (whitelist `/api/brand`), `BrandController` javadoc/description springdoc aggiornati ✅ S62
-- [x] **TAM14.2**: test — `BrandApiIntegrationTest` (il test 401 senza token sostituito da `brandSenzaToken_200Pubblico`) ✅ S62
-- [x] **TAM14.3**: frontend — `LoginPage` con logo/nome dinamici, test (+2: logo custom, fallback icona di default) + doc README/AGENTS/MILESTONES/PROGRESS ✅ S62
-
-**Criteri di accettazione**
-- [x] Logo personalizzato (Impostazioni → Avanzate) e nome configurati visibili nella schermata di login prima dell'ingresso; `mvn test` **315 test** verdi, `npm test` **148/148** + build verdi (S62)
-
-> **Milestone AM14: CHIUSA** (S62, 2026-11-20: `GET /api/brand` pubblico (nessun token) — la schermata di login mostra il logo personalizzato (o icona di default) e il nome dell'app configurato; backend **315 test** + frontend **148 test** verdi, build verdi; branch `features/implementazione_am14`).
-
-**Dipendenze**: AM13 (identità dell'app). **Stima**: 1 sessione (effettiva: 1).
+**Dependencies**: AM4 (advanced settings), AV1 (data URL pattern). **Estimate**: 1 session (actual: 1).
 
 ---
 
-### UX1 — Ottimizzazioni UX: tab Avanzate + voce ESCI in sidebar (fuori roadmap, richiesta in S63)
+### AM14 — App identity on the login screen (outside the roadmap, requested in S62)
 
-**Obiettivo**: migliorare l'usabilità della SPA — (1) riorganizzare il form Impostazioni → Avanzate in sezioni container con il tasto Salva in basso, (2) trasformare il pulsante **Esci** del footer sidebar in una voce di menù con icona sotto la voce Impostazioni.
+**Goal**: the custom logo and the app name configured in Settings → Advanced (AM13) are also visible on the **login screen**, before entering the app.
 
-**Decisioni di design (S63)**:
-- **Tab Avanzate**: due sezioni in container — **Prestiti e CSV** (durata predefinita del prestito + separatore colonne CSV) e **Identità dell'app** (nome, slogan, logo) — con un solo tasto **Salva** in fondo alla pagina che valida e invia tutti i campi (prima il tasto stava a metà form, davanti ai campi di identità che però il PUT già includeva).
-- **ESCI**: `<button>` nella zona utente della sidebar (sotto Impostazioni, stesso stile delle voci secondarie: icona log-out + etichetta; solo icona sotto `side` non estesa), rimosso dal footer che resta con avatar/username/ruolo. Non entra in `NAV_ITEMS`/`MobileNav`: è un'azione, non una rotta.
-- i18n: 2 chiavi nuove `settings.adv.section.loansCsv`/`settings.adv.section.identity` in tutte le 10 lingue (400 chiavi/dizionario); l'etichetta ESCI riusa la chiave esistente `common.logout`.
-- Nessun cambio API.
+**Design decisions (S62)**:
+- **`GET /api/brand` becomes public** (no token): the brand contains no sensitive data (app name/slogan/logo, already exposed in the sidebar) and the login screen shows it before authentication. `AuthFilter` whitelist: `/api/auth/login` + `/api/brand`.
+- Frontend: `LoginPage` uses the existing `useBrand()` hook (the `api()` wrapper attaches `Authorization` only if there is a session): the custom logo as an `<img>` (otherwise the default icon) and the `brand.name` title with the `t('login.title')` fallback during loading/on error; the subtitle stays the i18n string "Accedi per continuare" (Log in to continue).
+- No new endpoint and no schema change: only the description of `GET /api/brand` changes in the springdoc spec (frontend types regenerated).
 
-- [x] **TUX1.1**: frontend — `SettingsPage.tsx` `AdvancedTab` in 2 sezioni container + Salva unico in basso, i18n ×10 ✅ S63
-- [x] **TUX1.2**: frontend — `IconLogout` in `icons.tsx` + `LogoutRow` in `sidebar.tsx` sotto Impostazioni, pulsante rimosso dal footer ✅ S63
-- [x] **TUX1.3**: test + doc — +3 test frontend (sezioni Avanzate; ESCI renderizzato nella zona utente; click → `POST /api/auth/logout`), README/AGENTS/MILESTONES/PROGRESS allineati ✅ S63
+- [x] **TAM14.1**: backend — `AuthFilter` (`/api/brand` whitelist), `BrandController` javadoc/springdoc description updated ✅ S62
+- [x] **TAM14.2**: tests — `BrandApiIntegrationTest` (the 401 without a token test replaced by `brandSenzaToken_200Pubblico`) ✅ S62
+- [x] **TAM14.3**: frontend — `LoginPage` with dynamic logo/name, tests (+2: custom logo, default icon fallback) + README/AGENTS/MILESTONES/PROGRESS docs ✅ S62
 
-**Criteri di accettazione**
-- [x] Form Avanzate organizzato in sezioni con Salva in basso; ESCI voce di menù con icona sotto Impostazioni; `npm test` **151/151** + build verdi (S63)
+**Acceptance criteria**
+- [x] Custom logo (Settings → Advanced) and the configured name visible on the login screen before entering; `mvn test` **315 green tests**, `npm test` **148/148** + green build (S62)
 
-> **Milestone UX1: CHIUSA** (S63, 2026-11-20: lavoro frontend-only, nessun cambio API; frontend **151 test** verdi, build verde; branch `features/implementazione_ux1`).
+> **Milestone AM14: CLOSED** (S62, 2026-11-20: `GET /api/brand` public (no token) — the login screen shows the custom logo (or the default icon) and the configured app name; backend **315 tests** + frontend **148 tests** green, green build; branch `features/implementazione_am14`).
 
-**Dipendenze**: nessuna. **Stima**: 1 sessione (effettiva: 1).
-
----
-
-### UX1b — Menu utente in topbar: logout mobile (fuori roadmap, richiesta in S64)
-
-**Obiettivo**: dare un punto di accesso al **logout nella versione mobile/compatta** — sotto i 861px il footer della sidebar (dove UX1 ha messo la voce Esci) non è visibile e il bottom bar contiene solo rotte.
-
-**Decisioni di design (S64)**:
-- **Menu utente dall'avatar in topbar** (opzione scelta dall'utente tra topbar/bottom bar/profilo): avatar `h-8 w-8` (componente `Avatar` AV1) come trigger, visibile solo sotto la sidebar estesa (`side:hidden` — sopra gli 861px il footer sidebar mostra già utente + Esci, nessuna duplicazione).
-- Il menu (`Popover`) mostra username/ruolo (come il footer) + righe **Profilo**, **Impostazioni** (solo ADMIN) ed **Esci** (separata da una riga, stesso stile delle voci secondarie sidebar).
-- `popover.tsx`: nuova prop `direction: 'up' | 'down'` — default `'up'` (comportamento AM8 invariato); `'down'` per i trigger in alto, dove l'apertura verso l'alto uscirebbe dal viewport.
-- Nessuna chiave i18n nuova: riusate `nav.profile`, `nav.settings`, `common.logout`, `common.menu`.
-
-- [x] **TUX1b.1**: frontend — `topbar.tsx` menu utente dall'avatar (Profilo/Impostazioni/Esci) + `popover.tsx` prop `direction` ✅ S64
-- [x] **TUX1b.2**: test + doc — `topbar.test.tsx` nuovo (+3: menu ADMIN completo, OPERATOR senza Impostazioni, click Esci → `POST /api/auth/logout`), README/AGENTS/MILESTONES/PROGRESS allineati ✅ S64
-
-**Criteri di accettazione**
-- [x] Logout raggiungibile in versione mobile via menu topbar; `npm test` **154/154** + build verdi (S64)
-
-> **Milestone UX1b: CHIUSA** (S64, 2026-11-20: frontend-only, nessun cambio API; frontend **154 test** verdi, build verde; branch `features/implementazione_ux1b`).
-
-**Dipendenze**: UX1 (voce Esci in sidebar), AV1 (avatar). **Stima**: 1 sessione (effettiva: 1).
+**Dependencies**: AM13 (app identity). **Estimate**: 1 session (actual: 1).
 
 ---
 
-### UX2 — login (lingua, no hint, autore) + Guida (documentazione) + browser embedded Swagger (fuori roadmap, richiesta in S65)
+### UX1 — UX improvements: Advanced tab + ESCI entry in the sidebar (outside the roadmap, requested in S63)
 
-**Obiettivo**: cinque richieste UX (S65): (1) browser embedded nel frontend per la Swagger UI, voce da Impostazioni → Avanzate; (2) voce **Guida** nella barra vicino a Profilo/Impostazioni che mostra la documentazione in `docs/` (copiata nell'immagine Docker); (3) nome **Emanuele Paiano** come autore del progetto; (4) togliere l'indicazione "utente di default admin/admin" dalla schermata di login; (5) dropdown della lingua anche in login.
+**Goal**: improve SPA usability — (1) reorganize the Settings → Advanced form into container sections with the Salva (Save) button at the bottom, (2) turn the **Esci** (Exit) button in the sidebar footer into a menu entry with an icon under the Impostazioni (Settings) entry.
 
-**Decisioni di design (S65)**:
-- **Guida**: `NavItem` nella zona utente della sidebar (icona `IconHelp`, `to: /guida`, visibile a tutti i ruoli) + `MenuRow` nel menu utente della topbar (mobile). Nuova `GuidePage` sulla rotta `/guida` (protetta) che inquadra la documentazione in un iframe su `/docs/index.html`. La documentazione si sposta da `docs/` (root) a **`frontend/public/docs`** — Vite la copia in `dist/`, quindi finisce impacchettata nel jar e nell'immagine Docker (servita dal container su `/docs/index.html`; unica sorgente di verità).
-- **Swagger**: nuova sezione "Documentazione API" nella tab **Avanzate** di Impostazioni con pulsante toggle che apre/chiude un iframe su `/swagger-ui.html` (same origin in produzione; in dev proxy Vite `/swagger-ui` → `:8080`).
-- **Login**: rimosso il suggerimento delle credenziali di default (l'utente `admin`/`admin` resta creato dal seed API, ma non è più mostrato in schermata); aggiunto il `LanguageSelect` esistente (FE10) alla card di login + riga di firma "Progetto di Emanuele Paiano". L'autore è citato anche in `README.md` (testata), `frontend/package.json` (`author`) e `pom.xml` (`developers`).
-- i18n: +6 chiavi × 10 lingue (`nav.guide`, `settings.adv.section.docs`, `settings.adv.docsHint`, `settings.adv.docsOpen`, `settings.adv.docsClose`, `login.author`), rimossa `login.defaultHint` → **405 chiavi/dizionario**.
+**Design decisions (S63)**:
+- **Advanced tab**: two container sections — **Prestiti e CSV** (Loans and CSV) (default loan duration + CSV column delimiter) and **Identità dell'app** (App identity) (name, slogan, logo) — with a single **Salva** (Save) button at the bottom of the page that validates and submits all fields (before, the button was in the middle of the form, in front of the identity fields that the PUT already included).
+- **ESCI**: a `<button>` in the user area of the sidebar (under Impostazioni (Settings), same style as the secondary entries: log-out icon + label; icon only when `side` is not extended), removed from the footer, which keeps avatar/username/role. It is not added to `NAV_ITEMS`/`MobileNav`: it is an action, not a route.
+- i18n: 2 new keys `settings.adv.section.loansCsv`/`settings.adv.section.identity` in all 10 languages (400 keys/dictionary); the ESCI label reuses the existing `common.logout` key.
+- No API change.
 
-- [x] **TUX2.1**: frontend — login: rimosso il hint delle credenziali di default, aggiunto selettore di lingua + firma dell'autore (Emanuele Paiano); i18n ×10; autore in README/package.json/pom.xml ✅ S65
-- [x] **TUX2.2**: frontend — Guida: voce in topbar (menu utente) + zona utente sidebar, rotta `/guida` con `GuidePage` (iframe della documentazione), `docs/` → `frontend/public/docs` (pacchettata in dist → jar → immagine Docker) ✅ S65
-- [x] **TUX2.3**: frontend — browser embedded Swagger in Impostazioni → Avanzate (iframe `/swagger-ui.html`) + proxy Vite per lo sviluppo ✅ S65
-- [x] **TUX2.4**: test + doc — +4 test (`GuidePage` nuovo, sidebar, topbar, settings), README/AGENTS/MILESTONES/PROGRESS allineati ✅ S65
-- [x] **TUX2.5 (S69/UX2d)**: follow-up utente — rimosso il testo "API v1.0.0 · springdoc" dal footer della sidebar; il pulsante Swagger in Avanzate apre `/swagger-ui.html` in una **nuova scheda** (`window.open`, target `_blank`) invece dell'iframe inline (rimossi stato `swaggerOpen` e iframe; i18n: −2 chiavi `common.apiVersion`/`settings.adv.docsClose` → **409 chiavi/dizionario**) ✅ S69
+- [x] **TUX1.1**: frontend — `SettingsPage.tsx` `AdvancedTab` in 2 container sections + a single Salva (Save) at the bottom, i18n ×10 ✅ S63
+- [x] **TUX1.2**: frontend — `IconLogout` in `icons.tsx` + `LogoutRow` in `sidebar.tsx` under Impostazioni (Settings), button removed from the footer ✅ S63
+- [x] **TUX1.3**: tests + docs — +3 frontend tests (Advanced sections; ESCI rendered in the user area; click → `POST /api/auth/logout`), README/AGENTS/MILESTONES/PROGRESS aligned ✅ S63
 
-**Criteri di accettazione**
-- [x] `npm test` **158/158** + build verde; documentazione presente in `dist/docs` (e quindi nell'immagine Docker) (S65)
+**Acceptance criteria**
+- [x] Advanced form organized into sections with Salva (Save) at the bottom; ESCI menu entry with an icon under Impostazioni (Settings); `npm test` **151/151** + green build (S63)
 
-> **Milestone UX2: CHIUSA** (S65, 2026-11-21: frontend-only, nessun cambio API; frontend **158 test** verdi, build verde; branch `features/implementazione_ux2`).
+> **Milestone UX1: CLOSED** (S63, 2026-11-20: frontend-only work, no API change; frontend **151 green tests**, green build; branch `features/implementazione_ux1`).
 
-**Dipendenze**: UX1/UX1b (struttura dei menu), FE10 (i18n + `LanguageSelect`). **Stima**: 1 sessione (effettiva: 1).
+**Dependencies**: none. **Estimate**: 1 session (actual: 1).
 
 ---
 
-### UX3 — Popup informazioni iscritto/libro in Prestiti (fuori roadmap, richiesta in S67)
+### UX1b — User menu in the topbar: mobile logout (outside the roadmap, requested in S64)
 
-**Obiettivo**: nella tabella Prestiti, cliccando sul **nome di un iscritto** si apre un popup con i **contatti anagrafici e l'indirizzo** dell'iscritto; cliccando sul **titolo di un libro** si apre un popup con le **informazioni sul libro**.
+**Goal**: provide an access point to the **logout in the mobile/compact version** — below 861px the sidebar footer (where UX1 put the Esci (Exit) entry) is not visible and the bottom bar contains only routes.
 
-**Decisioni di design (S67)**:
-- **`memberId` in `LoanResponse`** (backend, campo nuovo retrocompatibile): l'enrichment dei prestiti espone già `bookTitle`/`memberName`; con `memberId` il popup può chiamare `GET /api/members/{id}` (il `bookId` c'era già per i libri). `@Operation` e README aggiornati.
-- **Lazy fetch dei dettagli**: nuovi hook `useBookDetail(id)` (`use-books.ts`) e `useMemberDetail(id)` (`use-members.ts`) — TanStack Query abilitato solo quando il popup è aperto, `staleTime` 30 s (riaprire la stessa riga non rifà il fetch).
-- **`LoansPage`**: titolo del libro e nome dell'iscritto diventano pulsanti (sottolineato tratteggiato, `aria-label` per lo screen reader) che aprono due `Dialog` con griglia etichetta/valore `DetailGrid`: libro (autore, ISBN, genere, lingua, data di pubblicazione, copie disponibili/totali, stato, posizione, descrizione) e iscritto (sezioni **Contatti**: email, telefono, stato, data di registrazione + **Indirizzo di domicilio**: via, CAP, città, provincia — fallback "Indirizzo non registrato").
-- i18n: +7 chiavi × 10 lingue (`loans.detailBookTitle`, `loans.detailMemberTitle`, `loans.detailContacts`, `loans.detailAddressTitle`, `loans.detailNoAddress`, `loans.detailBookAria`, `loans.detailMemberAria`) → **412 chiavi/dizionario**.
+**Design decisions (S64)**:
+- **User menu from the avatar in the topbar** (option chosen by the user among topbar/bottom bar/profile): the `h-8 w-8` avatar (`Avatar` component, AV1) as trigger, visible only below the extended sidebar (`side:hidden` — above 861px the sidebar footer already shows the user + Esci (Exit), no duplication).
+- The menu (`Popover`) shows username/role (like the footer) + **Profilo** (Profile), **Impostazioni** (Settings) (ADMIN only) and **Esci** (Exit) rows (separated by a line, same style as the sidebar secondary entries).
+- `popover.tsx`: new `direction: 'up' | 'down'` prop — default `'up'` (AM8 behavior unchanged); `'down'` for top triggers, where opening upward would go outside the viewport.
+- No new i18n keys: `nav.profile`, `nav.settings`, `common.logout`, `common.menu` reused.
 
-- [x] **TUX3.1**: backend — `memberId` in `LoanResponse` + enrichment + `@Operation`/README aggiornati ✅ S67
-- [x] **TUX3.2**: frontend — `useBookDetail`/`useMemberDetail` + titolo/nome cliccabili in `LoansPage` + 2 popup (informazioni libro, contatti + indirizzo iscritto) + i18n ×10 + tipi rigenerati ✅ S67
-- [x] **TUX3.3**: test + doc — +3 test `LoansPage` (popup libro, popup iscritto, fallback no indirizzo), assertion `memberId` nei test di enrichment backend, README/AGENTS/MILESTONES/PROGRESS allineati ✅ S67
+- [x] **TUX1b.1**: frontend — `topbar.tsx` user menu from the avatar (Profile/Settings/Exit) + `popover.tsx` `direction` prop ✅ S64
+- [x] **TUX1b.2**: tests + docs — new `topbar.test.tsx` (+3: complete ADMIN menu, OPERATOR without Settings, Exit click → `POST /api/auth/logout`), README/AGENTS/MILESTONES/PROGRESS aligned ✅ S64
 
-**Criteri di accettazione**
-- [x] `mvn test` **315/315** + `npm test` **161/161** + build verdi; `memberId` verificato nell'API live (S67)
+**Acceptance criteria**
+- [x] Logout reachable in the mobile version via the topbar menu; `npm test` **154/154** + green build (S64)
 
-> **Milestone UX3: CHIUSA** (S67, 2026-11-22: piccolo cambio backend (nuovo campo `memberId` in `LoanResponse`) + popup frontend; branch `features/implementazione_ux3`).
+> **Milestone UX1b: CLOSED** (S64, 2026-11-20: frontend-only, no API change; frontend **154 green tests**, green build; branch `features/implementazione_ux1b`).
 
-**Dipendenze**: AM8 (enrichment prestiti), FE10 (i18n), FE9 (auth). **Stima**: 1 sessione (effettiva: 1).
+**Dependencies**: UX1 (Esci (Exit) entry in the sidebar), AV1 (avatar). **Estimate**: 1 session (actual: 1).
 
 ---
 
-## Piano operativo
+### UX2 — Login (language, no hint, author) + Guida (Guide) + embedded Swagger browser (outside the roadmap, requested in S65)
 
-| Milestone | Defetti risolti | Stima | Gate (DoD) |
+**Goal**: five UX requests (S65): (1) an embedded browser in the frontend for the Swagger UI, entry from Settings → Advanced; (2) a **Guida** (Guide) entry in the bar next to Profile/Settings showing the documentation in `docs/` (copied into the Docker image); (3) the name **Emanuele Paiano** as the project author; (4) removing the "utente di default admin/admin" (default user admin/admin) notice from the login screen; (5) the language dropdown also on the login screen.
+
+**Design decisions (S65)**:
+- **Guida** (Guide): `NavItem` in the user area of the sidebar (`IconHelp` icon, `to: /guida`, visible to all roles) + `MenuRow` in the topbar user menu (mobile). New `GuidePage` on the `/guida` route (protected) framing the documentation in an iframe on `/docs/index.html`. The documentation moves from `docs/` (root) to **`frontend/public/docs`** — Vite copies it into `dist/`, so it ends up packaged in the jar and the Docker image (served by the container on `/docs/index.html`; single source of truth).
+- **Swagger**: new "Documentazione API" (API documentation) section in the **Avanzate** (Advanced) tab of Settings with a toggle button that opens/closes an iframe on `/swagger-ui.html` (same origin in production; Vite proxy `/swagger-ui` → `:8080` in dev).
+- **Login**: the default-credentials hint removed (the `admin`/`admin` user is still created by the API seed, but no longer shown on screen); the existing `LanguageSelect` (FE10) added to the login card + signature line "Progetto di Emanuele Paiano" (Project by Emanuele Paiano). The author is also cited in `README.md` (header), `frontend/package.json` (`author`) and `pom.xml` (`developers`).
+- i18n: +6 keys × 10 languages (`nav.guide`, `settings.adv.section.docs`, `settings.adv.docsHint`, `settings.adv.docsOpen`, `settings.adv.docsClose`, `login.author`), `login.defaultHint` removed → **405 keys/dictionary**.
+
+- [x] **TUX2.1**: frontend — login: default-credentials hint removed, language selector + author signature (Emanuele Paiano) added; i18n ×10; author in README/package.json/pom.xml ✅ S65
+- [x] **TUX2.2**: frontend — Guida (Guide): entry in the topbar (user menu) + sidebar user area, `/guida` route with `GuidePage` (documentation iframe), `docs/` → `frontend/public/docs` (packaged into dist → jar → Docker image) ✅ S65
+- [x] **TUX2.3**: frontend — embedded Swagger browser in Settings → Advanced (iframe `/swagger-ui.html`) + Vite proxy for development ✅ S65
+- [x] **TUX2.4**: tests + docs — +4 tests (new `GuidePage`, sidebar, topbar, settings), README/AGENTS/MILESTONES/PROGRESS aligned ✅ S65
+- [x] **TUX2.5 (S69/UX2d)**: user follow-up — removed the "API v1.0.0 · springdoc" text from the sidebar footer; the Swagger button in Advanced opens `/swagger-ui.html` in a **new tab** (`window.open`, target `_blank`) instead of the inline iframe (`swaggerOpen` state and iframe removed; i18n: −2 keys `common.apiVersion`/`settings.adv.docsClose` → **409 keys/dictionary**) ✅ S69
+
+**Acceptance criteria**
+- [x] `npm test` **158/158** + green build; documentation present in `dist/docs` (and therefore in the Docker image) (S65)
+
+> **Milestone UX2: CLOSED** (S65, 2026-11-21: frontend-only, no API change; frontend **158 green tests**, green build; branch `features/implementazione_ux2`).
+
+**Dependencies**: UX1/UX1b (menu structure), FE10 (i18n + `LanguageSelect`). **Estimate**: 1 session (actual: 1).
+
+---
+
+### UX3 — Member/book information popups in Loans (outside the roadmap, requested in S67)
+
+**Goal**: in the Loans table, clicking a **member's name** opens a popup with the member's **personal details and address**; clicking a **book's title** opens a popup with the **book's information**.
+
+**Design decisions (S67)**:
+- **`memberId` in `LoanResponse`** (backend, new backward-compatible field): the loans enrichment already exposes `bookTitle`/`memberName`; with `memberId` the popup can call `GET /api/members/{id}` (`bookId` was already there for the books). `@Operation` and README updated.
+- **Lazy fetching of the details**: new `useBookDetail(id)` (`use-books.ts`) and `useMemberDetail(id)` (`use-members.ts`) hooks — TanStack Query enabled only while the popup is open, `staleTime` 30 s (reopening the same row does not refetch).
+- **`LoansPage`**: the book title and the member name become buttons (dashed underline, `aria-label` for the screen reader) that open two label/value `DetailGrid` `Dialog`s: book (author, ISBN, genre, language, publication date, available/total copies, status, position, description) and member (**Contatti** (Contacts) section: email, phone, status, registration date + **Indirizzo di domicilio** (Address) section: street, ZIP, city, province — fallback "Indirizzo non registrato" (Address not registered)).
+- i18n: +7 keys × 10 languages (`loans.detailBookTitle`, `loans.detailMemberTitle`, `loans.detailContacts`, `loans.detailAddressTitle`, `loans.detailNoAddress`, `loans.detailBookAria`, `loans.detailMemberAria`) → **412 keys/dictionary**.
+
+- [x] **TUX3.1**: backend — `memberId` in `LoanResponse` + enrichment + `@Operation`/README updated ✅ S67
+- [x] **TUX3.2**: frontend — `useBookDetail`/`useMemberDetail` + clickable title/name in `LoansPage` + 2 popups (book information, member contacts + address) + i18n ×10 + regenerated types ✅ S67
+- [x] **TUX3.3**: tests + docs — +3 `LoansPage` tests (book popup, member popup, no-address fallback), `memberId` assertions in the backend enrichment tests, README/AGENTS/MILESTONES/PROGRESS aligned ✅ S67
+
+**Acceptance criteria**
+- [x] `mvn test` **315/315** + `npm test` **161/161** + green build; `memberId` verified on the live API (S67)
+
+> **Milestone UX3: CLOSED** (S67, 2026-11-22: small backend change (new `memberId` field in `LoanResponse`) + frontend popups; branch `features/implementazione_ux3`).
+
+**Dependencies**: AM8 (loans enrichment), FE10 (i18n), FE9 (auth). **Estimate**: 1 session (actual: 1).
+
+---
+
+## Operational plan
+
+| Milestone | Defects resolved | Estimate | Gate (DoD) |
 |---|---|---|---|
-| M0 Baseline | B-1…B-6 | 1 sessione | `mvn package` verde + CRUD via Swagger |
-| M1 Refactor | B-10…B-14, B-19 | 1-2 sessioni | Convenzioni §7 rispettate, API invariata |
-| M2 Dominio | B-7…B-9 | 1-2 sessioni | Scenari E2E verificati via API |
-| M3 Test | B-16 | 1-2 sessioni | `mvn test` verde |
-| M4 Docker | B-18 | 1 (+1) sessione | Health UP, dati persistenti |
-| M5 Release | B-15, B-17 | 1 sessione | Clone→deploy da zero senza guide |
-| FE1 Scaffold+Libri ✅ | — | 1-2 sessioni | CRUD libri via UI |
-| FE2 Iscritti/Prestiti ✅ | — | 2 sessioni | Scenario E2E via UI |
-| FE3 Test/Docker/Doc ✅ | — | 1-2 sessioni | SPA nel container + test verdi |
-| FE4 Ricerca nel check-out ✅ | — | 1 sessione | Combobox libri/iscritti nella modale |
-| FE5 Ricerca Prestiti + fix paginazione ✅ | B-23, B-24 | 1 sessione | `q` su `/api/loans` + pager corretto |
-| FE6 Ordini per colonna ✅ | — | 1-2 sessioni | `sort` Pageable + header cliccabili |
-| FE7 Copie per libro ✅ | — | 2 sessioni | prestito multi-copia (`copies`) |
-| FE8 Lingua libro ✅ | — | 1 sessione | campo `language` + filtro |
-| FE9 Login admin ✅ | B-26 | 2 sessioni | auth minima, admin/admin |
-| FE10 i18n IT/EN ✅ | — | 2 sessioni | stringhe esternalizzate + selettore |
-| AM1 Rename Amelielib ✅ | — | 1 sessione | brand rinominato, API/codice invariati |
-| AM2 Ruoli e autorizzazione ✅ | — | 2 sessioni | 403 per ruolo + CRUD utenti + cambio password + guard ultimo admin |
-| AM3 Multi-DB SQLite/PG/MySQL ✅ | B-28 | 2-3 sessioni | 4 engine E2E (H2/SQLite/PG/MySQL) + settings API + doc |
-| AM4 Pannello impostazioni+profilo ✅ | — | 2-3 sessioni | UI per ruolo, tab Utenti/Database/Avanzate |
-| AV1 Avatar utente ✅ | — | 1-2 sessioni | avatar opzionale per utente (self-service) |
-| LE1 Estensione prestito ✅ | — | 1 sessione | `POST /api/loans/{id}/extend` + dialog Estendi in Prestiti |
-| AM5 Backup + release v2.0.0 ✅ | — | 1-2 sessioni | export/import + tag `v2.0.0` |
-| AM6 Descrizione libro + filtro genere ✅ | — | 1 sessione | campo `description` + `GET /api/books?genre=` |
-| AM7 Posizioni libri ✅ | — | 2 sessioni | entità `Location` 1-a-molti + `Book.locationId` |
-| AM8 Notifica posizione al checkout ✅ | — | 1 sessione | `locationName` in `LoanResponse` + pulsante "Localizza" |
-| AM9 Dashboard scorciatoie ✅ | — | 1 sessione | card/pannelli cliccabili → filtri via URL params |
-| AM10 Export/Import CSV ✅ | — | 2 sessioni | export 3 tabelle + import CSV libri/iscritti |
-| AM11 Reset database ✅ | — | 1 sessione | `POST /api/admin/reset` + zona a rischio UI |
-| AM12 Separatore CSV (avanzate) ✅ | — | 1 sessione | `csvDelimiter` via `/api/admin/advanced` (writer + parser) |
-| FE11 i18n nuove lingue (FR/ES/DE/ZH/JA/AR) ✅ | — | 1 sessione | 8 lingue UI (dizionari + selettore + date locale-aware), nessun cambio API |
-| FE12 i18n nuove lingue (RU/FA) ✅ | — | 1 sessione | 10 lingue UI, nessun cambio API |
-| AM13 Identità app (nome/slogan/logo) ✅ | — | 1 sessione | brand dinamico in sidebar + nome/slogan/logo PNG via avanzate |
-| AM14 Identità app in login ✅ | — | 1 sessione | logo/nome configurati visibili nella schermata di login (`GET /api/brand` pubblico) |
-| UX1 Ottimizzazioni UX (Avanzate + ESCI) ✅ | — | 1 sessione | form Avanzate in sezioni con Salva in basso + ESCI voce di menù in sidebar |
-| UX1b Menu utente in topbar (logout mobile) ✅ | — | 1 sessione | avatar in topbar → Profilo/Impostazioni/Esci, visibile sotto la sidebar estesa |
-| UX2 Login (lingua/no hint/autore) + Guida + Swagger embedded ✅ | — | 1 sessione | Guida in-app (`/docs`) + browser Swagger in Avanzate + selettore lingua in login |
-| UX3 Popup informazioni iscritto/libro in Prestiti ✅ | — | 1 sessione | click su nome/titolo in Prestiti → popup contatti+indirizzo iscritto e informazioni libro (`memberId` in `LoanResponse`) |
+| M0 Baseline | B-1…B-6 | 1 session | `mvn package` green + CRUD via Swagger |
+| M1 Refactor | B-10…B-14, B-19 | 1-2 sessions | §7 conventions respected, API unchanged |
+| M2 Domain | B-7…B-9 | 1-2 sessions | E2E scenarios verified via API |
+| M3 Test | B-16 | 1-2 sessions | `mvn test` green |
+| M4 Docker | B-18 | 1 (+1) session | Health UP, persistent data |
+| M5 Release | B-15, B-17 | 1 session | Clone→deploy from zero without guides |
+| FE1 Scaffold+Books ✅ | — | 1-2 sessions | Books CRUD via UI |
+| FE2 Members/Loans ✅ | — | 2 sessions | E2E scenario via UI |
+| FE3 Test/Docker/Doc ✅ | — | 1-2 sessions | SPA in the container + green tests |
+| FE4 Search in check-out ✅ | — | 1 session | Books/members combobox in the modal |
+| FE5 Loans search + pagination fixes ✅ | B-23, B-24 | 1 session | `q` on `/api/loans` + correct pager |
+| FE6 Sorting by column ✅ | — | 1-2 sessions | Pageable `sort` + clickable headers |
+| FE7 Copies per book ✅ | — | 2 sessions | multi-copy loan (`copies`) |
+| FE8 Book language ✅ | — | 1 session | `language` field + filter |
+| FE9 Admin login ✅ | B-26 | 2 sessions | minimal auth, admin/admin |
+| FE10 i18n IT/EN ✅ | — | 2 sessions | externalized strings + selector |
+| AM1 Rename Amelielib ✅ | — | 1 session | brand renamed, API/code unchanged |
+| AM2 Roles and authorization ✅ | — | 2 sessions | 403 by role + users CRUD + password change + last-admin guard |
+| AM3 Multi-DB SQLite/PG/MySQL ✅ | B-28 | 2-3 sessions | 4 engines E2E (H2/SQLite/PG/MySQL) + settings API + docs |
+| AM4 Settings panel+profile ✅ | — | 2-3 sessions | UI by role, Users/Database/Advanced tabs |
+| AV1 User avatar ✅ | — | 1-2 sessions | optional avatar per user (self-service) |
+| LE1 Loan extension ✅ | — | 1 session | `POST /api/loans/{id}/extend` + Estendi (Extend) dialog in Loans |
+| AM5 Backup + v2.0.0 release ✅ | — | 1-2 sessions | export/import + tag `v2.0.0` |
+| AM6 Book description + genre filter ✅ | — | 1 session | `description` field + `GET /api/books?genre=` |
+| AM7 Book locations ✅ | — | 2 sessions | `Location` entity one-to-many + `Book.locationId` |
+| AM8 Position notification at checkout ✅ | — | 1 session | `locationName` in `LoanResponse` + "Localizza" (Locate) button |
+| AM9 Dashboard shortcuts ✅ | — | 1 session | clickable cards/panels → filters via URL params |
+| AM10 CSV Export/Import ✅ | — | 2 sessions | export of 3 tables + books/members CSV import |
+| AM11 Database reset ✅ | — | 1 session | `POST /api/admin/reset` + danger zone UI |
+| AM12 CSV delimiter (advanced) ✅ | — | 1 session | `csvDelimiter` via `/api/admin/advanced` (writer + parser) |
+| FE11 i18n new languages (FR/ES/DE/ZH/JA/AR) ✅ | — | 1 session | 8 UI languages (dictionaries + selector + locale-aware dates), no API change |
+| FE12 i18n new languages (RU/FA) ✅ | — | 1 session | 10 UI languages, no API change |
+| AM13 App identity (name/slogan/logo) ✅ | — | 1 session | dynamic brand in the sidebar + name/slogan/PNG logo via advanced settings |
+| AM14 App identity on login ✅ | — | 1 session | configured logo/name visible on the login screen (`GET /api/brand` public) |
+| UX1 UX improvements (Advanced + ESCI) ✅ | — | 1 session | Advanced form in sections with Salva (Save) at the bottom + ESCI menu entry in the sidebar |
+| UX1b User menu in the topbar (mobile logout) ✅ | — | 1 session | avatar in the topbar → Profile/Settings/Exit, visible below the extended sidebar |
+| UX2 Login (language/no hint/author) + Guida (Guide) + embedded Swagger ✅ | — | 1 session | in-app Guida (`/docs`) + Swagger browser in Advanced + language selector on login |
+| UX3 Member/book information popups in Loans ✅ | — | 1 session | click on name/title in Loans → popups with member contacts+address and book information (`memberId` in `LoanResponse`) |
 
-**Totale: 6-9 sessioni (M0–M5, chiuse) + 5 sessioni per la fase Frontend (S13–S17, completata) + ~8-9 sessioni per la fase v1.1 (FE6–FE10, pianificata in S18) → chiusura con tag `v1.1.0`.**
+**Total: 6-9 sessions (M0–M5, closed) + 5 sessions for the Frontend phase (S13–S17, completed) + ~8-9 sessions for the v1.1 phase (FE6–FE10, planned in S18) → closure with the `v1.1.0` tag.**
 
-**Fase v2.0: COMPLETATA (tag `v2.0.0` su `develop`). Fase v2.1 (AM6–AM12, pianificata S42, AM12 aggiunta S53): COMPLETATA — AM6 (S44), AM7 (S45), AM8 (S46), AM9 (S47), AM10 (S50), AM11 (S55–S56) e AM12 (S53) chiuse → **release `v2.1.0`** (S57: pom `2.1.0`, Dockerfile/compose allineati, tag `v2.1.0` su `develop`, rebuild Docker + verifica health).**
+**v2.0 phase: COMPLETED (tag `v2.0.0` on `develop`). v2.1 phase (AM6–AM12, planned in S42, AM12 added in S53): COMPLETED — AM6 (S44), AM7 (S45), AM8 (S46), AM9 (S47), AM10 (S50), AM11 (S55–S56) and AM12 (S53) closed → **release `v2.1.0`** (S57: pom `2.1.0`, aligned Dockerfile/compose, tag `v2.1.0` on `develop`, Docker rebuild + health check).**
 
-**FE11 (fuori fase, richiesta in S59): CHIUSA (S59)** — i18n a 8 lingue (IT/EN/FR/ES/DE/中文/日本語/العربية), nessun cambio API, branch `features/implementazione_fe11`; layout RTL arabo non implementato (follow-up opzionale).
+**FE11 (outside the phase, requested in S59): CLOSED (S59)** — i18n to 8 languages (IT/EN/FR/ES/DE/中文/日本語/العربية), no API change, branch `features/implementazione_fe11`; Arabic RTL layout not implemented (optional follow-up).
 
-**FE12 (fuori fase, richiesta in S60): CHIUSA (S60)** — i18n a 10 lingue (+ Русский/فارسی), nessun cambio API, branch `features/implementazione_fe12`; layout RTL arabo/persiano non implementato (follow-up opzionale).
+**FE12 (outside the phase, requested in S60): CLOSED (S60)** — i18n to 10 languages (+ Русский/فارسی), no API change, branch `features/implementazione_fe12`; Arabic/Persian RTL layout not implemented (optional follow-up).
 
-**AM13 (fuori fase, richiesta in S61): CHIUSA (S61)** — identità dell'app: nome/slogan configurabili in Impostazioni → Avanzate (default `Amelielib` / `la libreria di amelie`) mostrati sotto il logo nella sidebar dopo il login (`GET /api/brand`), logo personalizzabile con PNG (max 256 KB, `DELETE /api/admin/advanced/logo`), `name` in `frontend/package.json` → `amelilib-frontend`; backend 315 + frontend 146 test verdi; branch `features/implementazione_am13`.
+**AM13 (outside the phase, requested in S61): CLOSED (S61)** — app identity: name/slogan configurable in Settings → Advanced (defaults `Amelielib` / `la libreria di amelie`) shown under the logo in the sidebar after login (`GET /api/brand`), customizable logo with a PNG (max 256 KB, `DELETE /api/admin/advanced/logo`), `name` in `frontend/package.json` → `amelilib-frontend`; backend 315 + frontend 146 green tests; branch `features/implementazione_am13`.
 
-**AM14 (fuori fase, richiesta in S62): CHIUSA (S62)** — identità dell'app nella schermata di login: `GET /api/brand` **pubblico** (nessun token, whitelist `AuthFilter`) e la schermata di login mostra il logo personalizzato (o icona di default) e il nome dell'app configurati in Impostazioni → Avanzate, anche prima dell'autenticazione; backend 315 + frontend 148 test verdi, build verdi; branch `features/implementazione_am14`.
+**AM14 (outside the phase, requested in S62): CLOSED (S62)** — app identity on the login screen: `GET /api/brand` **public** (no token, `AuthFilter` whitelist) and the login screen shows the custom logo (or the default icon) and the app name configured in Settings → Advanced, also before authentication; backend 315 + frontend 148 green tests, green build; branch `features/implementazione_am14`.
 
-**UX1 (fuori fase, richiesta in S63): CHIUSA (S63)** — ottimizzazioni UX frontend-only: tab Avanzate riorganizzata in 2 sezioni container (Prestiti e CSV; Identità dell'app) con il tasto Salva unico in basso; ESCI trasformato in voce di menù con icona log-out nella zona utente della sidebar (sotto Impostazioni), rimosso dal footer; i18n 10 lingue (400 chiavi/dizionario); frontend 151 test verdi, build verde; branch `features/implementazione_ux1`.
+**UX1 (outside the phase, requested in S63): CLOSED (S63)** — frontend-only UX improvements: Advanced tab reorganized into 2 container sections (Loans and CSV; App identity) with a single Salva (Save) button at the bottom; ESCI turned into a menu entry with a log-out icon in the user area of the sidebar (under Impostazioni (Settings)), removed from the footer; 10-language i18n (400 keys/dictionary); frontend 151 green tests, green build; branch `features/implementazione_ux1`.
 
-**UX1b (fuori fase, richiesta in S64): CHIUSA (S64)** — logout raggiungibile in versione mobile: menu utente dall'avatar in topbar (visibile solo sotto la sidebar estesa) con username/ruolo + Profilo, Impostazioni (solo ADMIN) ed Esci; `popover.tsx` + prop `direction` (`up`/`down`); nessuna chiave i18n nuova; frontend 154 test verdi, build verde; branch `features/implementazione_ux1b`.
+**UX1b (outside the phase, requested in S64): CLOSED (S64)** — logout reachable in the mobile version: user menu from the avatar in the topbar (visible only below the extended sidebar) with username/role + Profile, Settings (ADMIN only) and Exit; `popover.tsx` + `direction` prop (`up`/`down`); no new i18n keys; frontend 154 green tests, green build; branch `features/implementazione_ux1b`.
 
-**UX3 (fuori fase, richiesta in S67): CHIUSA (S67)** — nella tabella Prestiti il click sul nome dell'iscritto apre un popup con i contatti anagrafici e l'indirizzo di domicilio dell'iscritto e il click sul titolo del libro apre un popup con le informazioni del libro; backend: nuovo campo `memberId` in `LoanResponse` (retrocompatibile) per abilitare `GET /api/members/{id}`; frontend: hook `useBookDetail`/`useMemberDetail` (lazy fetch) + titolo/nome cliccabili in `LoansPage` (2 `Dialog` con griglia etichetta/valore); i18n 10 lingue (412 chiavi/dizionario); backend 315 + frontend 161 test verdi, build verdi; branch `features/implementazione_ux3`.
+**UX3 (outside the phase, requested in S67): CLOSED (S67)** — in the Loans table, clicking the member's name opens a popup with the member's personal details and address, and clicking the book's title opens a popup with the book's information; backend: new `memberId` field in `LoanResponse` (backward-compatible) to enable `GET /api/members/{id}`; frontend: `useBookDetail`/`useMemberDetail` hooks (lazy fetching) + clickable title/name in `LoansPage` (2 label/value grid `Dialog`s); 10-language i18n (412 keys/dictionary); backend 315 + frontend 161 green tests, green build; branch `features/implementazione_ux3`.
 
-**UX2 (fuori fase, richiesta in S65; follow-up S66/S68): CHIUSA (S65)** — login senza hint delle credenziali di default, con selettore di lingua e firma dell'autore (Emanuele Paiano, citato anche in README/package.json/pom.xml; **S66: la firma è solo il nome, come link a <https://emanuelepaiano.com>** — **S68 (UX2c): nome/firma dell'autore rimossi dalla schermata di login**); voce **Guida** nel menu utente topbar e nella zona utente sidebar (vicino a Profilo/Impostazioni) → pagina `#/guida` che mostra la documentazione del progetto in iframe (`docs/` → `frontend/public/docs`, impacchettata nel jar/immagine Docker, servita su `/docs/index.html`); tab Avanzate con sezione **Documentazione API** e browser embedded della Swagger UI (iframe `/swagger-ui.html`, proxy Vite in dev); i18n 10 lingue (405 chiavi/dizionario, rimossa `login.defaultHint`); nessun cambio API; frontend 158 test verdi, build verde; branch `features/implementazione_ux2`.
+**UX2 (outside the phase, requested in S65; follow-ups S66/S68): CLOSED (S65)** — login without the default-credentials hint, with the language selector and the author signature (Emanuele Paiano, also cited in README/package.json/pom.xml; **S66: the signature is the name only, as a link to <https://emanuelepaiano.com>** — **S68 (UX2c): the author's name/signature removed from the login screen**); **Guida** (Guide) entry in the topbar user menu and in the sidebar user area (next to Profile/Settings) → `#/guida` page showing the project documentation in an iframe (`docs/` → `frontend/public/docs`, packaged into the jar/Docker image, served on `/docs/index.html`); Advanced tab with a **Documentazione API** (API documentation) section and embedded Swagger UI browser (iframe `/swagger-ui.html`, Vite proxy in dev); 10-language i18n (405 keys/dictionary, `login.defaultHint` removed); no API change; frontend 158 green tests, green build; branch `features/implementazione_ux2`.
 
-### Regole operative
-- Una sessione = un massimo di 2 task; mai saltare milestone (le dipendenze sono reali: il test di M3 presuppone gli enum di M1).
-- A fine sessione: spuntare i task qui, aggiungere la riga in `PROGRESS.md` §3, aggiornare §1/§2 se il set di file cambia.
-- Se una milestone si rivela più grande del previsto, si spezza in task più piccoli qui dentro — non si allarga in silenzio.
+### Operating rules
+- One session = a maximum of 2 tasks; never skip a milestone (the dependencies are real: the M3 tests presuppose the M1 enums).
+- At the end of a session: tick the tasks here, add the row to `PROGRESS.md` §3, update §1/§2 if the set of files changes.
+- If a milestone turns out larger than expected, it is split into smaller tasks here — it is not quietly expanded.
