@@ -265,25 +265,22 @@ describe('SettingsPage (AM4, TAM4.3: tab Database e Avanzate)', () => {
     expect(screen.getByText('Virgola ( , )')).toBeInTheDocument()
   })
 
-  it('UX2: MOSTRA il browser integrato della Swagger UI nella sezione Documentazione API', async () => {
+  it('UX2 (rev.): il pulsante Swagger APRE la documentazione API in una nuova scheda, non in un iframe', async () => {
     mockFetch(settingsHandler())
     renderSettings()
 
     fireEvent.click(await screen.findByText('Avanzate'))
 
-    // la sezione è presente con il pulsante per aprire il browser integrato
+    // la sezione è presente con il pulsante per aprire la documentazione
     expect(await screen.findByText('Documentazione API')).toBeInTheDocument()
     expect(document.querySelector('iframe')).toBeNull()
 
-    // apri: l'iframe della Swagger UI è nel DOM con lo src corretto
+    // il click apre /swagger-ui.html in una nuova scheda (no iframe nel DOM)
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null)
     fireEvent.click(screen.getByText('Apri Swagger'))
-    const frame = document.querySelector('iframe')
-    expect(frame).not.toBeNull()
-    expect(frame).toHaveAttribute('src', '/swagger-ui.html')
-
-    // chiudi: l'iframe viene rimosso
-    fireEvent.click(screen.getByText('Chiudi Swagger'))
+    expect(openSpy).toHaveBeenCalledWith('/swagger-ui.html', '_blank', 'noopener')
     expect(document.querySelector('iframe')).toBeNull()
+    openSpy.mockRestore()
   })
 
   it('SALVA il separatore CSV cambiato (PUT /api/admin/advanced con csvDelimiter, AM12)', async () => {

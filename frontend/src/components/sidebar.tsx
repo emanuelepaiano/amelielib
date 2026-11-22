@@ -133,7 +133,6 @@ export function Sidebar() {
             <div className="text-[11px] text-faint">{session?.role}</div>
           </div>
         </div>
-        <div className="mt-2 text-[11px] text-faint">{t('common.apiVersion')}</div>
       </div>
     </aside>
   )

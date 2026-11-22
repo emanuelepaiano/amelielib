@@ -809,6 +809,7 @@ Nota di contesto: `Book.genre` esiste già (entità, DTO, colonna e campo form i
 - [x] **TUX2.2**: frontend — Guida: voce in topbar (menu utente) + zona utente sidebar, rotta `/guida` con `GuidePage` (iframe della documentazione), `docs/` → `frontend/public/docs` (pacchettata in dist → jar → immagine Docker) ✅ S65
 - [x] **TUX2.3**: frontend — browser embedded Swagger in Impostazioni → Avanzate (iframe `/swagger-ui.html`) + proxy Vite per lo sviluppo ✅ S65
 - [x] **TUX2.4**: test + doc — +4 test (`GuidePage` nuovo, sidebar, topbar, settings), README/AGENTS/MILESTONES/PROGRESS allineati ✅ S65
+- [x] **TUX2.5 (S69/UX2d)**: follow-up utente — rimosso il testo "API v1.0.0 · springdoc" dal footer della sidebar; il pulsante Swagger in Avanzate apre `/swagger-ui.html` in una **nuova scheda** (`window.open`, target `_blank`) invece dell'iframe inline (rimossi stato `swaggerOpen` e iframe; i18n: −2 chiavi `common.apiVersion`/`settings.adv.docsClose` → **409 chiavi/dizionario**) ✅ S69
 
 **Criteri di accettazione**
 - [x] `npm test` **158/158** + build verde; documentazione presente in `dist/docs` (e quindi nell'immagine Docker) (S65)
