@@ -11,7 +11,7 @@ API REST Spring Boot per la gestione di una biblioteca: **libri**, **iscritti** 
 ## Struttura del progetto
 
 ```
-src/main/java/com/example/library/
+src/main/java/com/emanuelepaiano/amelilib/
 ├── LibraryApplication.java       # entry point
 ├── model/                        # entità JPA: Book, Member, Loan, User + enum BookStatus, LoanStatus, Role
 ├── dto/                          # record di richiesta/risposta (le entità non escono dai controller)

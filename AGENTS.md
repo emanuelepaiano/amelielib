@@ -24,7 +24,7 @@ Assenze note (opzioni future, non bloccanti): CI (T5.5), PostgreSQL/Flyway, test
 ## 3. Architettura
 
 ```
-src/main/java/com/example/library/
+src/main/java/com/emanuelepaiano/amelilib/
 ├── LibraryApplication.java       # entry point
 ├── model/                        # Book, Member, Loan, User (FE9, campo active AM2), Location (AM7) + enum BookStatus/LoanStatus/Role (AM2)
 ├── repository/                  # 5 interfacce JpaRepository (+ JpaSpecificationExecutor per filtri)
@@ -36,7 +36,7 @@ src/main/java/com/example/library/
 frontend/                      # SPA (Vite + React + TS, Tailwind, TanStack Query) — FE1–FE12 + AV1/LE1/AM4 (login, guard rotte, i18n 10 lingue: `src/i18n/` + selettore in topbar; tab Backup AM5 in Impostazioni)
 src/main/resources/
 └── application.properties
-src/test/java/com/example/library/   # unit service, slice repository, integrazione API (284 test)
+src/test/java/com/emanuelepaiano/amelilib/   # unit service, slice repository, integrazione API (284 test)
 Dockerfile, docker-compose.yml       # deploy single container (healthcheck + volume)
 ```
 
