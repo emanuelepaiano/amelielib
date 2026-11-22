@@ -43,6 +43,16 @@ export function useMembersTotal() {
   })
 }
 
+/** Dettaglio singolo iscritto (UX3: popup informazioni nella pagina Prestiti). */
+export function useMemberDetail(id: number | null) {
+  return useQuery({
+    queryKey: ['members', 'detail', id],
+    queryFn: () => api<Member>(`/api/members/${id}`),
+    enabled: id != null,
+    staleTime: 30_000
+  })
+}
+
 /** Iscritti attivi (per il selettore del form di check-out). */
 export function useActiveMembers() {
   return useQuery({

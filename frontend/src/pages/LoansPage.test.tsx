@@ -28,6 +28,7 @@ const loans = [
   {
     id: 2,
     bookId: 4,
+    memberId: 3,
     bookTitle: 'Cent\'anni di solitudine',
     memberName: 'Luca Bianchi',
     locationName: 'Corridoio A · Scaffale 3',
@@ -40,6 +41,7 @@ const loans = [
   {
     id: 4,
     bookId: 1,
+    memberId: 5,
     bookTitle: 'La Divina Commedia',
     memberName: 'Sara Greco',
     locationName: null,
@@ -50,6 +52,35 @@ const loans = [
     overdue: false
   }
 ]
+
+// UX3: dettagli per i popup (GET /api/books/{id} e GET /api/members/{id})
+const bookDetail = {
+  id: 4,
+  title: 'Cent\'anni di solitudine',
+  author: 'Gabriel García Márquez',
+  isbn: '9788804090760',
+  publishedDate: '1967-04-27',
+  genre: 'Romanzo',
+  language: 'Spagnolo',
+  status: 'CHECKED_OUT',
+  copies: 2,
+  availableCopies: 0,
+  locationName: 'Corridoio A · Scaffale 3',
+  description: 'La storia di famiglia dei Buendía a Macondo.'
+}
+const memberDetail = {
+  id: 3,
+  firstName: 'Luca',
+  lastName: 'Bianchi',
+  email: 'luca.bianchi@esempio.it',
+  phone: '+39 333 1234567',
+  street: 'Via Roma 1',
+  zipCode: '00100',
+  city: 'Roma',
+  province: 'RM',
+  registrationDate: '2026-01-15',
+  active: true
+}
 
 const availBook = { id: 5, title: 'Il piccolo principe', author: 'A. de Saint-Exupéry', status: 'AVAILABLE', copies: 1, availableCopies: 1 }
 const activeMember = { id: 1, firstName: 'Maria', lastName: 'Rossi', email: 'm.rossi@esempio.it', active: true }
@@ -404,5 +435,71 @@ describe('LoansPage', () => {
     fireEvent.click(within(rows[2]).getByText('Localizza'))
 
     expect(await screen.findByText('Posizione non registrata')).toBeInTheDocument()
+  })
+
+  // ---- UX3: popup informazioni libro/iscritto (click su titolo e nome) ----
+
+  it('APRE il popup informazioni libro al click sul titolo (GET /api/books/{id})', async () => {
+    const { calls } = mockFetch(
+      loansHandler((url) =>
+        url === '/api/books/4' ? { status: 200, body: bookDetail } : undefined
+      )
+    )
+    renderLoans()
+
+    await screen.findByText("Cent'anni di solitudine")
+    fireEvent.click(screen.getByRole('button', { name: "Apri le informazioni sul libro Cent'anni di solitudine" }))
+
+    await waitFor(() => {
+      expect(calls.some(c => c.url === '/api/books/4')).toBe(true)
+    })
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('Gabriel García Márquez')).toBeInTheDocument()
+    expect(within(dialog).getByText('9788804090760')).toBeInTheDocument()
+    expect(within(dialog).getByText('Romanzo')).toBeInTheDocument()
+    expect(within(dialog).getByText('0/2')).toBeInTheDocument()
+    expect(within(dialog).getByText('In prestito')).toBeInTheDocument()
+    expect(within(dialog).getByText('Corridoio A · Scaffale 3')).toBeInTheDocument()
+    expect(within(dialog).getByText('La storia di famiglia dei Buendía a Macondo.')).toBeInTheDocument()
+  })
+
+  it('APRE il popup informazioni iscritto al click sul nome (contatti + indirizzo)', async () => {
+    const { calls } = mockFetch(
+      loansHandler((url) =>
+        url === '/api/members/3' ? { status: 200, body: memberDetail } : undefined
+      )
+    )
+    renderLoans()
+
+    await screen.findByText('Luca Bianchi')
+    fireEvent.click(screen.getByRole('button', { name: "Apri le informazioni sull'iscritto Luca Bianchi" }))
+
+    await waitFor(() => {
+      expect(calls.some(c => c.url === '/api/members/3')).toBe(true)
+    })
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('luca.bianchi@esempio.it')).toBeInTheDocument()
+    expect(within(dialog).getByText('+39 333 1234567')).toBeInTheDocument()
+    expect(within(dialog).getByText('Attivo')).toBeInTheDocument()
+    expect(within(dialog).getByText('Via Roma 1')).toBeInTheDocument()
+    expect(within(dialog).getByText('00100')).toBeInTheDocument()
+    expect(within(dialog).getByText('Roma')).toBeInTheDocument()
+    expect(within(dialog).getByText('RM')).toBeInTheDocument()
+  })
+
+  it('MOSTRA la fallback quando l\'iscritto non ha indirizzo registrato', async () => {
+    const memberNoAddress = { ...memberDetail, id: 5, street: null, zipCode: null, city: null, province: null }
+    mockFetch(
+      loansHandler((url) =>
+        url === '/api/members/5' ? { status: 200, body: memberNoAddress } : undefined
+      )
+    )
+    renderLoans()
+
+    await screen.findByText('Sara Greco')
+    fireEvent.click(screen.getByRole('button', { name: "Apri le informazioni sull'iscritto Sara Greco" }))
+
+    const dialog = await screen.findByRole('dialog')
+    expect(await within(dialog).findByText('Indirizzo non registrato')).toBeInTheDocument()
   })
 })

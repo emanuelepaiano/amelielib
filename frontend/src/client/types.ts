@@ -226,7 +226,7 @@ export interface paths {
         };
         /**
          * Elenco prestiti (paginato)
-         * @description Filtri: status (PENDING, RETURNED), overdue=true (solo PENDING con dueDate nel passato), q (sottoset case-insensitive su titolo/autore del libro o nome/cognome dell'iscritto). Ordine: sort=campo oppure sort=campo,asc|desc (campi: id, checkoutDate, dueDate, returnDate, status; campo non ordinabile → 400). Parametri di pagina: page (default 0), size (default 10). Ogni prestito è arricchito con `bookTitle`, `memberName` e `locationName` (display della posizione del libro, AM7; null se il libro non ne ha).
+         * @description Filtri: status (PENDING, RETURNED), overdue=true (solo PENDING con dueDate nel passato), q (sottoset case-insensitive su titolo/autore del libro o nome/cognome dell'iscritto). Ordine: sort=campo oppure sort=campo,asc|desc (campi: id, checkoutDate, dueDate, returnDate, status; campo non ordinabile → 400). Parametri di pagina: page (default 0), size (default 10). Ogni prestito è arricchito con `bookTitle`, `memberName` e `locationName` (display della posizione del libro, AM7; null se il libro non ne ha); esposto anche `memberId` per il dettaglio dell'iscritto (UX3).
          */
         get: operations["getAllLoans"];
         put?: never;
@@ -498,7 +498,7 @@ export interface paths {
         };
         /**
          * Prestito per ID
-         * @description Arricchito con titolo del libro, nome dell'iscritto, posizione del libro (`locationName`, null se assente) e flag overdue.
+         * @description Arricchito con titolo del libro, nome dell'iscritto, posizione del libro (`locationName`, null se assente) e flag overdue; esposto anche `memberId` per il dettaglio dell'iscritto (UX3).
          */
         get: operations["getLoanById"];
         put?: never;
@@ -799,6 +799,8 @@ export interface components {
             id?: number;
             /** Format: int64 */
             bookId?: number;
+            /** Format: int64 */
+            memberId?: number;
             bookTitle?: string;
             memberName?: string;
             locationName?: string;

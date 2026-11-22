@@ -306,7 +306,7 @@ public class LoanService {
             Member member = members.get(loan.getMemberId());
             boolean overdue = loan.getStatus() == LoanStatus.PENDING
                     && loan.getDueDate() != null && loan.getDueDate().isBefore(today);
-            return new LoanResponse(loan.getId(), loan.getBookId(),
+            return new LoanResponse(loan.getId(), loan.getBookId(), loan.getMemberId(),
                     book != null ? book.getTitle() : null,
                     member != null ? fullName(member) : null,
                     book != null && book.getLocationId() != null ? locations.get(book.getLocationId()) : null,

@@ -28,7 +28,7 @@ public class LoanController {
     // T2.4/T2.6: GET /api/loans?status=&overdue=&q=&sort=&page=&size=
     // FE5 (S17): q = ricerca (sottoset, case-insensitive) su titolo/autore del libro o nome/cognome dell'iscritto
     // FE6 (TFE6.1): sort = "campo" oppure "campo,asc|desc" (campi: id, checkoutDate, dueDate, returnDate, status)
-    @Operation(summary = "Elenco prestiti (paginato)", description = "Filtri: status (PENDING, RETURNED), overdue=true (solo PENDING con dueDate nel passato), q (sottoset case-insensitive su titolo/autore del libro o nome/cognome dell'iscritto). Ordine: sort=campo oppure sort=campo,asc|desc (campi: id, checkoutDate, dueDate, returnDate, status; campo non ordinabile → 400). Parametri di pagina: page (default 0), size (default 10). Ogni prestito è arricchito con `bookTitle`, `memberName` e `locationName` (display della posizione del libro, AM7; null se il libro non ne ha).")
+    @Operation(summary = "Elenco prestiti (paginato)", description = "Filtri: status (PENDING, RETURNED), overdue=true (solo PENDING con dueDate nel passato), q (sottoset case-insensitive su titolo/autore del libro o nome/cognome dell'iscritto). Ordine: sort=campo oppure sort=campo,asc|desc (campi: id, checkoutDate, dueDate, returnDate, status; campo non ordinabile → 400). Parametri di pagina: page (default 0), size (default 10). Ogni prestito è arricchito con `bookTitle`, `memberName` e `locationName` (display della posizione del libro, AM7; null se il libro non ne ha); esposto anche `memberId` per il dettaglio dell'iscritto (UX3).")
     @GetMapping
     public ResponseEntity<Page<LoanResponse>> getAllLoans(
             @RequestParam(required = false) LoanStatus status,
@@ -41,7 +41,7 @@ public class LoanController {
     }
 
     // GET /api/loans/{id} - singolo prestito per ID
-    @Operation(summary = "Prestito per ID", description = "Arricchito con titolo del libro, nome dell'iscritto, posizione del libro (`locationName`, null se assente) e flag overdue.")
+    @Operation(summary = "Prestito per ID", description = "Arricchito con titolo del libro, nome dell'iscritto, posizione del libro (`locationName`, null se assente) e flag overdue; esposto anche `memberId` per il dettaglio dell'iscritto (UX3).")
     @GetMapping("/{id}")
     public ResponseEntity<LoanResponse> getLoanById(@PathVariable Long id) {
         return ResponseEntity.ok(loanService.findById(id));

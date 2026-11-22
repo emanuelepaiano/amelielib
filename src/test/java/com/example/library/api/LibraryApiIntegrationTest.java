@@ -461,6 +461,8 @@ class LibraryApiIntegrationTest {
         JsonNode loans = getJson("/api/members/" + memberId + "/loans");
         assertThat(loans.size()).isEqualTo(1);
         assertThat(loans.get(0).get("bookTitle").asText()).isEqualTo("Dune");
+        // UX3: l'ID dell'iscritto è esposto per il dettaglio (popup informazioni)
+        assertThat(loans.get(0).get("memberId").asLong()).isEqualTo(memberId);
         assertThat(loans.get(0).get("memberName").asText()).isEqualTo("Mario Rossi");
     }
 
@@ -486,6 +488,8 @@ class LibraryApiIntegrationTest {
         assertThat(loan.get("checkoutDate").asText()).isEqualTo(TODAY.toString());
         assertThat(loan.get("dueDate").asText()).isEqualTo(TODAY.plusDays(14).toString());
         assertThat(loan.get("overdue").asBoolean()).isFalse();
+        // UX3: l'ID dell'iscritto è esposto per il dettaglio (popup informazioni)
+        assertThat(loan.get("memberId").asLong()).isEqualTo(memberId);
 
         // il libro passa a CHECKED_OUT
         JsonNode book = getJson("/api/books/" + bookId);
