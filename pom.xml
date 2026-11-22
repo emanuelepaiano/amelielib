@@ -11,7 +11,7 @@
         <relativePath/>
     </parent>
 
-    <groupId>com.example</groupId>
+    <groupId>com.emanuelepaiano</groupId>
     <artifactId>amelilib</artifactId>
     <version>2.1.0</version>
     <packaging>jar</packaging>
@@ -129,7 +129,7 @@
                                         </limit>
                                     </limits>
                                     <includes>
-                                        <include>com.example.library.service.*</include>
+                                        <include>com.emanuelepaiano.amelielib.service.*</include>
                                     </includes>
                                 </rule>
                             </rules>

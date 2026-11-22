@@ -33,7 +33,7 @@
 <p><strong>Absenze note</strong> (opzioni future, non bloccanti): CI, PostgreSQL/Flyway (migrazioni schema), test in Docker.</p>
 
 <h2>Struttura del codice</h2>
-<pre><code>src/main/java/com/example/library/
+<pre><code>src/main/java/com/emanuelepaiano/amelilib/
 ├── LibraryApplication.java       # entry point
 ├── model/                        # Book, Member, Loan, User (active), Location
 │                                 #   + enum BookStatus, LoanStatus, Role
@@ -51,7 +51,7 @@
 └── controller/                 # classi @RestController con @Operation/@Tag per springdoc
 frontend/                      # SPA Vite + React + TS (Tailwind, TanStack Query, i18n 10 lingue)
 src/main/resources/            # application.properties + application-{h2,sqlite,postgres,mysql}.properties
-src/test/java/com/example/library/   # unit service, slice repository, integrazione API
+src/test/java/com/emanuelepaiano/amelilib/   # unit service, slice repository, integrazione API
 Dockerfile · docker-compose.yml       # deploy single container (healthcheck + volume)</code></pre>
 
 <h2>Flusso di una richiesta</h2>

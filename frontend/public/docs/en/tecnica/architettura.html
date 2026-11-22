@@ -33,7 +33,7 @@
 <p><strong>Known absences</strong> (future options, not blocking): CI, PostgreSQL/Flyway (schema migrations), tests inside Docker.</p>
 
 <h2>Code structure</h2>
-<pre><code>src/main/java/com/example/library/
+<pre><code>src/main/java/com/emanuelepaiano/amelilib/
 ├── LibraryApplication.java       # entry point
 ├── model/                        # Book, Member, Loan, User (active), Location
 │                                 #   + enums BookStatus, LoanStatus, Role
@@ -51,7 +51,7 @@
 └── controller/                 # @RestController classes with @Operation/@Tag for springdoc
 frontend/                      # Vite + React + TS SPA (Tailwind, TanStack Query, i18n 10 languages)
 src/main/resources/            # application.properties + application-{h2,sqlite,postgres,mysql}.properties
-src/test/java/com/example/library/   # service unit tests, repository slices, API integration
+src/test/java/com/emanuelepaiano/amelilib/   # service unit tests, repository slices, API integration
 Dockerfile · docker-compose.yml       # single-container deployment (healthcheck + volume)</code></pre>
 
 <h2>Request flow</h2>

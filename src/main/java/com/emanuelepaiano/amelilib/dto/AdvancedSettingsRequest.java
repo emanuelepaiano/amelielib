@@ -1,0 +1,25 @@
+package com.emanuelepaiano.amelielib.dto;
+
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
+
+/**
+ * AM4 (TAM4.3): richiesta di aggiornamento delle impostazioni avanzate.
+ * `loanDays` = durata predefinita del prestito in giorni (≥ 1): si applica
+ * ai nuovi check-out senza `dueDate` esplicita.
+ * AM12 (TAM12.1): `csvDelimiter` = carattere separatore di colonne dei CSV
+ * (opzionale: assente → invariato; deve essere un singolo carattere diverso
+ * da virgoletta e da spazi/a capo, validato dal service).
+ * AM13: `appName` = nome dell'app, `appTagline` = slogan (opzionali: assenti
+ * → invariati; validati dal service: non vuoti, max 100/200 caratteri),
+ * `logo` = data URL PNG personalizzata (opzionale: assente → invariato;
+ * validata dal service: PNG, max 256 KB).
+ */
+public record AdvancedSettingsRequest(
+        @NotNull @Min(1)
+        Integer loanDays,
+        String csvDelimiter,
+        String appName,
+        String appTagline,
+        String logo) {
+}

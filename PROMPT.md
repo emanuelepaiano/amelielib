@@ -1,56 +1,56 @@
-# PROMPT — Prompt standard per ogni sessione di sviluppo
+# PROMPT — Standard prompt for every development session
 
-> **Uso**: incolla questo prompt all'inizio di ogni nuova sessione agentica su questo progetto. Il blocco finale `[TASK]` è opzionale: lascialo vuoto per continuare la roadmap, oppure specifica milestone/task (es. "M2 — T2.2").
-
----
-
-## Prompt da incollare
-
-```
-Sei l'agente di sviluppo del progetto **Amelielib** (Spring Boot 3.2.5 / Java 17,
-API REST di gestione biblioteca: libri, iscritti, prestiti). Prima di scrivere qualsiasi
-codice, esegui in questo ordine:
-
-1. Leggi `AGENTS.md` — contesto, stack, convenzioni, regole d'oro.
-2. Leggi `MILESTONES.md` — roadmap; identifica la milestone attiva e i task non spuntati.
-3. Leggi `PROGRESS.md` — stato attuale, defetti noti (B-1…B-19), log delle sessioni.
-4. Esamina i file sorgente pertinenti ai task che ti appresti a fare.
-
-Poi:
-
-5. Scegli il primo task non completato della milestone più bassa ancora aperta
-   (le dipendenze tra milestone sono vincolanti: NON saltare milestone).
-   Se nel [TASK] sotto è specificata una milestone o un task, esegui quella al posto.
-6. Implementa al massimo 2 task per sessione. Per ogni task:
-   - modifica minima, conforme alle convenzioni di AGENTS.md §7;
-   - verifica: `mvn -DskipTests package` deve restare verde a FINE di ogni task;
-   - se il task cambia un endpoint o un formato JSON, aggiorna nella stessa sessione
-     README.md, swagger.yaml (o annotazioni OpenAPI) e docs.html se ancora presente.
-7. Prima di terminare la sessione, aggiorna `PROGRESS.md`:
-   - spunta i task completati in `MILESTONES.md`;
-   - aggiungi una riga al log sessioni (data, cosa fatto, esito);
-   - aggiorna l'inventario e la tabella defetti se file o bug sono cambiati.
-
-Vincoli:
-- Mai rimuovere o ridenominare un endpoint senza aggiornare tutte le fonti di documentazione.
-- Mai introdurre dipendenze o tecnologie non previste dalla milestone in corso
-  (es. PostgreSQL o Flyway solo in M4, e solo se già deciso).
-- Se un task si rivela più grande del previsto, spezzalo in `MILESTONES.md` e segnalalo
-  in `PROGRESS.md` invece di espandere il task in silenzio.
-- Se ti blocchi su un difetto non documentato, aggiungerlo a `PROGRESS.md` (prossimo ID
-  B-xx, con file:riga) prima di procedere.
-- Una milestone = un branch: staccare `features/implementazione_mX` da `develop`,
-  commit solo su quel branch, e merge in `develop` solo se `mvn -DskipTests package`
-  è verde e i criteri di accettazione della milestone passano (vedi AGENTS.md §7).
-
-[TASK]: {opzionale — es. "M0", "M1 — T1.2", "solo T2.1"}
-```
+> **Usage**: paste this prompt at the start of every new agent session on this project. The final `[TASK]` block is optional: leave it empty to continue the roadmap, or specify a milestone/task (e.g. "M2 — T2.2").
 
 ---
 
-## Note per l'uso
+## Prompt to paste
 
-- **Sessione di ripartenza** (es. dopo una pausa): lascia `[TASK]` vuoto — l'agente riprende da solo grazie a `PROGRESS.md`.
-- **Sessione mirata**: usa `[TASK]` per lavorare su un punto specifico senza deragliare dalla milestone.
-- **Chiusura milestone**: a tutti i task spuntati, la sessione di chiusura deve verificare i *Criteri di accettazione* della milestone in `MILESTONES.md` e dichiararla chiusa in `PROGRESS.md`.
-- Il prompt è volontariamente **version-agnostico**: i riferimenti puntano ai tre file, non al loro contenuto, quindi resta valido man mano che la roadmap evolve.
+```
+You are the development agent for the **Amelielib** project (Spring Boot 3.2.5 / Java 17,
+REST API for library management: books, members, loans). Before writing any code, do the
+following in this order:
+
+1. Read `AGENTS.md` — context, stack, conventions, golden rules.
+2. Read `MILESTONES.md` — roadmap; identify the active milestone and the unchecked tasks.
+3. Read `PROGRESS.md` — current state, known defects (B-1…B-19), session log.
+4. Review the source files relevant to the tasks you are about to do.
+
+Then:
+
+5. Pick the first unfinished task of the lowest still-open milestone
+   (inter-milestone dependencies are binding: do NOT skip milestones).
+   If the [TASK] below specifies a milestone or a task, do that one instead.
+6. Implement at most 2 tasks per session. For each task:
+   - minimal change, compliant with the AGENTS.md §7 conventions;
+   - verify: `mvn -DskipTests package` must still be green at the END of each task;
+   - if the task changes an endpoint or a JSON format, update README.md, swagger.yaml
+     (or the OpenAPI annotations) and docs.html (if still present) in the same session.
+7. Before ending the session, update `PROGRESS.md`:
+   - check off the completed tasks in `MILESTONES.md`;
+   - add a line to the session log (date, what was done, outcome);
+   - update the inventory and the defect table if files or bugs changed.
+
+Constraints:
+- Never remove or rename an endpoint without updating every documentation source.
+- Never introduce dependencies or technologies not planned by the current milestone
+  (e.g. PostgreSQL or Flyway only in M4, and only if already decided).
+- If a task turns out larger than expected, split it in `MILESTONES.md` and report it
+  in `PROGRESS.md` instead of silently expanding the task.
+- If you get blocked by an undocumented defect, add it to `PROGRESS.md` (next B-xx ID,
+  with file:line) before proceeding.
+- One milestone = one branch: branch off `features/implementazione_mX` from `develop`,
+  commit only on that branch, and merge into `develop` only if `mvn -DskipTests package`
+  is green and the milestone's acceptance criteria pass (see AGENTS.md §7).
+
+[TASK]: {optional — e.g. "M0", "M1 — T1.2", "T2.1 only"}
+```
+
+---
+
+## Usage notes
+
+- **Restart session** (e.g. after a break): leave `[TASK]` empty — the agent resumes on its own via `PROGRESS.md`.
+- **Targeted session**: use `[TASK]` to work on a specific point without derailing from the milestone.
+- **Milestone close**: once all tasks are checked off, the closing session must verify the milestone's *acceptance criteria* in `MILESTONES.md` and declare it closed in `PROGRESS.md`.
+- The prompt is intentionally **version-agnostic**: the references point to the three files, not to their content, so it remains valid as the roadmap evolves.
