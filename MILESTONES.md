@@ -819,6 +819,29 @@ Nota di contesto: `Book.genre` esiste già (entità, DTO, colonna e campo form i
 
 ---
 
+### UX3 — Popup informazioni iscritto/libro in Prestiti (fuori roadmap, richiesta in S67)
+
+**Obiettivo**: nella tabella Prestiti, cliccando sul **nome di un iscritto** si apre un popup con i **contatti anagrafici e l'indirizzo** dell'iscritto; cliccando sul **titolo di un libro** si apre un popup con le **informazioni sul libro**.
+
+**Decisioni di design (S67)**:
+- **`memberId` in `LoanResponse`** (backend, campo nuovo retrocompatibile): l'enrichment dei prestiti espone già `bookTitle`/`memberName`; con `memberId` il popup può chiamare `GET /api/members/{id}` (il `bookId` c'era già per i libri). `@Operation` e README aggiornati.
+- **Lazy fetch dei dettagli**: nuovi hook `useBookDetail(id)` (`use-books.ts`) e `useMemberDetail(id)` (`use-members.ts`) — TanStack Query abilitato solo quando il popup è aperto, `staleTime` 30 s (riaprire la stessa riga non rifà il fetch).
+- **`LoansPage`**: titolo del libro e nome dell'iscritto diventano pulsanti (sottolineato tratteggiato, `aria-label` per lo screen reader) che aprono due `Dialog` con griglia etichetta/valore `DetailGrid`: libro (autore, ISBN, genere, lingua, data di pubblicazione, copie disponibili/totali, stato, posizione, descrizione) e iscritto (sezioni **Contatti**: email, telefono, stato, data di registrazione + **Indirizzo di domicilio**: via, CAP, città, provincia — fallback "Indirizzo non registrato").
+- i18n: +7 chiavi × 10 lingue (`loans.detailBookTitle`, `loans.detailMemberTitle`, `loans.detailContacts`, `loans.detailAddressTitle`, `loans.detailNoAddress`, `loans.detailBookAria`, `loans.detailMemberAria`) → **412 chiavi/dizionario**.
+
+- [x] **TUX3.1**: backend — `memberId` in `LoanResponse` + enrichment + `@Operation`/README aggiornati ✅ S67
+- [x] **TUX3.2**: frontend — `useBookDetail`/`useMemberDetail` + titolo/nome cliccabili in `LoansPage` + 2 popup (informazioni libro, contatti + indirizzo iscritto) + i18n ×10 + tipi rigenerati ✅ S67
+- [x] **TUX3.3**: test + doc — +3 test `LoansPage` (popup libro, popup iscritto, fallback no indirizzo), assertion `memberId` nei test di enrichment backend, README/AGENTS/MILESTONES/PROGRESS allineati ✅ S67
+
+**Criteri di accettazione**
+- [x] `mvn test` **315/315** + `npm test` **161/161** + build verdi; `memberId` verificato nell'API live (S67)
+
+> **Milestone UX3: CHIUSA** (S67, 2026-11-22: piccolo cambio backend (nuovo campo `memberId` in `LoanResponse`) + popup frontend; branch `features/implementazione_ux3`).
+
+**Dipendenze**: AM8 (enrichment prestiti), FE10 (i18n), FE9 (auth). **Stima**: 1 sessione (effettiva: 1).
+
+---
+
 ## Piano operativo
 
 | Milestone | Defetti risolti | Stima | Gate (DoD) |
@@ -860,6 +883,7 @@ Nota di contesto: `Book.genre` esiste già (entità, DTO, colonna e campo form i
 | UX1 Ottimizzazioni UX (Avanzate + ESCI) ✅ | — | 1 sessione | form Avanzate in sezioni con Salva in basso + ESCI voce di menù in sidebar |
 | UX1b Menu utente in topbar (logout mobile) ✅ | — | 1 sessione | avatar in topbar → Profilo/Impostazioni/Esci, visibile sotto la sidebar estesa |
 | UX2 Login (lingua/no hint/autore) + Guida + Swagger embedded ✅ | — | 1 sessione | Guida in-app (`/docs`) + browser Swagger in Avanzate + selettore lingua in login |
+| UX3 Popup informazioni iscritto/libro in Prestiti ✅ | — | 1 sessione | click su nome/titolo in Prestiti → popup contatti+indirizzo iscritto e informazioni libro (`memberId` in `LoanResponse`) |
 
 **Totale: 6-9 sessioni (M0–M5, chiuse) + 5 sessioni per la fase Frontend (S13–S17, completata) + ~8-9 sessioni per la fase v1.1 (FE6–FE10, pianificata in S18) → chiusura con tag `v1.1.0`.**
 
@@ -876,6 +900,8 @@ Nota di contesto: `Book.genre` esiste già (entità, DTO, colonna e campo form i
 **UX1 (fuori fase, richiesta in S63): CHIUSA (S63)** — ottimizzazioni UX frontend-only: tab Avanzate riorganizzata in 2 sezioni container (Prestiti e CSV; Identità dell'app) con il tasto Salva unico in basso; ESCI trasformato in voce di menù con icona log-out nella zona utente della sidebar (sotto Impostazioni), rimosso dal footer; i18n 10 lingue (400 chiavi/dizionario); frontend 151 test verdi, build verde; branch `features/implementazione_ux1`.
 
 **UX1b (fuori fase, richiesta in S64): CHIUSA (S64)** — logout raggiungibile in versione mobile: menu utente dall'avatar in topbar (visibile solo sotto la sidebar estesa) con username/ruolo + Profilo, Impostazioni (solo ADMIN) ed Esci; `popover.tsx` + prop `direction` (`up`/`down`); nessuna chiave i18n nuova; frontend 154 test verdi, build verde; branch `features/implementazione_ux1b`.
+
+**UX3 (fuori fase, richiesta in S67): CHIUSA (S67)** — nella tabella Prestiti il click sul nome dell'iscritto apre un popup con i contatti anagrafici e l'indirizzo di domicilio dell'iscritto e il click sul titolo del libro apre un popup con le informazioni del libro; backend: nuovo campo `memberId` in `LoanResponse` (retrocompatibile) per abilitare `GET /api/members/{id}`; frontend: hook `useBookDetail`/`useMemberDetail` (lazy fetch) + titolo/nome cliccabili in `LoansPage` (2 `Dialog` con griglia etichetta/valore); i18n 10 lingue (412 chiavi/dizionario); backend 315 + frontend 161 test verdi, build verdi; branch `features/implementazione_ux3`.
 
 **UX2 (fuori fase, richiesta in S65; follow-up S66): CHIUSA (S65)** — login senza hint delle credenziali di default, con selettore di lingua e firma dell'autore (Emanuele Paiano, citato anche in README/package.json/pom.xml; **S66: la firma è solo il nome, come link a <https://emanuelepaiano.com>**); voce **Guida** nel menu utente topbar e nella zona utente sidebar (vicino a Profilo/Impostazioni) → pagina `#/guida` che mostra la documentazione del progetto in iframe (`docs/` → `frontend/public/docs`, impacchettata nel jar/immagine Docker, servita su `/docs/index.html`); tab Avanzate con sezione **Documentazione API** e browser embedded della Swagger UI (iframe `/swagger-ui.html`, proxy Vite in dev); i18n 10 lingue (405 chiavi/dizionario, rimossa `login.defaultHint`); nessun cambio API; frontend 158 test verdi, build verde; branch `features/implementazione_ux2`.
 

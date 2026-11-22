@@ -6,8 +6,8 @@ import { fmtDate } from '../lib/format'
 import { useI18n, type MessageKey } from '../i18n'
 import { useLoans, useLoanMutations, type Loan, type LoanReq } from '../hooks/use-loans'
 import { usePageSize } from '../hooks/use-page-size'
-import { useBooks, type Book } from '../hooks/use-books'
-import { useActiveMembers, type Member } from '../hooks/use-members'
+import { useBooks, useBookDetail, type Book } from '../hooks/use-books'
+import { useActiveMembers, useMemberDetail, type Member } from '../hooks/use-members'
 import { Badge } from '../components/ui/badge'
 import { Button } from '../components/ui/button'
 import { Dialog, DialogBody, DialogFoot, DialogHead, Field } from '../components/ui/dialog'
@@ -31,6 +31,8 @@ type OverdueFilter = 'ALL' | 'yes'
  * FE10: tutte le stringhe per l'utente vengono dai dizionari i18n (it/en).
  * AM8: pulsante "Localizza" sulla riga — popover con la posizione del libro
  * (`locationName`) o "Posizione non registrata".
+ * UX3: titolo del libro e nome dell'iscritto cliccabili — popup con le
+ * informazioni del libro e dell'iscritto (contatti + indirizzo).
  */
 export function LoansPage() {
   const { t, lang } = useI18n()
@@ -75,6 +77,9 @@ export function LoansPage() {
   const [extendDate, setExtendDate] = useState('')
   // AM8: posizione del libro nella riga (pulsante "Localizza" + popover)
   const [localizeLoan, setLocalizeLoan] = useState<Loan | null>(null)
+  // UX3: dettagli a popup — prestito di riferimento per il libro/iscritto cliccato
+  const [bookDetailTarget, setBookDetailTarget] = useState<Loan | null>(null)
+  const [memberDetailTarget, setMemberDetailTarget] = useState<Loan | null>(null)
 
   // Debounce della ricerca (300 ms), azzera la pagina
   useEffect(() => {
@@ -124,6 +129,9 @@ export function LoansPage() {
 
   const books = useBooks({ page: 0, size: 1000 })
   const members = useActiveMembers()
+  // UX3: dettaglio libro/iscritto a lazy fetch quando il popup è aperto
+  const bookDetail = useBookDetail(bookDetailTarget?.bookId ?? null)
+  const memberDetail = useMemberDetail(memberDetailTarget?.memberId ?? null)
 
   return (
     <div className="rounded-card border border-line bg-card shadow-card">
@@ -191,8 +199,36 @@ export function LoansPage() {
               rows.map(loan => (
                 <Tr key={loan.id}>
                   <Td className="mono w-14 hidden mob:table-cell">#{loan.id}</Td>
-                  <Td className="font-semibold">{loan.bookTitle ?? '—'}</Td>
-                  <Td className="hidden mob:table-cell">{loan.memberName ?? '—'}</Td>
+                  <Td className="font-semibold">
+                    {loan.bookTitle ? (
+                      /* UX3: click sul titolo → popup con le informazioni del libro */
+                      <button
+                        type="button"
+                        className="cursor-pointer underline-offset-2 decoration-1 decoration-dotted hover:decoration-solid"
+                        aria-label={t('loans.detailBookAria', { title: loan.bookTitle })}
+                        onClick={() => setBookDetailTarget(loan)}
+                      >
+                        {loan.bookTitle}
+                      </button>
+                    ) : (
+                      '—'
+                    )}
+                  </Td>
+                  <Td className="hidden mob:table-cell">
+                    {loan.memberName ? (
+                      /* UX3: click sul nome → popup con contatti e indirizzo dell'iscritto */
+                      <button
+                        type="button"
+                        className="cursor-pointer underline-offset-2 decoration-1 decoration-dotted hover:decoration-solid"
+                        aria-label={t('loans.detailMemberAria', { name: loan.memberName })}
+                        onClick={() => setMemberDetailTarget(loan)}
+                      >
+                        {loan.memberName}
+                      </button>
+                    ) : (
+                      '—'
+                    )}
+                  </Td>
                   <Td className="mono hidden mob:table-cell">{fmtDate(loan.checkoutDate, lang)}</Td>
                   <Td className={loan.overdue ? 'mono font-bold text-danger' : 'mono'}>
                     {fmtDate(loan.dueDate, lang)}
@@ -362,6 +398,95 @@ export function LoansPage() {
           </Button>
         </DialogFoot>
       </Dialog>
+
+      {/* UX3: popup informazioni libro (click sul titolo nella riga) */}
+      <Dialog open={bookDetailTarget !== null} onClose={() => setBookDetailTarget(null)}>
+        <DialogHead
+          title={bookDetail.data?.title ?? t('loans.detailBookTitle')}
+          onClose={() => setBookDetailTarget(null)}
+        />
+        <DialogBody>
+          {bookDetail.isPending ? (
+            <p className="text-[13.5px] text-muted">{t('common.loading')}</p>
+          ) : bookDetail.isError ? (
+            <p className="text-[13.5px] text-danger">
+              {(bookDetail.error as ApiError | undefined)?.message ?? t('common.unexpected')}
+            </p>
+          ) : (
+            <>
+              <DetailGrid
+                items={[
+                  { label: t('books.thAuthor'), value: bookDetail.data.author },
+                  { label: t('books.thIsbn'), value: bookDetail.data.isbn },
+                  { label: t('books.thGenre'), value: bookDetail.data.genre },
+                  { label: t('books.thLanguage'), value: bookDetail.data.language },
+                  {
+                    label: t('books.thPublished'),
+                    value: bookDetail.data.publishedDate ? fmtDate(bookDetail.data.publishedDate, lang) : undefined
+                  },
+                  {
+                    label: t('books.thCopies'),
+                    value: `${bookDetail.data.availableCopies ?? 0}/${bookDetail.data.copies ?? 1}`
+                  },
+                  { label: t('books.thStatus'), value: t(bookStatusKey(bookDetail.data.status)) },
+                  { label: t('books.thLocation'), value: bookDetail.data.locationName }
+                ]}
+              />
+              {bookDetail.data.description ? (
+                <div className="mt-4">
+                  <div className="mb-1 text-[11.5px] font-semibold text-muted">{t('books.thDescription')}</div>
+                  <p className="whitespace-pre-line break-words text-[13.5px]">{bookDetail.data.description}</p>
+                </div>
+              ) : null}
+            </>
+          )}
+        </DialogBody>
+      </Dialog>
+
+      {/* UX3: popup informazioni iscritto (click sul nome nella riga) */}
+      <Dialog open={memberDetailTarget !== null} onClose={() => setMemberDetailTarget(null)}>
+        <DialogHead title={t('loans.detailMemberTitle')} onClose={() => setMemberDetailTarget(null)} />
+        <DialogBody>
+          {memberDetail.isPending ? (
+            <p className="text-[13.5px] text-muted">{t('common.loading')}</p>
+          ) : memberDetail.isError ? (
+            <p className="text-[13.5px] text-danger">
+              {(memberDetail.error as ApiError | undefined)?.message ?? t('common.unexpected')}
+            </p>
+          ) : (
+            <>
+              <div className="mb-1.5 text-[11.5px] font-semibold text-muted">{t('loans.detailContacts')}</div>
+              <DetailGrid
+                items={[
+                  { label: t('members.fEmail'), value: memberDetail.data.email },
+                  { label: t('members.fPhone'), value: memberDetail.data.phone },
+                  {
+                    label: t('members.fStatus'),
+                    value: memberDetail.data.active ? t('common.status.active') : t('common.status.inactive')
+                  },
+                  {
+                    label: t('members.thRegistered'),
+                    value: memberDetail.data.registrationDate ? fmtDate(memberDetail.data.registrationDate, lang) : undefined
+                  }
+                ]}
+              />
+              <div className="mb-1.5 mt-4 text-[11.5px] font-semibold text-muted">{t('loans.detailAddressTitle')}</div>
+              {hasAddress(memberDetail.data) ? (
+                <DetailGrid
+                  items={[
+                    { label: t('members.fStreet'), value: memberDetail.data.street },
+                    { label: t('members.fZip'), value: memberDetail.data.zipCode },
+                    { label: t('members.fCity'), value: memberDetail.data.city },
+                    { label: t('members.fProvince'), value: memberDetail.data.province }
+                  ]}
+                />
+              ) : (
+                <p className="text-[13.5px] text-muted">{t('loans.detailNoAddress')}</p>
+              )}
+            </>
+          )}
+        </DialogBody>
+      </Dialog>
     </div>
   )
 }
@@ -370,6 +495,32 @@ function LoanStatusBadge({ loan }: { loan: Loan }) {
   const { t } = useI18n()
   if (loan.status === 'RETURNED') return <Badge variant="slate">{t('common.status.returned')}</Badge>
   return loan.overdue ? <Badge variant="red">{t('common.status.overdue')}</Badge> : <Badge variant="amber">{t('common.status.pending')}</Badge>
+}
+
+/** UX3: chiave i18n dello stato del libro (popup dettagli). */
+function bookStatusKey(status?: Book['status']): MessageKey {
+  if (status === 'CHECKED_OUT') return 'common.status.checkedOut'
+  if (status === 'RETURNED') return 'common.status.returned'
+  return 'common.status.available'
+}
+
+/** UX3: l'iscritto ha un indirizzo di domicilio registrato? */
+function hasAddress(member: Member): boolean {
+  return Boolean(member.street || member.zipCode || member.city || member.province)
+}
+
+/** UX3: griglia etichetta/valore per i popup di dettaglio (libro/iscritto). */
+function DetailGrid({ items }: { items: { label: string; value?: string | null }[] }) {
+  return (
+    <dl className="grid grid-cols-2 gap-x-3 gap-y-2.5">
+      {items.map(item => (
+        <div key={item.label} className="min-w-0">
+          <dt className="text-[11.5px] font-semibold text-muted">{item.label}</dt>
+          <dd className="break-words text-[13.5px]">{item.value ?? '—'}</dd>
+        </div>
+      ))}
+    </dl>
+  )
 }
 
 export interface LoanFormHandle {
