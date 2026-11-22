@@ -18,8 +18,8 @@ import { useToast } from '../lib/toast'
  * prima dell'autenticazione: logo personalizzato (o icona di default) e nome
  * configurato in Impostazioni → Avanzate.
  * UX2: nessun suggerimento delle credenziali di default in schermata;
- * selettore di lingua (FE10) presente anche qui e firma dell'autore
- * del progetto (Emanuele Paiano).
+ * selettore di lingua (FE10) presente anche qui.
+ * UX2c (S68): rimosso il nome dell'autore dalla schermata di login.
  */
 export function LoginPage() {
   const { t } = useI18n()
@@ -103,19 +103,8 @@ export function LoginPage() {
           </Button>
         </form>
 
-        {/* UX2: selettore di lingua (FE10) + firma dell'autore del progetto —
-            S66: nome come link al sito emanuelepaiano.com */}
-        <div className="mt-4 flex items-center justify-between gap-3">
-          <p className="min-w-0 truncate text-[12px] text-faint">
-            <a
-              href="https://emanuelepaiano.com"
-              target="_blank"
-              rel="noreferrer"
-              className="text-primary hover:underline"
-            >
-              {t('login.author')}
-            </a>
-          </p>
+        {/* UX2: selettore di lingua (FE10) — UX2c (S68): firma autore rimossa */}
+        <div className="mt-4 flex justify-end">
           <LanguageSelect />
         </div>
       </div>

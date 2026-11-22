@@ -261,7 +261,6 @@
   "login.password": "Contraseña",
   "login.submit": "Iniciar sesión",
   "login.submitBusy": "Iniciando sesión…",
-  "login.author": "Emanuele Paiano",
   "login.denied": "Acceso denegado",
   "login.unexpected": "Error inesperado. Inténtalo de nuevo.",
   "settings.forbiddenTitle": "Acceso no autorizado",

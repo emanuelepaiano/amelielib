@@ -261,7 +261,6 @@
   "login.password": "Mot de passe",
   "login.submit": "Connexion",
   "login.submitBusy": "Connexion…",
-  "login.author": "Emanuele Paiano",
   "login.denied": "Accès refusé",
   "login.unexpected": "Erreur inattendue. Réessayez.",
   "settings.forbiddenTitle": "Accès non autorisé",

@@ -261,7 +261,6 @@
   "login.password": "Пароль",
   "login.submit": "Войти",
   "login.submitBusy": "Вход…",
-  "login.author": "Emanuele Paiano",
   "login.denied": "Доступ запрещён",
   "login.unexpected": "Непредвиденная ошибка. Попробуйте снова.",
   "settings.forbiddenTitle": "Неавторизованный доступ",
