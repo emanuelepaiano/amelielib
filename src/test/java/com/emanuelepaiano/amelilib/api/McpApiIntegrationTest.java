@@ -3,6 +3,8 @@ package com.emanuelepaiano.amelielib.api;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -20,6 +22,8 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -45,6 +49,18 @@ class McpApiIntegrationTest {
 
     @LocalServerPort
     private int port;
+
+    // AG2 (TAG2.1): the file toggle (data/amelilib-advanced.json) has priority
+    // over the property — remove any leftover file so the property=true wins.
+    @BeforeAll
+    static void cleanAdvancedFile() throws Exception {
+        Files.deleteIfExists(Path.of("target/test/amelilib-advanced.json"));
+    }
+
+    @AfterAll
+    static void cleanAdvancedFileAfter() throws Exception {
+        Files.deleteIfExists(Path.of("target/test/amelilib-advanced.json"));
+    }
 
     @Test
     void mcpSenzaToken_401() throws Exception {

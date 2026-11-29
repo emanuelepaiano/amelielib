@@ -14,6 +14,8 @@ import jakarta.validation.constraints.NotNull;
  * → invariati; validati dal service: non vuoti, max 100/200 caratteri),
  * `logo` = data URL PNG personalizzata (opzionale: assente → invariato;
  * validata dal service: PNG, max 256 KB).
+ * AG2 (TAG2.1): `agentEnabled` = abilitazione del modulo agent (MCP)
+ * (opzionale: assente → invariato; priorità env &gt; file &gt; proprietà).
  */
 public record AdvancedSettingsRequest(
         @NotNull @Min(1)
@@ -21,5 +23,6 @@ public record AdvancedSettingsRequest(
         String csvDelimiter,
         String appName,
         String appTagline,
-        String logo) {
+        String logo,
+        Boolean agentEnabled) {
 }

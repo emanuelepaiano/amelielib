@@ -8,12 +8,14 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Base64;
+import java.util.Locale;
 import java.util.regex.Pattern;
 
 /**
@@ -27,11 +29,14 @@ import java.util.regex.Pattern;
  * ({@link #csvDelimiter()}, esposto come {@link CsvConfigProvider} e usato
  * dal {@code CsvService} per export e import) e, da AM13, l'identità
  * dell'app: nome ({@link #appName()}), slogan ({@link #appTagline()}) e
- * logo personalizzato ({@link #logo()}, data URL PNG).
+ * logo personalizzato ({@link #logo()}, data URL PNG). Da AG2 (TAG2.1)
+ * contiene anche l'abilitazione del modulo agent ({@link #agentEnabled()},
+ * esposta come {@link AgentEnabledProvider} e usata dal {@code McpAccessFilter}
+ * per abilitare/disabilitare {@code POST /mcp} a runtime, senza restart).
  * File assente o corrotto → valore di default.
  */
 @Service
-public class AdvancedSettingsService implements LoanPeriodProvider, CsvConfigProvider {
+public class AdvancedSettingsService implements LoanPeriodProvider, CsvConfigProvider, AgentEnabledProvider {
 
     /** Durata predefinita del prestito in giorni (storia: 14). */
     public static final int DEFAULT_LOAN_PERIOD_DAYS = 14;
@@ -62,11 +67,14 @@ public class AdvancedSettingsService implements LoanPeriodProvider, CsvConfigPro
 
     private final ObjectMapper objectMapper;
     private final String filePath;
+    private final Environment environment;
 
     public AdvancedSettingsService(ObjectMapper objectMapper,
-                                  @Value("${amelilib.advanced-file:data/amelilib-advanced.json}") String filePath) {
+                                  @Value("${amelilib.advanced-file:data/amelilib-advanced.json}") String filePath,
+                                  Environment environment) {
         this.objectMapper = objectMapper;
         this.filePath = filePath;
+        this.environment = environment;
     }
 
     /** Durata predefinita del prestito: file se presente e valido, altrimenti default. */
@@ -102,21 +110,54 @@ public class AdvancedSettingsService implements LoanPeriodProvider, CsvConfigPro
         return settings != null ? settings.logo() : null;
     }
 
+    /**
+     * AG2 (TAG2.1): abilitazione del modulo agent — valore EFFETTIVO, con
+     * priorità env &gt; file &gt; proprietà:
+     * <ol>
+     *   <li>variabile d'ambiente {@code AMELIB_AGENT_ENABLED} (override di
+     *       deployment, se impostata a {@code true}/{@code false});</li>
+     *   <li>valore del file {@code data/amelilib-advanced.json} (toggle di
+     *       Settings → Advanced, se presente);</li>
+     *   <li>proprietà {@code amelilib.agent.enabled} (default {@code false}).</li>
+     * </ol>
+     * Letta a ogni chiamata: il toggle è attivo a runtime, senza restart.
+     */
+    @Override
+    public boolean enabled() {
+        String env = environment.getProperty("AMELIB_AGENT_ENABLED");
+        if (env != null && !env.isBlank()) {
+            String value = env.trim().toLowerCase(Locale.ROOT);
+            if (value.equals("true")) {
+                return true;
+            }
+            if (value.equals("false")) {
+                return false;
+            }
+            log.warn("Valore non valido per AMELIB_AGENT_ENABLED: {} (ignorato)", env);
+        }
+        AdvancedSettings settings = load();
+        if (settings != null && settings.agentEnabled() != null) {
+            return settings.agentEnabled();
+        }
+        return Boolean.parseBoolean(environment.getProperty("amelilib.agent.enabled", "false"));
+    }
+
     /** AM13: identità dell'app per la sidebar (GET /api/brand, tutti i ruoli autenticati). */
     public BrandResponse brand() {
         return new BrandResponse(appName(), appTagline(), logo());
     }
 
-    /** Impostazioni correnti (default se file assente). */
+    /** Impostazioni correnti (default se file assente; AG2: + abilitazione agent effettiva). */
     public AdvancedSettingsResponse current() {
-        return toResponse(loanDays(), csvDelimiter(), appName(), appTagline(), logo());
+        return toResponse(loanDays(), csvDelimiter(), appName(), appTagline(), logo(), enabled());
     }
 
     /**
      * Salva le impostazioni nel file JSON. Il nuovo valore è attivo per i
      * prossimi check-out (e per l'export/import CSV). I campi
-     * {@code csvDelimiter}, {@code appName}, {@code appTagline} e
-     * {@code logo} sono opzionali: assenti → mantengono il valore corrente.
+     * {@code csvDelimiter}, {@code appName}, {@code appTagline},
+     * {@code logo} e {@code agentEnabled} sono opzionali: assenti →
+     * mantengono il valore corrente.
      */
     public AdvancedSettingsResponse save(AdvancedSettingsRequest request) {
         AdvancedSettings current = load();
@@ -151,12 +192,17 @@ public class AdvancedSettingsService implements LoanPeriodProvider, CsvConfigPro
             logo = current != null ? current.logo() : null;
         }
 
+        Boolean agentEnabled = request.agentEnabled() != null
+                ? request.agentEnabled()
+                : (current != null ? current.agentEnabled() : null);
+
         AdvancedSettings settings = new AdvancedSettings(
                 request.loanDays(),
                 delimiter != null ? delimiter : DEFAULT_CSV_DELIMITER,
                 name != null ? name : (current != null ? current.appName() : null),
                 tagline != null ? tagline : (current != null ? current.appTagline() : null),
-                logo);
+                logo,
+                agentEnabled);
         write(settings);
         return current();
     }
@@ -173,7 +219,8 @@ public class AdvancedSettingsService implements LoanPeriodProvider, CsvConfigPro
                         ? current.csvDelimiter() : DEFAULT_CSV_DELIMITER,
                 current != null ? current.appName() : null,
                 current != null ? current.appTagline() : null,
-                null);
+                null,
+                current != null ? current.agentEnabled() : null);
         write(settings);
         return current();
     }
@@ -195,8 +242,9 @@ public class AdvancedSettingsService implements LoanPeriodProvider, CsvConfigPro
     }
 
     private static AdvancedSettingsResponse toResponse(int loanDays, String csvDelimiter,
-                                                      String appName, String appTagline, String logo) {
-        return new AdvancedSettingsResponse(loanDays, csvDelimiter, appName, appTagline, logo);
+                                                       String appName, String appTagline, String logo,
+                                                       boolean agentEnabled) {
+        return new AdvancedSettingsResponse(loanDays, csvDelimiter, appName, appTagline, logo, agentEnabled);
     }
 
     /**
@@ -226,9 +274,13 @@ public class AdvancedSettingsService implements LoanPeriodProvider, CsvConfigPro
         }
     }
 
-    /** Record serializzato nel file JSON (AM13: + nome app, slogan e logo). */
+    /**
+     * Record serializzato nel file JSON (AM13: + nome app, slogan e logo;
+     * AG2: + abilitazione del modulo agent, {@code null} se non configurata).
+     */
     public record AdvancedSettings(int loanDays, String csvDelimiter,
-                                  String appName, String appTagline, String logo) {
+                                  String appName, String appTagline, String logo,
+                                  Boolean agentEnabled) {
     }
 
     private void write(AdvancedSettings settings) {
