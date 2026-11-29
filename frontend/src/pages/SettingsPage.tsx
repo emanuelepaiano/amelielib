@@ -691,6 +691,8 @@ function AdvancedTab() {
   const [tagline, setTagline] = useState('')
   // AM13: data URL del PNG selezionato (inviato solo con Salva)
   const [logo, setLogo] = useState<string | null>(null)
+  // AG2: toggle del modulo agent/MCP (stato effettivo, priorità env > file > proprietà)
+  const [agentEnabled, setAgentEnabled] = useState(false)
   const logoRef = useRef<HTMLInputElement>(null)
   const loaded = useRef(false)
 
@@ -701,6 +703,7 @@ function AdvancedTab() {
     setDelimiter(data.csvDelimiter ?? ',')
     setAppName(data.appName ?? 'Amelielib')
     setTagline(data.appTagline ?? 'la libreria di amelie')
+    setAgentEnabled(data.agentEnabled ?? false)
   }, [data])
 
   function onLogoFile(e: ChangeEvent<HTMLInputElement>) {
@@ -740,7 +743,8 @@ function AdvancedTab() {
         csvDelimiter: delimiter,
         ...(appName.trim() ? { appName: appName.trim() } : {}),
         ...(tagline.trim() ? { appTagline: tagline.trim() } : {}),
-        ...(logo ? { logo } : {})
+        ...(logo ? { logo } : {}),
+        agentEnabled
       },
       {
         onSuccess: () => {
@@ -832,6 +836,26 @@ function AdvancedTab() {
                   onChange={onLogoFile}
                 />
               </div>
+            </Field>
+          </div>
+        </section>
+
+        {/* AG2: sezione Agent — toggle del modulo agent/MCP a runtime (senza restart).
+            Lo stato mostrato è quello EFFETTIVO (priorità: env AMELIB_AGENT_ENABLED
+            > file > proprietà), quindi può differire dal valore salvato. */}
+        <section className="rounded-xl border border-line bg-background px-4 py-4">
+          <h3 className="text-[13px] font-semibold">{t('settings.adv.section.agent')}</h3>
+          <p className="mt-1.5 text-[12.5px] text-muted">{t('settings.adv.agentHint')}</p>
+          <div className="mt-3">
+            <CheckboxRow
+              checked={agentEnabled}
+              onChange={setAgentEnabled}
+              label={t('settings.adv.agentEnabled')}
+            />
+            <Field label={t('settings.adv.agentEndpoint')}>
+              <code className="block rounded-md bg-muted px-2.5 py-1.5 text-[12.5px]">
+                {window.location.origin}/mcp
+              </code>
             </Field>
           </div>
         </section>
