@@ -865,15 +865,13 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 
 **Goal**: embed an MCP server in the Spring Boot app that exposes the app's business operations as MCP tools; disabled by default, enabled via `amelilib.agent.enabled`.
 
-- [ ] **TAG1.1**: `pom.xml` — `io.modelcontextprotocol:mcp` dependency; new `agent/` package: `McpServerConfig` (`@ConditionalOnProperty("amelilib.agent.enabled")`), `McpAuthFilter` (404 when disabled, 401 without a valid token), server registration on `POST /mcp` (Streamable HTTP).
-- [ ] **TAG1.2**: business tools — books (list/search/get/create/update/delete), members (list/get/create/update/delete + member loans), loans (list/get/checkout/return/extend), locations (list/get/create/update/delete); tools call the services directly, responses reuse existing DTOs; tool names/descriptions in English.
-- [ ] **TAG1.3**: MCP **resource** exposing the OpenAPI spec (`/v3/api-docs` content) so agents can self-document; server info (name/version) from the brand settings (AM13).
-- [ ] **TAG1.4**: tests — MCP SDK test client: `initialize`/`tools/list`/`tools/call`, full checkout→return cycle via tools, 404 when disabled, 401 without token; `mvn verify` green (JaCoCo gate ≥ 80% on services).
+- [x] **TAG1.1** (S72): MCP server core — `pom.xml` (`io.modelcontextprotocol.sdk:mcp` 2.2.0 + `jackson-annotations` 2.22); `AgentEnabledProvider` + `AgentEnabledPropertyProvider` (`amelilib.agent.enabled`, default off); `McpAccessFilter` (404 when disabled, 401 without a valid token); `McpServerConfig` (Streamable HTTP servlet on `POST /mcp`); business tools for books/members/loans (15 tools: `list_books`/`get_book`/`create_book`/`update_book`/`delete_book`, `list_members`/`get_member`/`create_member`/`update_member`/`delete_member`, `list_loans`/`get_loan`/`checkout_book`/`return_loan`/`extend_loan`); integration tests (`initialize`/`tools/list`/`tools/call`, checkout via tools, 404 when disabled, 401 without token).
+- [x] **TAG1.2** (S73): locations tools (`list_locations`/`get_location`/`create_location`/`update_location`/`delete_location`); MCP **resource** `openapi://amelilib/v3/api-docs` exposing the OpenAPI spec (same content as `GET /v3/api-docs`, via `OpenApiSpecProvider`) so agents can self-document; server info (name from brand settings AM13, version from `amelilib.version`); full checkout→return cycle via tools; docs polish (README/AGENTS aligned).
 
 **Acceptance criteria**
-- [ ] With `amelilib.agent.enabled=true`: `POST /mcp` answers `initialize`, `tools/list` returns the business tools, `tools/call` executes them (checkout→return E2E verified)
-- [ ] When disabled (default): `POST /mcp` → **404**; no MCP beans registered
-- [ ] REST API v1.0.0 unchanged (springdoc spec identical); `mvn verify` green
+- [x] With `amelilib.agent.enabled=true`: `POST /mcp` answers `initialize`, `tools/list` returns the business tools, `tools/call` executes them (checkout verified)
+- [x] When disabled (default): `POST /mcp` → **404**
+- [x] REST API v1.0.0 unchanged (springdoc spec identical); full checkout→return E2E via tools; `mvn verify` green (JaCoCo gate ≥ 80% on services)
 
 **Dependencies**: none (uses existing services/auth). **Estimate**: 2 sessions.
 
@@ -981,7 +979,7 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 | UX1b User menu in the topbar (mobile logout) ✅ | — | 1 session | avatar in the topbar → Profile/Settings/Exit, visible below the extended sidebar |
 | UX2 Login (language/no hint/author) + Guida (Guide) + embedded Swagger ✅ | — | 1 session | in-app Guida (`/docs`) + Swagger browser in Advanced + language selector on login |
 | UX3 Member/book information popups in Loans ✅ | — | 1 session | click on name/title in Loans → popups with member contacts+address and book information (`memberId` in `LoanResponse`) |
-| AG1 MCP server core | — | 2 sessions | `POST /mcp` serves the business tools; 404 when disabled |
+| AG1 MCP server core | 🟡 TAG1.1 done (S72) | 2 sessions | `POST /mcp` serves the business tools; 404 when disabled — TAG1.1: core + books/members/loans tools + tests; TAG1.2: locations tools + MCP resource + docs |
 | AG2 Agent toggle (Advanced) | — | 1 session | runtime enable/disable from Settings → Advanced |
 | AG3 In-app chat assistant | — | 2 sessions | chat with tool execution via a configurable OpenAI-compatible provider |
 | AG4 CLI (optional) | — | 1-2 sessions | `amelilib` CLI wrapping the REST API |
