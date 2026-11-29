@@ -154,12 +154,12 @@ export interface paths {
         };
         /**
          * Impostazioni avanzate correnti
-         * @description Durata predefinita del prestito in giorni (default 14), separatore di colonne CSV (default `,`), identità dell'app: appName (default "Amelielib"), appTagline (default "la libreria di amelie"), logo (data URL PNG o null) e agentEnabled (AG2: abilitazione EFFETTIVA del modulo agent/MCP, priorità env AMELIB_AGENT_ENABLED > file > proprietà amelilib.agent.enabled, default false). Solo Administrator.
+         * @description Durata predefinita del prestito in giorni (default 14), separatore di colonne CSV (default `,`), identità dell'app: appName (default "Amelielib"), appTagline (default "la libreria di amelie"), logo (data URL PNG o null) e agentEnabled (AG2: abilitazione EFFETTIVA del modulo agent/MCP, priorità env AMELIB_AGENT_ENABLED > file > proprietà amelilib.agent.enabled, default false). AG3: configurazione provider LLM per l'assistente in-app — llmBaseUrl, llmModel e llmApiKey (MASCHERATA, mai in chiaro); se manca anche uno dei tre campi l'assistente è disabilitato (POST /api/assistant/chat risponde 503). Solo Administrator.
          */
         get: operations["get_1"];
         /**
          * Aggiorna le impostazioni avanzate
-         * @description body: loanDays (≥ 1), csvDelimiter opzionale (carattere singolo, diverso da " e dai spazi/a capo; assente → invariato), appName/appTagline opzionali (non vuoti, max 100/200 caratteri; assenti → invariati), logo opzionale (data URL PNG, max 256 KB; assente → invariato) e agentEnabled opzionale (AG2: abilita/disabilita il modulo agent/MCP a runtime, senza restart; assente → invariato; la variabile d'ambiente AMELIB_AGENT_ENABLED ha priorità su questo valore). Solo Administrator; i nuovi valori sono attivi per i check-out senza scadenza esplicita, per l'export/import CSV, per la sidebar (GET /api/brand) e per l'endpoint MCP (POST /mcp).
+         * @description body: loanDays (≥ 1), csvDelimiter opzionale (carattere singolo, diverso da " e dai spazi/a capo; assente → invariato), appName/appTagline opzionali (non vuoti, max 100/200 caratteri; assenti → invariati), logo opzionale (data URL PNG, max 256 KB; assente → invariato) e agentEnabled opzionale (AG2: abilita/disabilita il modulo agent/MCP a runtime, senza restart; assente → invariato; la variabile d'ambiente AMELIB_AGENT_ENABLED ha priorità su questo valore). AG3: llmBaseUrl/llmApiKey/llmModel opzionali (configurazione provider LLM per l'assistente in-app, OpenAI-compatibile: OpenAI, Ollama, LM Studio, vLLM, Groq, OpenRouter; assenti → invariati; llmBaseUrl/llmModel vuoti → cancellati, llmApiKey vuota → invariata; la chiave non è mai restituita in chiaro). Solo Administrator; i nuovi valori sono attivi per i check-out senza scadenza esplicita, per l'export/import CSV, per la sidebar (GET /api/brand), per l'endpoint MCP (POST /mcp) e per l'assistente (POST /api/assistant/chat).
          */
         put: operations["put"];
         post?: never;
@@ -399,6 +399,26 @@ export interface paths {
          * @description Verifica le credenziali e restituisce un token (valido 12 ore) da inviare negli endpoint protetti nell'header `Authorization: Bearer <token>`. Credenziali errate → 401.
          */
         post: operations["login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assistant/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Chat con l'assistente AI
+         * @description body: message (obbligatorio) + conversationId (opzionale, per continuare una conversazione esistente). L'assistente usa i tool della libreria (libri/iscritti/prestiti/posizioni) via function calling (ciclo limitato: max 5 iterazioni, timeout 60 s). Risposta: reply (testo del modello), actions (tool eseguiti), conversationId. 503 se nessun provider LLM è configurato (Impostazioni → Avanzate), 502 su errore del provider, 504 su timeout. Tutti i ruoli autenticati.
+         */
+        post: operations["chat"];
         delete?: never;
         options?: never;
         head?: never;
@@ -776,6 +796,9 @@ export interface components {
             appTagline?: string;
             logo?: string;
             agentEnabled?: boolean;
+            llmBaseUrl?: string;
+            llmApiKey?: string;
+            llmModel?: string;
         };
         AdvancedSettingsResponse: {
             /** Format: int32 */
@@ -785,6 +808,9 @@ export interface components {
             appTagline?: string;
             logo?: string;
             agentEnabled?: boolean;
+            llmBaseUrl?: string;
+            llmModel?: string;
+            llmApiKey?: string;
         };
         LoanRequest: {
             /** Format: int64 */
@@ -839,6 +865,15 @@ export interface components {
             role?: "ADMIN" | "OPERATOR";
             /** Format: date-time */
             expiresAt?: string;
+        };
+        AssistantRequest: {
+            message: string;
+            conversationId?: string;
+        };
+        AssistantResponse: {
+            reply: string;
+            actions: string[];
+            conversationId: string;
         };
         UserCreateRequest: {
             username: string;
@@ -928,28 +963,28 @@ export interface components {
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
-            numberOfElements?: number;
-            /** Format: int32 */
             size?: number;
             content?: components["schemas"]["MemberResponse"][];
             /** Format: int32 */
             number?: number;
+            /** Format: int32 */
+            numberOfElements?: number;
+            sort?: components["schemas"]["SortObject"][];
             first?: boolean;
             last?: boolean;
-            sort?: components["schemas"]["SortObject"][];
             pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
         PageableObject: {
             /** Format: int64 */
             offset?: number;
-            paged?: boolean;
-            unpaged?: boolean;
             sort?: components["schemas"]["SortObject"][];
             /** Format: int32 */
             pageNumber?: number;
             /** Format: int32 */
             pageSize?: number;
+            paged?: boolean;
+            unpaged?: boolean;
         };
         SortObject: {
             direction?: string;
@@ -964,15 +999,15 @@ export interface components {
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
-            numberOfElements?: number;
-            /** Format: int32 */
             size?: number;
             content?: components["schemas"]["LocationResponse"][];
             /** Format: int32 */
             number?: number;
+            /** Format: int32 */
+            numberOfElements?: number;
+            sort?: components["schemas"]["SortObject"][];
             first?: boolean;
             last?: boolean;
-            sort?: components["schemas"]["SortObject"][];
             pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
@@ -982,15 +1017,15 @@ export interface components {
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
-            numberOfElements?: number;
-            /** Format: int32 */
             size?: number;
             content?: components["schemas"]["LoanResponse"][];
             /** Format: int32 */
             number?: number;
+            /** Format: int32 */
+            numberOfElements?: number;
+            sort?: components["schemas"]["SortObject"][];
             first?: boolean;
             last?: boolean;
-            sort?: components["schemas"]["SortObject"][];
             pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
@@ -1005,15 +1040,15 @@ export interface components {
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
-            numberOfElements?: number;
-            /** Format: int32 */
             size?: number;
             content?: components["schemas"]["BookResponse"][];
             /** Format: int32 */
             number?: number;
+            /** Format: int32 */
+            numberOfElements?: number;
+            sort?: components["schemas"]["SortObject"][];
             first?: boolean;
             last?: boolean;
-            sort?: components["schemas"]["SortObject"][];
             pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
@@ -1029,15 +1064,15 @@ export interface components {
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
-            numberOfElements?: number;
-            /** Format: int32 */
             size?: number;
             content?: components["schemas"]["UserResponse"][];
             /** Format: int32 */
             number?: number;
+            /** Format: int32 */
+            numberOfElements?: number;
+            sort?: components["schemas"]["SortObject"][];
             first?: boolean;
             last?: boolean;
-            sort?: components["schemas"]["SortObject"][];
             pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
@@ -1870,6 +1905,30 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["LoginResponse"];
+                };
+            };
+        };
+    };
+    chat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AssistantResponse"];
                 };
             };
         };

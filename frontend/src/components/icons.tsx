@@ -218,3 +218,10 @@ export const IconUpload = ({ className, size = 14 }: P & { size?: number }) => (
     <line x1="12" y1="3" x2="12" y2="15" />
   </Svg>
 )
+
+// AG3: assistente AI (bolla di chat)
+export const IconChat = ({ className }: P) => (
+  <Svg className={className}>
+    <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />
+  </Svg>
+)

@@ -9,6 +9,7 @@ import { DashboardPage } from './pages/DashboardPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { ProfilePage } from './pages/ProfilePage'
 import { GuidePage } from './pages/GuidePage'
+import { AssistantPage } from './pages/AssistantPage'
 import { LoginPage } from './pages/LoginPage'
 import { getSession } from './lib/auth'
 import { useToast } from './lib/toast'
@@ -65,6 +66,8 @@ export default function App() {
         <Route path="iscritti" element={<MembersPage />} />
         <Route path="prestiti" element={<LoansPage />} />
         <Route path="posizioni" element={<LocationsPage />} />
+        {/* AG3: assistente AI — tutti i ruoli autenticati */}
+        <Route path="assistente" element={<AssistantPage />} />
         <Route path="profilo" element={<ProfilePage />} />
         <Route path="guida" element={<GuidePage />} />
         <Route path="impostazioni" element={<RequireAdmin />} />
