@@ -1,0 +1,147 @@
+package com.emanuelepaiano.amelielib.agent;
+
+import com.emanuelepaiano.amelielib.exception.AssistantTimeoutException;
+import com.emanuelepaiano.amelielib.exception.LlmProviderException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.sun.net.httpserver.HttpServer;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.io.OutputStream;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/**
+ * AG3 (TAG3.3): unit test di {@link OpenAiCompatibleProvider} contro un
+ * server HTTP mock OpenAI-compatibile (JDK {@code HttpServer}, nessuna
+ * dipendenza aggiuntiva): round-trip chat-completions, parsing dei
+ * {@code tool_calls}, formato del payload (model/messages/tools/tool_choice
+ * + Bearer), mappatura degli errori (HTTP non 2xx → 502, risposta non
+ * valida → 502, connessione rifiutata → 504).
+ */
+class OpenAiCompatibleProviderTest {
+
+    private final ObjectMapper objectMapper = new ObjectMapper();
+
+    private HttpServer server;
+    private String baseUrl;
+    private OpenAiCompatibleProvider provider;
+
+    // Stato del mock: risposta fissa + ultima richiesta catturata
+    private volatile int cannedStatus = 200;
+    private volatile String cannedBody = "{\"choices\":[{\"message\":{\"content\":\"Ciao\"}}]}";
+    private volatile String lastBody;
+    private volatile String lastAuth;
+
+    @BeforeEach
+    void setUp() throws IOException {
+        server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
+        server.createContext("/v1/chat/completions", exchange -> {
+            lastBody = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+            lastAuth = exchange.getRequestHeaders().getFirst("Authorization");
+            byte[] out = cannedBody.getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(cannedStatus, out.length);
+            try (OutputStream os = exchange.getResponseBody()) {
+                os.write(out);
+            }
+        });
+        server.start();
+        // slash finale: il provider deve normalizzare la baseUrl
+        baseUrl = "http://localhost:" + server.getAddress().getPort() + "/v1/";
+        provider = new OpenAiCompatibleProvider(objectMapper);
+    }
+
+    @AfterEach
+    void tearDown() {
+        server.stop(0);
+    }
+
+    private LlmConfig config() {
+        return new LlmConfig(baseUrl, "sk-test", "test-model");
+    }
+
+    // TAG3.3: risposta testuale semplice → content, nessun tool call
+    @Test
+    void chatRispostaTestuale_restituisceIlContenuto() {
+        LlmResponse response = provider.chat(config(),
+                List.of(ChatMessage.system("Sei l'assistente."), ChatMessage.user("Ciao?")), List.of());
+
+        assertThat(response.content()).isEqualTo("Ciao");
+        assertThat(response.toolCalls()).isEmpty();
+    }
+
+    // TAG3.3: payload OpenAI — model, messages, tools, tool_choice, Bearer
+    @Test
+    void chatConTool_inviaIlPayloadOpenAi() throws IOException {
+        ToolSpec spec = new ToolSpec("list_books", "Elenco libri",
+                Map.of("type", "object", "properties", Map.of()));
+        provider.chat(config(), List.of(ChatMessage.user("Elenco?")), List.of(spec));
+
+        JsonNode body = objectMapper.readTree(lastBody);
+        assertThat(body.path("model").asText()).isEqualTo("test-model");
+        assertThat(body.path("messages").get(0).path("role").asText()).isEqualTo("user");
+        assertThat(body.path("messages").get(0).path("content").asText()).isEqualTo("Elenco?");
+        assertThat(body.path("tool_choice").asText()).isEqualTo("auto");
+        JsonNode tool = body.path("tools").get(0);
+        assertThat(tool.path("type").asText()).isEqualTo("function");
+        assertThat(tool.path("function").path("name").asText()).isEqualTo("list_books");
+        assertThat(tool.path("function").path("description").asText()).isEqualTo("Elenco libri");
+        assertThat(lastAuth).isEqualTo("Bearer sk-test");
+    }
+
+    // TAG3.3: round-trip tool call — il provider parsia id/name/arguments
+    @Test
+    void chatConToolCalls_parsaLeChiamate() {
+        cannedBody = "{\"choices\":[{\"message\":{\"content\":null,"
+                + "\"tool_calls\":[{\"id\":\"call_1\",\"type\":\"function\","
+                + "\"function\":{\"name\":\"list_books\",\"arguments\":\"{\\\"q\\\":\\\"rosa\\\"}\"}}]}}]}";
+
+        LlmResponse response = provider.chat(config(), List.of(ChatMessage.user("Cerca rosa")), List.of());
+
+        assertThat(response.content()).isNull();
+        assertThat(response.toolCalls()).hasSize(1);
+        ChatMessage.ToolCall call = response.toolCalls().get(0);
+        assertThat(call.id()).isEqualTo("call_1");
+        assertThat(call.name()).isEqualTo("list_books");
+        assertThat(call.arguments()).isEqualTo("{\"q\":\"rosa\"}");
+    }
+
+    // TAG3.3: HTTP non 2xx dal provider → LlmProviderException (502)
+    @Test
+    void chatErroreHttp_lanciaLlmProviderException() {
+        cannedStatus = 500;
+        cannedBody = "{\"error\":\"mock provider failure\"}";
+
+        assertThatThrownBy(() -> provider.chat(config(), List.of(ChatMessage.user("x")), List.of()))
+                .isInstanceOf(LlmProviderException.class)
+                .hasMessageContaining("500");
+    }
+
+    // TAG3.3: risposta non JSON → LlmProviderException (502)
+    @Test
+    void chatRispostaNonJson_lanciaLlmProviderException() {
+        cannedBody = "not json";
+
+        assertThatThrownBy(() -> provider.chat(config(), List.of(ChatMessage.user("x")), List.of()))
+                .isInstanceOf(LlmProviderException.class)
+                .hasMessageContaining("non valida");
+    }
+
+    // TAG3.3: connessione rifiutata → AssistantTimeoutException (504)
+    @Test
+    void chatConnessioneRifiutata_lanciaAssistantTimeoutException() {
+        LlmConfig unreachable = new LlmConfig("http://localhost:1/v1", "sk-test", "test-model");
+
+        assertThatThrownBy(() -> provider.chat(unreachable, List.of(ChatMessage.user("x")), List.of()))
+                .isInstanceOf(AssistantTimeoutException.class);
+    }
+}
