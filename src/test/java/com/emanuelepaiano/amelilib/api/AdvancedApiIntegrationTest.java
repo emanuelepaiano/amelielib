@@ -69,6 +69,7 @@ class AdvancedApiIntegrationTest {
 
     // TAM4.3: file assente → durata predefinita 14 giorni
     // AM13: + nome/slogan di default e logo null
+    // AG2 (TAG2.1): + agentEnabled di default false
     @Test
     void adminOttieneAvanzateConFileAssente_200Default() throws Exception {
         Files.deleteIfExists(Path.of(advancedFile));
@@ -81,7 +82,43 @@ class AdvancedApiIntegrationTest {
                 .andExpect(jsonPath("$.csvDelimiter").value(","))
                 .andExpect(jsonPath("$.appName").value("Amelielib"))
                 .andExpect(jsonPath("$.appTagline").value("la libreria di amelie"))
-                .andExpect(jsonPath("$.logo").doesNotExist());
+                .andExpect(jsonPath("$.logo").doesNotExist())
+                .andExpect(jsonPath("$.agentEnabled").value(false));
+    }
+
+    // AG2 (TAG2.1): agentEnabled salvato → 200, GET successivo lo restituisce,
+    // assente nel PUT → mantiene il valore corrente (poi si ripristina il default)
+    @Test
+    void adminSalvaAgentEnabled_200EGetLoRestituisce() throws Exception {
+        Files.deleteIfExists(Path.of(advancedFile));
+        String token = login("admin", "admin");
+
+        mockMvc.perform(put("/api/admin/advanced")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"loanDays\":14,\"agentEnabled\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.agentEnabled").value(true));
+
+        JsonNode saved = MAPPER.readTree(Files.readString(Path.of(advancedFile)));
+        assertThat(saved.get("agentEnabled").asBoolean()).isTrue();
+
+        // agentEnabled assente nel PUT → mantiene il valore corrente
+        mockMvc.perform(put("/api/admin/advanced")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"loanDays\":21}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.loanDays").value(21))
+                .andExpect(jsonPath("$.agentEnabled").value(true));
+
+        // Disattiva e ripristina il default
+        mockMvc.perform(put("/api/admin/advanced")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"loanDays\":14,\"agentEnabled\":false}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.agentEnabled").value(false));
     }
 
     // TAM12.1: separatore salvato → export e import lo usano (poi si ripristina il default)

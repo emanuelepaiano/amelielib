@@ -107,7 +107,7 @@ CRUD of book locations (shelves/corridors); available to both roles.
 |---|---|---|
 | GET | `/actuator/health` | `{"status":"UP","groups":["liveness","readiness"]}`; used by the container healthcheck (the other actuator endpoints are hidden) |
 
-### MCP server (AG1)
+### MCP server (AG1/AG2)
 
 Model Context Protocol endpoint for AI agents (Streamable HTTP transport).
 Disabled by default (`amelilib.agent.enabled=false`); when disabled, `POST /mcp`
@@ -115,6 +115,11 @@ returns **404**. When enabled it requires a valid Bearer token (**401** if
 missing/invalid). The endpoint is a servlet outside the `DispatcherServlet`.
 The server name comes from the brand settings (AM13, default `Amelielib`) and
 the version mirrors the application version (`amelilib.version`).
+
+**AG2**: the agent module can be toggled at runtime (no restart) from
+Settings → Advanced (`agentEnabled` in `data/amelilib-advanced.json`). The
+effective state has priority **env `AMELIB_AGENT_ENABLED` > file > property
+`amelilib.agent.enabled`** (default off).
 
 | Method | Path | Notes |
 |---|---|---|
@@ -151,8 +156,8 @@ the version mirrors the application version (`amelilib.version`).
 
 | Method | Path | Notes |
 |---|---|---|
-| GET | `/api/admin/advanced` | current advanced settings: `loanDays` (default loan period in days, default 14), `csvDelimiter` (CSV column delimiter, default `,`), `appName` (default `Amelielib`), `appTagline` (default `la libreria di amelie`), `logo` (PNG data URL or `null`) (AM13) |
-| PUT | `/api/admin/advanced` | body `loanDays` (≥ 1) + `csvDelimiter` optional (single character, different from `"` and from whitespace/newline; missing → unchanged) + `appName`/`appTagline` optional (AM13: non-empty, max 100/200 characters, missing → unchanged) + `logo` optional (AM13: PNG data URL, max 256 KB, missing → unchanged, **400** if invalid); the new values are active for check-outs **without an explicit `dueDate`**, for CSV export/import and for the sidebar (AM13); saved in `data/amelilib-advanced.json` (outside the business database) |
+| GET | `/api/admin/advanced` | current advanced settings: `loanDays` (default loan period in days, default 14), `csvDelimiter` (CSV column delimiter, default `,`), `appName` (default `Amelielib`), `appTagline` (default `la libreria di amelie`), `logo` (PNG data URL or `null`) (AM13), `agentEnabled` (AG2: **effective** enablement of the agent/MCP module — priority env `AMELIB_AGENT_ENABLED` > file > property `amelilib.agent.enabled`, default `false`) |
+| PUT | `/api/admin/advanced` | body `loanDays` (≥ 1) + `csvDelimiter` optional (single character, different from `"` and from whitespace/newline; missing → unchanged) + `appName`/`appTagline` optional (AM13: non-empty, max 100/200 characters, missing → unchanged) + `logo` optional (AM13: PNG data URL, max 256 KB, missing → unchanged, **400** if invalid) + `agentEnabled` optional (AG2: enables/disables the agent/MCP module at runtime, **no restart**; missing → unchanged; the env var `AMELIB_AGENT_ENABLED` takes priority over this value); the new values are active for check-outs **without an explicit `dueDate`**, for CSV export/import, for the sidebar (AM13) and for the MCP endpoint (`POST /mcp`, AG2); saved in `data/amelilib-advanced.json` (outside the business database) |
 | DELETE | `/api/admin/advanced/logo` | AM13: removes the custom logo (back to the default logo); 204 even if already missing; the other fields remain unchanged |
 
 ### App identity (AM13/AM14, public)

@@ -31,9 +31,10 @@ public class AdvancedController {
 
     @GetMapping
     @Operation(summary = "Impostazioni avanzate correnti",
-            description = "Durata predefinita del prestito in giorni (default 14), separatore di colonne CSV (default `,`) e identità "
-                    + "dell'app: appName (default \"Amelielib\"), appTagline (default \"la libreria di amelie\"), logo (data URL PNG o null). "
-                    + "Solo Administrator.")
+            description = "Durata predefinita del prestito in giorni (default 14), separatore di colonne CSV (default `,`), identità "
+                    + "dell'app: appName (default \"Amelielib\"), appTagline (default \"la libreria di amelie\"), logo (data URL PNG o null) e "
+                    + "agentEnabled (AG2: abilitazione EFFETTIVA del modulo agent/MCP, priorità env AMELIB_AGENT_ENABLED > file > proprietà "
+                    + "amelilib.agent.enabled, default false). Solo Administrator.")
     public AdvancedSettingsResponse get() {
         return advancedSettingsService.current();
     }
@@ -41,8 +42,10 @@ public class AdvancedController {
     @PutMapping
     @Operation(summary = "Aggiorna le impostazioni avanzate",
             description = "body: loanDays (≥ 1), csvDelimiter opzionale (carattere singolo, diverso da \" e dai spazi/a capo; assente → invariato), "
-                    + "appName/appTagline opzionali (non vuoti, max 100/200 caratteri; assenti → invariati) e logo opzionale (data URL PNG, max 256 KB; assente → invariato). "
-                    + "Solo Administrator; i nuovi valori sono attivi per i check-out senza scadenza esplicita, per l'export/import CSV e per la sidebar (GET /api/brand).")
+                    + "appName/appTagline opzionali (non vuoti, max 100/200 caratteri; assenti → invariati), logo opzionale (data URL PNG, max 256 KB; assente → invariato) "
+                    + "e agentEnabled opzionale (AG2: abilita/disabilita il modulo agent/MCP a runtime, senza restart; assente → invariato; "
+                    + "la variabile d'ambiente AMELIB_AGENT_ENABLED ha priorità su questo valore). "
+                    + "Solo Administrator; i nuovi valori sono attivi per i check-out senza scadenza esplicita, per l'export/import CSV, per la sidebar (GET /api/brand) e per l'endpoint MCP (POST /mcp).")
     public AdvancedSettingsResponse put(@Valid @RequestBody AdvancedSettingsRequest request) {
         return advancedSettingsService.save(request);
     }

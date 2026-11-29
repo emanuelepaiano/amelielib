@@ -154,12 +154,12 @@ export interface paths {
         };
         /**
          * Impostazioni avanzate correnti
-         * @description Durata predefinita del prestito in giorni (default 14), separatore di colonne CSV (default `,`) e identità dell'app: appName (default "Amelielib"), appTagline (default "la libreria di amelie"), logo (data URL PNG o null). Solo Administrator.
+         * @description Durata predefinita del prestito in giorni (default 14), separatore di colonne CSV (default `,`), identità dell'app: appName (default "Amelielib"), appTagline (default "la libreria di amelie"), logo (data URL PNG o null) e agentEnabled (AG2: abilitazione EFFETTIVA del modulo agent/MCP, priorità env AMELIB_AGENT_ENABLED > file > proprietà amelilib.agent.enabled, default false). Solo Administrator.
          */
         get: operations["get_1"];
         /**
          * Aggiorna le impostazioni avanzate
-         * @description body: loanDays (≥ 1), csvDelimiter opzionale (carattere singolo, diverso da " e dai spazi/a capo; assente → invariato), appName/appTagline opzionali (non vuoti, max 100/200 caratteri; assenti → invariati) e logo opzionale (data URL PNG, max 256 KB; assente → invariato). Solo Administrator; i nuovi valori sono attivi per i check-out senza scadenza esplicita, per l'export/import CSV e per la sidebar (GET /api/brand).
+         * @description body: loanDays (≥ 1), csvDelimiter opzionale (carattere singolo, diverso da " e dai spazi/a capo; assente → invariato), appName/appTagline opzionali (non vuoti, max 100/200 caratteri; assenti → invariati), logo opzionale (data URL PNG, max 256 KB; assente → invariato) e agentEnabled opzionale (AG2: abilita/disabilita il modulo agent/MCP a runtime, senza restart; assente → invariato; la variabile d'ambiente AMELIB_AGENT_ENABLED ha priorità su questo valore). Solo Administrator; i nuovi valori sono attivi per i check-out senza scadenza esplicita, per l'export/import CSV, per la sidebar (GET /api/brand) e per l'endpoint MCP (POST /mcp).
          */
         put: operations["put"];
         post?: never;
@@ -775,6 +775,7 @@ export interface components {
             appName?: string;
             appTagline?: string;
             logo?: string;
+            agentEnabled?: boolean;
         };
         AdvancedSettingsResponse: {
             /** Format: int32 */
@@ -783,6 +784,7 @@ export interface components {
             appName?: string;
             appTagline?: string;
             logo?: string;
+            agentEnabled?: boolean;
         };
         LoanRequest: {
             /** Format: int64 */
@@ -926,12 +928,12 @@ export interface components {
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
+            numberOfElements?: number;
+            /** Format: int32 */
             size?: number;
             content?: components["schemas"]["MemberResponse"][];
             /** Format: int32 */
             number?: number;
-            /** Format: int32 */
-            numberOfElements?: number;
             first?: boolean;
             last?: boolean;
             sort?: components["schemas"]["SortObject"][];
@@ -941,13 +943,13 @@ export interface components {
         PageableObject: {
             /** Format: int64 */
             offset?: number;
+            paged?: boolean;
+            unpaged?: boolean;
             sort?: components["schemas"]["SortObject"][];
             /** Format: int32 */
             pageNumber?: number;
             /** Format: int32 */
             pageSize?: number;
-            paged?: boolean;
-            unpaged?: boolean;
         };
         SortObject: {
             direction?: string;
@@ -962,12 +964,12 @@ export interface components {
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
+            numberOfElements?: number;
+            /** Format: int32 */
             size?: number;
             content?: components["schemas"]["LocationResponse"][];
             /** Format: int32 */
             number?: number;
-            /** Format: int32 */
-            numberOfElements?: number;
             first?: boolean;
             last?: boolean;
             sort?: components["schemas"]["SortObject"][];
@@ -980,12 +982,12 @@ export interface components {
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
+            numberOfElements?: number;
+            /** Format: int32 */
             size?: number;
             content?: components["schemas"]["LoanResponse"][];
             /** Format: int32 */
             number?: number;
-            /** Format: int32 */
-            numberOfElements?: number;
             first?: boolean;
             last?: boolean;
             sort?: components["schemas"]["SortObject"][];
@@ -1003,12 +1005,12 @@ export interface components {
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
+            numberOfElements?: number;
+            /** Format: int32 */
             size?: number;
             content?: components["schemas"]["BookResponse"][];
             /** Format: int32 */
             number?: number;
-            /** Format: int32 */
-            numberOfElements?: number;
             first?: boolean;
             last?: boolean;
             sort?: components["schemas"]["SortObject"][];
@@ -1027,12 +1029,12 @@ export interface components {
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
+            numberOfElements?: number;
+            /** Format: int32 */
             size?: number;
             content?: components["schemas"]["UserResponse"][];
             /** Format: int32 */
             number?: number;
-            /** Format: int32 */
-            numberOfElements?: number;
             first?: boolean;
             last?: boolean;
             sort?: components["schemas"]["SortObject"][];

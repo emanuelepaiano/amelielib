@@ -239,12 +239,14 @@ describe('SettingsPage (AM4, TAM4.3: tab Database e Avanzate)', () => {
       expect(calls.some(c => c.url === '/api/admin/advanced' && c.init?.method === 'PUT')).toBe(true)
     })
     const body = JSON.parse(calls.find(c => c.init?.method === 'PUT')!.init!.body as string)
-    // AM13: il body include anche nome/slogan (i default mostrati nei campi)
+    // AM13/AG2: il body include anche nome/slogan (i default mostrati nei campi)
+    // e il toggle agent (agentEnabled, sempre inviato)
     expect(body).toEqual({
       loanDays: 21,
       csvDelimiter: ',',
       appName: 'Amelielib',
-      appTagline: 'la libreria di amelie'
+      appTagline: 'la libreria di amelie',
+      agentEnabled: false
     })
     expect(await screen.findByText('Impostazioni avanzate aggiornate')).toBeInTheDocument()
   })
@@ -301,7 +303,8 @@ describe('SettingsPage (AM4, TAM4.3: tab Database e Avanzate)', () => {
       loanDays: 14,
       csvDelimiter: ';',
       appName: 'Amelielib',
-      appTagline: 'la libreria di amelie'
+      appTagline: 'la libreria di amelie',
+      agentEnabled: false
     })
     expect(await screen.findByText('Impostazioni avanzate aggiornate')).toBeInTheDocument()
   })
@@ -321,9 +324,10 @@ describe('SettingsPage (AM4, TAM4.3: tab Database e Avanzate)', () => {
   })
 })
 
-/** AM13: handler per la tab Avanzate con identità app (nome/slogan/logo). */
+/** AM13/AG2: handler per la tab Avanzate con identità app (nome/slogan/logo)
+    e toggle agent (agentEnabled). */
 function advancedHandler(
-  brand?: { appName: string; appTagline: string; logo: string | null }
+  brand?: { appName?: string; appTagline?: string; logo?: string | null; agentEnabled?: boolean }
 ) {
   return (url: string, init?: RequestInit) => {
     if (url === '/api/admin/advanced' && init?.method !== 'PUT') {
@@ -334,7 +338,8 @@ function advancedHandler(
           csvDelimiter: ',',
           appName: brand?.appName ?? 'Amelielib',
           appTagline: brand?.appTagline ?? 'la libreria di amelie',
-          logo: brand?.logo ?? null
+          logo: brand?.logo ?? null,
+          agentEnabled: brand?.agentEnabled ?? false
         }
       }
     }
@@ -438,6 +443,46 @@ describe('SettingsPage (AM13: tab Avanzate — identità app)', () => {
     fireEvent.click(await screen.findByText('Rimuovi logo'))
 
     expect(await screen.findByText('Logo rimosso')).toBeInTheDocument()
+  })
+})
+
+describe('SettingsPage (AG2: tab Avanzate — modulo agent/MCP)', () => {
+  it('RENDER la sezione Agent con il toggle (disattivato di default) e l\'endpoint MCP', async () => {
+    mockFetch(settingsHandler(advancedHandler()))
+    renderSettings()
+
+    fireEvent.click(await screen.findByText('Avanzate'))
+
+    const toggle = (await screen.findByLabelText('Abilita modulo agent')) as HTMLInputElement
+    expect(toggle.checked).toBe(false)
+    expect(screen.getByText('Agent (MCP)')).toBeInTheDocument()
+    // l'endpoint MCP è mostrato in un <code> (es. http://localhost/mcp)
+    expect(screen.getByText(/\/mcp$/)).toBeInTheDocument()
+  })
+
+  it('SALVA il toggle agent abilitato (PUT /api/admin/advanced con agentEnabled=true)', async () => {
+    const { calls } = mockFetch(settingsHandler(advancedHandler()))
+    renderSettings()
+
+    fireEvent.click(await screen.findByText('Avanzate'))
+    fireEvent.click(await screen.findByLabelText('Abilita modulo agent'))
+    fireEvent.click(screen.getByText('Salva'))
+
+    await waitFor(() => {
+      expect(calls.some(c => c.url === '/api/admin/advanced' && c.init?.method === 'PUT')).toBe(true)
+    })
+    const body = JSON.parse(calls.find(c => c.init?.method === 'PUT')!.init!.body as string)
+    expect(body.agentEnabled).toBe(true)
+  })
+
+  it('CARICA lo stato effettivo agentEnabled=true dal GET (toggle attivo)', async () => {
+    mockFetch(settingsHandler(advancedHandler({ agentEnabled: true })))
+    renderSettings()
+
+    fireEvent.click(await screen.findByText('Avanzate'))
+
+    const toggle = (await screen.findByLabelText('Abilita modulo agent')) as HTMLInputElement
+    expect(toggle.checked).toBe(true)
   })
 })
 
