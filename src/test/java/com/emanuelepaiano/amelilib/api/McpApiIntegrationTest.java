@@ -26,7 +26,8 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * AG1 (TAG1.1): integration tests for the MCP endpoint ({@code POST /mcp}).
+ * AG1 (TAG1.1–TAG1.2): integration tests for the MCP endpoint
+ * ({@code POST /mcp}).
  * The agent module is enabled ({@code amelilib.agent.enabled=true}) and the
  * auth filter is active ({@code app.auth.enabled=true}): no token → 401,
  * valid token → MCP handshake and tool calls over Streamable HTTP.
@@ -70,8 +71,9 @@ class McpApiIntegrationTest {
         String token = login();
         McpSession session = initialize(token);
         assertThat(session.sessionId()).isNotBlank();
-        assertThat(session.initializeResult().path("serverInfo").path("name").asText()).isEqualTo("amelilib");
-        assertThat(session.initializeResult().path("serverInfo").path("version").asText()).isEqualTo("2.2.0");
+        // TAG1.2: server info from the brand settings (AM13) + app version
+        assertThat(session.initializeResult().path("serverInfo").path("name").asText()).isEqualTo("Amelielib");
+        assertThat(session.initializeResult().path("serverInfo").path("version").asText()).isEqualTo("2.1.0");
     }
 
     @Test
@@ -85,7 +87,8 @@ class McpApiIntegrationTest {
         assertThat(names).containsExactlyInAnyOrder(
                 "list_books", "get_book", "create_book", "update_book", "delete_book",
                 "list_members", "get_member", "create_member", "update_member", "delete_member",
-                "list_loans", "get_loan", "checkout_book", "return_loan", "extend_loan");
+                "list_loans", "get_loan", "checkout_book", "return_loan", "extend_loan",
+                "list_locations", "get_location", "create_location", "update_location", "delete_location");
     }
 
     @Test
@@ -132,6 +135,106 @@ class McpApiIntegrationTest {
                 .contains("Libro non trovato con ID 999");
     }
 
+    @Test
+    void toolsCallLocations_crudCompleto() {
+        String token = login();
+        McpSession session = initialize(token);
+        // create
+        JsonNode created = toolCall(session, token, "create_location",
+                "{\"name\":\"Scaffale 9\",\"corridor\":\"Corridoio Z\"}");
+        assertThat(created.path("isError").asBoolean(false)).isFalse();
+        JsonNode location = json(created.path("content").get(0).path("text").asText());
+        long id = location.path("id").asLong();
+        assertThat(id).isPositive();
+        assertThat(location.path("name").asText()).isEqualTo("Scaffale 9");
+        assertThat(location.path("corridor").asText()).isEqualTo("Corridoio Z");
+        assertThat(location.path("display").asText()).isEqualTo("Corridoio Z · Scaffale 9");
+        // get
+        JsonNode fetched = json(toolCall(session, token, "get_location", "{\"id\":" + id + "}")
+                .path("content").get(0).path("text").asText());
+        assertThat(fetched.path("id").asLong()).isEqualTo(id);
+        // update (absent corridor removes it)
+        JsonNode updated = json(toolCall(session, token, "update_location",
+                "{\"id\":" + id + ",\"name\":\"Scaffale 10\"}")
+                .path("content").get(0).path("text").asText());
+        assertThat(updated.path("name").asText()).isEqualTo("Scaffale 10");
+        assertThat(updated.path("corridor").isNull()).isTrue();
+        // list with filter
+        JsonNode page = json(toolCall(session, token, "list_locations", "{\"q\":\"Scaffale 10\"}")
+                .path("content").get(0).path("text").asText());
+        assertThat(page.path("totalElements").asInt()).isEqualTo(1);
+        assertThat(page.path("content").get(0).path("id").asLong()).isEqualTo(id);
+        // delete
+        JsonNode deleted = toolCall(session, token, "delete_location", "{\"id\":" + id + "}");
+        assertThat(deleted.path("isError").asBoolean(false)).isFalse();
+        assertThat(json(deleted.path("content").get(0).path("text").asText()).path("deleted").asBoolean()).isTrue();
+        // delete guard: a book placed there blocks the deletion
+        JsonNode guarded = toolCall(session, token, "create_location",
+                "{\"name\":\"Scaffale 11\",\"corridor\":\"Corridoio W\"}");
+        long guardedId = json(guarded.path("content").get(0).path("text").asText()).path("id").asLong();
+        JsonNode book = toolCall(session, token, "create_book",
+                "{\"title\":\"Libro posizionato\",\"author\":\"Autore Test\",\"locationId\":" + guardedId + "}");
+        assertThat(book.path("isError").asBoolean(false)).isFalse();
+        JsonNode blocked = toolCall(session, token, "delete_location", "{\"id\":" + guardedId + "}");
+        assertThat(blocked.path("isError").asBoolean(false)).isTrue();
+        assertThat(blocked.path("content").get(0).path("text").asText())
+                .contains("ci sono libri posizionati");
+    }
+
+    @Test
+    void toolsCallCheckoutReturn_cicloCompleto() {
+        String token = login();
+        McpSession session = initialize(token);
+        Long bookId = createBook(token, "Ciclo completo", "Autore Ciclo");
+        Long memberId = createMember(token, "Cicla", "Testa");
+        // checkout
+        JsonNode checkedOut = toolCall(session, token, "checkout_book",
+                "{\"bookId\":" + bookId + ",\"memberId\":" + memberId + "}");
+        assertThat(checkedOut.path("isError").asBoolean(false)).isFalse();
+        JsonNode loan = json(checkedOut.path("content").get(0).path("text").asText());
+        long loanId = loan.path("id").asLong();
+        assertThat(loan.path("status").asText()).isEqualTo("PENDING");
+        // return
+        JsonNode returned = toolCall(session, token, "return_loan", "{\"loanId\":" + loanId + "}");
+        assertThat(returned.path("isError").asBoolean(false)).isFalse();
+        JsonNode returnedLoan = json(returned.path("content").get(0).path("text").asText());
+        assertThat(returnedLoan.path("status").asText()).isEqualTo("RETURNED");
+        assertThat(returnedLoan.path("returnDate").asText()).isNotBlank();
+        // the book is available again
+        JsonNode book = json(toolCall(session, token, "get_book", "{\"id\":" + bookId + "}")
+                .path("content").get(0).path("text").asText());
+        assertThat(book.path("status").asText()).isEqualTo("AVAILABLE");
+    }
+
+    @Test
+    void resourcesList_eRead_restituisceSpecOpenApi() {
+        String token = login();
+        McpSession session = initialize(token);
+        // resources/list
+        JsonNode list = read(post("/mcp", token, session.sessionId(),
+                rpcBody(2, "resources/list", "{}")).getBody());
+        List<String> uris = new ArrayList<>();
+        list.path("result").path("resources").forEach(r -> uris.add(r.path("uri").asText()));
+        assertThat(uris).contains("openapi://amelilib/v3/api-docs");
+        // resources/read
+        JsonNode read = read(post("/mcp", token, session.sessionId(),
+                rpcBody(3, "resources/read", "{\"uri\":\"openapi://amelilib/v3/api-docs\"}")).getBody());
+        JsonNode contents = read.path("result").path("contents");
+        assertThat(contents.size()).isEqualTo(1);
+        assertThat(contents.get(0).path("mimeType").asText()).isEqualTo("application/json");
+        JsonNode spec = json(contents.get(0).path("text").asText());
+        assertThat(spec.path("openapi").asText()).startsWith("3.");
+        assertThat(spec.path("paths").has("/api/books")).isTrue();
+        assertThat(spec.path("paths").has("/api/locations")).isTrue();
+    }
+
+    /** Performs a tools/call and returns the JSON-RPC {@code result} node. */
+    private JsonNode toolCall(McpSession session, String token, String name, String arguments) {
+        JsonNode body = read(post("/mcp", token, session.sessionId(),
+                rpcBody(3, "tools/call", "{\"name\":\"" + name + "\",\"arguments\":" + arguments + "}")).getBody());
+        return body.path("result");
+    }
+
     // ---- MCP helpers -----------------------------------------------------------
 
     private record McpSession(String sessionId, JsonNode initializeResult) {}
@@ -142,7 +245,7 @@ class McpApiIntegrationTest {
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         JsonNode body = read(response.getBody());
         JsonNode result = body.path("result");
-        assertThat(result.path("serverInfo").path("name").asText()).isEqualTo("amelilib");
+        assertThat(result.path("serverInfo").path("name").asText()).isEqualTo("Amelielib");
         String sessionId = response.getHeaders().getFirst("Mcp-Session-Id");
         assertThat(sessionId).isNotBlank();
         // notifications/initialized: no response body expected (202)

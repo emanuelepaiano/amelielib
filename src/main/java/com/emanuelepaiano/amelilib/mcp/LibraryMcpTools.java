@@ -2,11 +2,13 @@ package com.emanuelepaiano.amelielib.mcp;
 
 import com.emanuelepaiano.amelielib.dto.BookRequest;
 import com.emanuelepaiano.amelielib.dto.LoanRequest;
+import com.emanuelepaiano.amelielib.dto.LocationRequest;
 import com.emanuelepaiano.amelielib.dto.MemberRequest;
 import com.emanuelepaiano.amelielib.model.BookStatus;
 import com.emanuelepaiano.amelielib.model.LoanStatus;
 import com.emanuelepaiano.amelielib.service.BookService;
 import com.emanuelepaiano.amelielib.service.LoanService;
+import com.emanuelepaiano.amelielib.service.LocationService;
 import com.emanuelepaiano.amelielib.service.MemberService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.modelcontextprotocol.server.McpServerFeatures;
@@ -21,7 +23,8 @@ import java.util.function.BiFunction;
 
 /**
  * AG1: MCP tools exposing the library business operations (books, members,
- * loans) to AI agents over the Streamable HTTP endpoint {@code POST /mcp}.
+ * loans, locations) to AI agents over the Streamable HTTP endpoint
+ * {@code POST /mcp}.
  * Each tool is a thin wrapper over the existing services; domain errors are
  * returned as error tool results ({@code isError=true}) carrying the service
  * message, so the agent can react without a transport-level failure.
@@ -35,13 +38,16 @@ public class LibraryMcpTools {
     private final BookService bookService;
     private final MemberService memberService;
     private final LoanService loanService;
+    private final LocationService locationService;
     private final McpToolSupport support;
 
     public LibraryMcpTools(BookService bookService, MemberService memberService,
-                          LoanService loanService, ObjectMapper objectMapper) {
+                          LoanService loanService, LocationService locationService,
+                          ObjectMapper objectMapper) {
         this.bookService = bookService;
         this.memberService = memberService;
         this.loanService = loanService;
+        this.locationService = locationService;
         this.support = new McpToolSupport(objectMapper);
     }
 
@@ -239,7 +245,54 @@ public class LibraryMcpTools {
                         List.of("loanId", "dueDate")),
                         (exchange, request) -> support.call(() -> loanService.extend(
                                 support.lng(request.arguments(), "loanId"),
-                                support.date(request.arguments(), "dueDate")))));
+                                support.date(request.arguments(), "dueDate")))),
+
+                // ---- locations ----
+                tool("list_locations",
+                        "Lists locations with an optional filter and pagination. Returns a page of location objects.",
+                        schema(props(
+                                prop("q", "string", "Case-insensitive substring search on name or corridor"),
+                                prop("page", "integer", "Page index (0-based, default 0)"),
+                                prop("size", "integer", "Page size (default 10)")),
+                        null),
+                        (exchange, request) -> support.call(() -> locationService.findAll(
+                                support.str(request.arguments(), "q"),
+                                page(request.arguments()),
+                                size(request.arguments())))),
+
+                tool("get_location",
+                        "Gets a single location by ID.",
+                        schema(props(prop("id", "integer", "Location ID")), List.of("id")),
+                        (exchange, request) -> support.call(
+                                () -> locationService.findById(support.lng(request.arguments(), "id")))),
+
+                tool("create_location",
+                        "Creates a new location. name is required; corridor is optional.",
+                        schema(props(
+                                prop("name", "string", "Location name (required, e.g. \"Scaffale 3\")"),
+                                prop("corridor", "string", "Corridor (optional, e.g. \"Corridoio A\")")),
+                        List.of("name")),
+                        (exchange, request) -> support.call(
+                                () -> locationService.save(locationRequest(request.arguments())))),
+
+                tool("update_location",
+                        "Updates an existing location by ID. name is required; absent corridor removes it.",
+                        schema(props(
+                                prop("id", "integer", "Location ID (required)"),
+                                prop("name", "string", "Location name (required)"),
+                                prop("corridor", "string", "Corridor (optional; absent removes it)")),
+                        List.of("id", "name")),
+                        (exchange, request) -> support.call(() -> locationService.update(
+                                support.lng(request.arguments(), "id"), locationRequest(request.arguments())))),
+
+                tool("delete_location",
+                        "Deletes a location by ID. Fails if there are books placed there.",
+                        schema(props(prop("id", "integer", "Location ID")), List.of("id")),
+                        (exchange, request) -> support.call(() -> {
+                            Long id = support.lng(request.arguments(), "id");
+                            locationService.delete(id);
+                            return Map.of("deleted", true, "id", id);
+                        })));
     }
 
     // ---- DTO builders from tool arguments --------------------------------------
@@ -278,6 +331,14 @@ public class LibraryMcpTools {
                 support.lng(args, "memberId"),
                 support.date(args, "checkoutDate"),
                 support.date(args, "dueDate"));
+    }
+
+    private LocationRequest locationRequest(Map<String, Object> args) {
+        String name = support.str(args, "name");
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException("name is required");
+        }
+        return new LocationRequest(name, support.str(args, "corridor"));
     }
 
     // ---- schema helpers ----------------------------------------------------------

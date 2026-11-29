@@ -866,12 +866,12 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 **Goal**: embed an MCP server in the Spring Boot app that exposes the app's business operations as MCP tools; disabled by default, enabled via `amelilib.agent.enabled`.
 
 - [x] **TAG1.1** (S72): MCP server core — `pom.xml` (`io.modelcontextprotocol.sdk:mcp` 2.2.0 + `jackson-annotations` 2.22); `AgentEnabledProvider` + `AgentEnabledPropertyProvider` (`amelilib.agent.enabled`, default off); `McpAccessFilter` (404 when disabled, 401 without a valid token); `McpServerConfig` (Streamable HTTP servlet on `POST /mcp`); business tools for books/members/loans (15 tools: `list_books`/`get_book`/`create_book`/`update_book`/`delete_book`, `list_members`/`get_member`/`create_member`/`update_member`/`delete_member`, `list_loans`/`get_loan`/`checkout_book`/`return_loan`/`extend_loan`); integration tests (`initialize`/`tools/list`/`tools/call`, checkout via tools, 404 when disabled, 401 without token).
-- [ ] **TAG1.2**: locations tools (`list_locations`/`get_location`/`create_location`/`update_location`/`delete_location`); MCP **resource** exposing the OpenAPI spec (`/v3/api-docs` content) so agents can self-document; server info (name/version) from the brand settings (AM13); full checkout→return cycle via tools; docs polish (README/AGENTS aligned).
+- [x] **TAG1.2** (S73): locations tools (`list_locations`/`get_location`/`create_location`/`update_location`/`delete_location`); MCP **resource** `openapi://amelilib/v3/api-docs` exposing the OpenAPI spec (same content as `GET /v3/api-docs`, via `OpenApiSpecProvider`) so agents can self-document; server info (name from brand settings AM13, version from `amelilib.version`); full checkout→return cycle via tools; docs polish (README/AGENTS aligned).
 
 **Acceptance criteria**
 - [x] With `amelilib.agent.enabled=true`: `POST /mcp` answers `initialize`, `tools/list` returns the business tools, `tools/call` executes them (checkout verified)
 - [x] When disabled (default): `POST /mcp` → **404**
-- [ ] REST API v1.0.0 unchanged (springdoc spec identical); full checkout→return E2E via tools; `mvn verify` green (JaCoCo gate ≥ 80% on services)
+- [x] REST API v1.0.0 unchanged (springdoc spec identical); full checkout→return E2E via tools; `mvn verify` green (JaCoCo gate ≥ 80% on services)
 
 **Dependencies**: none (uses existing services/auth). **Estimate**: 2 sessions.
 
