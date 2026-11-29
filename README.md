@@ -456,4 +456,4 @@ docker compose up --build -d
 
 ## Roadmap / status
 
-See `MILESTONES.md` (roadmap M0–M5 closed, Frontend phase FE1–FE5 + phase v1.1 FE6–FE10) and `PROGRESS.md` (session log, defects, status).
+See `MILESTONES.md` (roadmap M0–M5, Frontend phase, v1.1, v2.0 and v2.1 phases closed; **v2.2 phase "Agent-ready" (AG1–AG4) planned in S71, not started**) and `PROGRESS.md` (session log, defects, status).

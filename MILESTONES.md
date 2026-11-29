@@ -18,6 +18,9 @@ AM1 rename ──► AM2 roles/authz ──► AM3 multi-DB ──► AM4 settin
 
 v2.1 phase (planned in S42):
 AM6 description+genre ──► AM7 locations ──► AM8 location notification ──► AM9 dashboard ──► AM10 CSV ──► AM11 reset ──► AM12 CSV delimiter
+
+v2.2 phase "Agent-ready" (planned in S71):
+AG1 MCP server ──► AG2 agent toggle ──► AG3 chat assistant ──► AG4 CLI (optional)
 ```
 
 ---
@@ -843,6 +846,99 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 
 ---
 
+## v2.2 phase — "Agent-ready" (planned in S71, 2026-11-29)
+
+**Phase goal**: make Amelielib **agent-ready** — external AI agents can operate the app through **MCP tools** (AG1), the module is **optional and can be disabled from Settings → Advanced** (AG2), and the app itself offers an **in-app AI chat assistant** backed by a configurable **OpenAI-compatible LLM provider** (local: Ollama/LM Studio/vLLM; cloud: OpenAI, etc.) (AG3). A thin **CLI** is an optional complement (AG4). Everything is disabled by default; the REST API v1.0.0 is not modified.
+
+**Cross-phase design decisions (S71)**:
+- **MCP, not CLI, is the primary agent interface**: MCP exposes structured tools (JSON schema, discovery, input validation) to any MCP-compatible client; the CLI (AG4) is a secondary convenience for humans and shell automation.
+- **The inference engine is a client-side concern**: the MCP server is model-agnostic — agents can use local engines (Ollama, LM Studio, vLLM — all OpenAI-compatible) or cloud providers without any change to the app.
+- **Dependency**: the official **MCP Java SDK** (`io.modelcontextprotocol:mcp`) — not Spring AI (its MCP starter requires Boot 3.4+; the app stays on 3.2.5).
+- **Transport**: **Streamable HTTP** on the same port, endpoint `POST /mcp` (same origin, zero CORS, single Docker service).
+- **Feature flag**: `amelilib.agent.enabled` (default `false`) — property + field in `data/amelilib-advanced.json` (AM3/AM4 pattern); when disabled, `/mcp` returns **404** at runtime (no restart needed).
+- **Auth/roles**: MCP requests require the same `Authorization: Bearer <token>` (FE9); the role guard (AM2) applies to tools. v1 toolset = business tools (books/members/loans/locations) for both roles; admin tools (users/settings/backup/reset) are not exposed in v1.
+- **Tools call the service layer directly** (constructor injection) — no new REST endpoints, no spec changes; responses reuse existing DTOs.
+- **LLM provider abstraction (AG3)**: `LlmProvider` interface with a single `OpenAiCompatibleProvider` implementation (`baseUrl` + `apiKey` + `model` from advanced settings — covers OpenAI cloud, Ollama, LM Studio, vLLM, Groq, OpenRouter). The API key is stored server-side only and **masked** in `GET /api/admin/advanced` (AM3 pattern).
+- **PII note**: when a cloud provider is configured, member data (email, phone, address) is sent to the provider; the default is "no provider configured" (assistant disabled). Documented in the README.
+
+### AG1 — MCP server core (embedded, optional)
+
+**Goal**: embed an MCP server in the Spring Boot app that exposes the app's business operations as MCP tools; disabled by default, enabled via `amelilib.agent.enabled`.
+
+- [ ] **TAG1.1**: `pom.xml` — `io.modelcontextprotocol:mcp` dependency; new `agent/` package: `McpServerConfig` (`@ConditionalOnProperty("amelilib.agent.enabled")`), `McpAuthFilter` (404 when disabled, 401 without a valid token), server registration on `POST /mcp` (Streamable HTTP).
+- [ ] **TAG1.2**: business tools — books (list/search/get/create/update/delete), members (list/get/create/update/delete + member loans), loans (list/get/checkout/return/extend), locations (list/get/create/update/delete); tools call the services directly, responses reuse existing DTOs; tool names/descriptions in English.
+- [ ] **TAG1.3**: MCP **resource** exposing the OpenAPI spec (`/v3/api-docs` content) so agents can self-document; server info (name/version) from the brand settings (AM13).
+- [ ] **TAG1.4**: tests — MCP SDK test client: `initialize`/`tools/list`/`tools/call`, full checkout→return cycle via tools, 404 when disabled, 401 without token; `mvn verify` green (JaCoCo gate ≥ 80% on services).
+
+**Acceptance criteria**
+- [ ] With `amelilib.agent.enabled=true`: `POST /mcp` answers `initialize`, `tools/list` returns the business tools, `tools/call` executes them (checkout→return E2E verified)
+- [ ] When disabled (default): `POST /mcp` → **404**; no MCP beans registered
+- [ ] REST API v1.0.0 unchanged (springdoc spec identical); `mvn verify` green
+
+**Dependencies**: none (uses existing services/auth). **Estimate**: 2 sessions.
+
+### AG2 — Agent toggle in Settings → Advanced + docs
+
+**Goal**: enable/disable the agent module from Settings → Advanced (ADMIN only), with i18n (10 languages) and documentation.
+
+**Design decisions (S71)**:
+- New field **`agentEnabled`** (boolean, default `false`) in `data/amelilib-advanced.json` — `GET/PUT /api/admin/advanced` (optional field, absent → unchanged, AM4 pattern); springdoc updated.
+- **Runtime toggle**: the MCP filter reads the flag from `AdvancedSettingsService` (in memory) → 404 when off, no restart needed.
+- Frontend: new **Agent** section in the Advanced tab: toggle switch + hint with the endpoint (`http://<host>:8080/mcp`) and a short description; ADMIN only.
+- i18n: +N keys × 10 languages.
+
+- [ ] **TAG2.1**: backend — `agentEnabled` in the advanced settings (service + DTO + endpoint), runtime check in the MCP filter, springdoc `@Operation` updated.
+- [ ] **TAG2.2**: frontend — Agent section in the Advanced tab (toggle + endpoint hint), i18n ×10, tests.
+- [ ] **TAG2.3**: docs — README (new "Agent-ready (MCP)" section), AGENTS.md, MILESTONES/PROGRESS aligned.
+
+**Acceptance criteria**
+- [ ] Toggle on → `/mcp` reachable; toggle off → **404** (no restart)
+- [ ] `mvn verify` + `npm test` + green build
+
+**Dependencies**: AG1. **Estimate**: 1 session.
+
+### AG3 — In-app AI chat assistant (OpenAI-compatible provider)
+
+**Goal**: an optional in-app AI assistant (chat) that answers questions about the library and performs actions (e.g. "check out book X to member Y"), backed by a configurable OpenAI-compatible LLM provider (local or cloud).
+
+**Design decisions (S71)**:
+- **`LlmProvider`** interface in `agent/` + **`OpenAiCompatibleProvider`** implementation (Spring `RestClient`): `baseUrl` + `apiKey` + `model` from the advanced settings (`llmBaseUrl`/`llmApiKey`/`llmModel`, all optional — absent → assistant disabled). Covers OpenAI cloud, Ollama (`http://localhost:11434/v1`), LM Studio (`http://localhost:1234/v1`), vLLM, Groq, OpenRouter.
+- **Assistant = LLM + tools**: reuses the AG1 tool definitions via the OpenAI-compatible `tools` parameter (function calling) — the model picks the tools, the app executes them against the services and feeds the results back (bounded loop, max 5 iterations). No new business endpoints.
+- **Endpoint**: `POST /api/assistant/chat` (all authenticated roles; the role guard applies to the tools the model can call) — body `message` (+ optional `conversationId` for multi-turn); response `reply` + `actions` (list of executed tool calls, for transparency).
+- **Security**: `llmApiKey` server-side only, masked in `GET /api/admin/advanced` (AM3 pattern), never exposed to the SPA; LLM call timeout (60 s) → 504 with a clear message.
+- **PII**: documented in the README — with a cloud provider, data leaves the machine; default = no provider (disabled).
+- Frontend: new **Assistant** page `#/assistente` (chat UI: message list, input, action badges), visible to all roles; when no provider is configured, shows a hint pointing to Settings → Advanced. i18n ×10.
+
+- [ ] **TAG3.1**: backend — `LlmProvider` + `OpenAiCompatibleProvider`, `llmBaseUrl`/`llmApiKey`/`llmModel` in the advanced settings (masked key), `AssistantService` (chat loop with tool execution, max iterations, timeout), `AssistantController` (`POST /api/assistant/chat`), springdoc.
+- [ ] **TAG3.2**: frontend — Assistant page (chat UI) + `use-assistant.ts` hook, i18n ×10, tests.
+- [ ] **TAG3.3**: tests + docs — `LlmProvider` against a mocked OpenAI-compatible HTTP server (tool-call round trip), `AssistantService` tests (no provider → 503, max iterations, provider error → 502/504), integration tests; README/AGENTS aligned.
+
+**Acceptance criteria**
+- [ ] With a local provider (Ollama) configured: the chat answers questions and executes actions, listing the executed actions
+- [ ] Without a provider: `POST /api/assistant/chat` → **503** "no provider configured"; the UI shows the hint
+- [ ] The API key is never exposed (masked in GET, absent from the SPA)
+- [ ] `mvn verify` + `npm test` + green build
+
+**Dependencies**: AG1 (tool definitions), AG2 (settings pattern). **Estimate**: 2 sessions.
+
+### AG4 — CLI (optional)
+
+**Goal**: a thin CLI (`amelilib`) wrapping the REST API for humans and shell automation. **Optional milestone — can be skipped without affecting the phase.**
+
+**Design decisions (S71)**: picocli-based Java CLI (separate small module or a second jar), commands mirroring the main endpoints (`books list/add/update/delete`, `members …`, `loans checkout/return/extend`, `locations …`); token from the `AMELIB_TOKEN` env var or a config file; JSON output (machine-readable) + optional table output.
+
+- [ ] **TAG4.1**: CLI scaffold (picocli, config/token handling, HTTP client).
+- [ ] **TAG4.2**: commands for books/members/loans/locations.
+- [ ] **TAG4.3**: packaging (fat jar `amelilib-cli`) + README section.
+
+**Acceptance criteria**
+- [ ] The CLI works against a running instance (login token + a full checkout→return cycle)
+- [ ] Documented in the README
+
+**Dependencies**: none (REST API). **Estimate**: 1-2 sessions.
+
+---
+
 ## Operational plan
 
 | Milestone | Defects resolved | Estimate | Gate (DoD) |
@@ -885,6 +981,10 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 | UX1b User menu in the topbar (mobile logout) ✅ | — | 1 session | avatar in the topbar → Profile/Settings/Exit, visible below the extended sidebar |
 | UX2 Login (language/no hint/author) + Guida (Guide) + embedded Swagger ✅ | — | 1 session | in-app Guida (`/docs`) + Swagger browser in Advanced + language selector on login |
 | UX3 Member/book information popups in Loans ✅ | — | 1 session | click on name/title in Loans → popups with member contacts+address and book information (`memberId` in `LoanResponse`) |
+| AG1 MCP server core | — | 2 sessions | `POST /mcp` serves the business tools; 404 when disabled |
+| AG2 Agent toggle (Advanced) | — | 1 session | runtime enable/disable from Settings → Advanced |
+| AG3 In-app chat assistant | — | 2 sessions | chat with tool execution via a configurable OpenAI-compatible provider |
+| AG4 CLI (optional) | — | 1-2 sessions | `amelilib` CLI wrapping the REST API |
 
 **Total: 6-9 sessions (M0–M5, closed) + 5 sessions for the Frontend phase (S13–S17, completed) + ~8-9 sessions for the v1.1 phase (FE6–FE10, planned in S18) → closure with the `v1.1.0` tag.**
 
@@ -905,6 +1005,8 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 **UX3 (outside the phase, requested in S67): CLOSED (S67)** — in the Loans table, clicking the member's name opens a popup with the member's personal details and address, and clicking the book's title opens a popup with the book's information; backend: new `memberId` field in `LoanResponse` (backward-compatible) to enable `GET /api/members/{id}`; frontend: `useBookDetail`/`useMemberDetail` hooks (lazy fetching) + clickable title/name in `LoansPage` (2 label/value grid `Dialog`s); 10-language i18n (412 keys/dictionary); backend 315 + frontend 161 green tests, green build; branch `features/implementazione_ux3`.
 
 **UX2 (outside the phase, requested in S65; follow-ups S66/S68): CLOSED (S65)** — login without the default-credentials hint, with the language selector and the author signature (Emanuele Paiano, also cited in README/package.json/pom.xml; **S66: the signature is the name only, as a link to <https://emanuelepaiano.com>** — **S68 (UX2c): the author's name/signature removed from the login screen**); **Guida** (Guide) entry in the topbar user menu and in the sidebar user area (next to Profile/Settings) → `#/guida` page showing the project documentation in an iframe (`docs/` → `frontend/public/docs`, packaged into the jar/Docker image, served on `/docs/index.html`); Advanced tab with a **Documentazione API** (API documentation) section and embedded Swagger UI browser (iframe `/swagger-ui.html`, Vite proxy in dev); 10-language i18n (405 keys/dictionary, `login.defaultHint` removed); no API change; frontend 158 green tests, green build; branch `features/implementazione_ux2`.
+
+**v2.2 phase "Agent-ready" (planned in S71): OPEN — not started** — AG1 MCP server core (MCP Java SDK, Streamable HTTP `POST /mcp`, flag `amelilib.agent.enabled` default off), AG2 agent toggle in Settings → Advanced (ADMIN, i18n ×10, runtime enable/disable), AG3 in-app chat assistant (`LlmProvider` OpenAI-compatible — local or cloud provider, `POST /api/assistant/chat`), AG4 CLI (optional).
 
 ### Operating rules
 - One session = a maximum of 2 tasks; never skip a milestone (the dependencies are real: the M3 tests presuppose the M1 enums).
