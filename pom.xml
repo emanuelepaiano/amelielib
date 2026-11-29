@@ -95,6 +95,12 @@
             <artifactId>jackson-annotations</artifactId>
             <version>2.22</version>
         </dependency>
+        <!-- AG4 (v2.2): CLI — picocli (thin wrapper over the REST API) -->
+        <dependency>
+            <groupId>info.picocli</groupId>
+            <artifactId>picocli</artifactId>
+            <version>4.7.6</version>
+        </dependency>
         <!-- T3.1: test (JUnit 5, Mockito, AssertJ, MockMvc) -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
