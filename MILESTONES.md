@@ -888,13 +888,13 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 - Frontend: new **Agent** section in the Advanced tab: toggle switch + hint with the endpoint (`http://<host>:8080/mcp`) and a short description; ADMIN only.
 - i18n: +N keys × 10 languages.
 
-- [ ] **TAG2.1**: backend — `agentEnabled` in the advanced settings (service + DTO + endpoint), runtime check in the MCP filter, springdoc `@Operation` updated.
-- [ ] **TAG2.2**: frontend — Agent section in the Advanced tab (toggle + endpoint hint), i18n ×10, tests.
-- [ ] **TAG2.3**: docs — README (new "Agent-ready (MCP)" section), AGENTS.md, MILESTONES/PROGRESS aligned.
+- [x] **TAG2.1**: backend — `agentEnabled` in the advanced settings (service + DTO + endpoint), runtime check in the MCP filter, springdoc `@Operation` updated.
+- [x] **TAG2.2**: frontend — Agent section in the Advanced tab (toggle + endpoint hint), i18n ×10, tests.
+- [x] **TAG2.3**: docs — README (new "Agent-ready (MCP)" section), AGENTS.md, MILESTONES/PROGRESS aligned.
 
 **Acceptance criteria**
-- [ ] Toggle on → `/mcp` reachable; toggle off → **404** (no restart)
-- [ ] `mvn verify` + `npm test` + green build
+- [x] Toggle on → `/mcp` reachable; toggle off → **404** (no restart)
+- [x] `mvn verify` + `npm test` + green build
 
 **Dependencies**: AG1. **Estimate**: 1 session.
 
