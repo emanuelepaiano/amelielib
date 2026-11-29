@@ -873,6 +873,8 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 - [x] When disabled (default): `POST /mcp` → **404**
 - [x] REST API v1.0.0 unchanged (springdoc spec identical); full checkout→return E2E via tools; `mvn verify` green (JaCoCo gate ≥ 80% on services)
 
+> **Milestone AG1: CLOSED** (S72–S73, merged into `develop` in S74 — commit `d016b15`: 20 MCP tools, OpenAPI MCP resource, server info from brand settings; `mvn verify` green — 325 tests, JaCoCo gate OK).
+
 **Dependencies**: none (uses existing services/auth). **Estimate**: 2 sessions.
 
 ### AG2 — Agent toggle in Settings → Advanced + docs
@@ -882,6 +884,7 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 **Design decisions (S71)**:
 - New field **`agentEnabled`** (boolean, default `false`) in `data/amelilib-advanced.json` — `GET/PUT /api/admin/advanced` (optional field, absent → unchanged, AM4 pattern); springdoc updated.
 - **Runtime toggle**: the MCP filter reads the flag from `AdvancedSettingsService` (in memory) → 404 when off, no restart needed.
+- **Priority (S74, confirmed with the user)**: **env > file > property** (consistent with the AM3 pattern) — the environment variable `AMELIB_AGENT_ENABLED` (e.g. in `docker-compose.yml`) overrides the UI toggle; the default in `application.properties` is `false`. The UI toggle is the normal user-facing mechanism; the env var is a deployment-level override.
 - Frontend: new **Agent** section in the Advanced tab: toggle switch + hint with the endpoint (`http://<host>:8080/mcp`) and a short description; ADMIN only.
 - i18n: +N keys × 10 languages.
 
@@ -1004,7 +1007,7 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 
 **UX2 (outside the phase, requested in S65; follow-ups S66/S68): CLOSED (S65)** — login without the default-credentials hint, with the language selector and the author signature (Emanuele Paiano, also cited in README/package.json/pom.xml; **S66: the signature is the name only, as a link to <https://emanuelepaiano.com>** — **S68 (UX2c): the author's name/signature removed from the login screen**); **Guida** (Guide) entry in the topbar user menu and in the sidebar user area (next to Profile/Settings) → `#/guida` page showing the project documentation in an iframe (`docs/` → `frontend/public/docs`, packaged into the jar/Docker image, served on `/docs/index.html`); Advanced tab with a **Documentazione API** (API documentation) section and embedded Swagger UI browser (iframe `/swagger-ui.html`, Vite proxy in dev); 10-language i18n (405 keys/dictionary, `login.defaultHint` removed); no API change; frontend 158 green tests, green build; branch `features/implementazione_ux2`.
 
-**v2.2 phase "Agent-ready" (planned in S71): OPEN — not started** — AG1 MCP server core (MCP Java SDK, Streamable HTTP `POST /mcp`, flag `amelilib.agent.enabled` default off), AG2 agent toggle in Settings → Advanced (ADMIN, i18n ×10, runtime enable/disable), AG3 in-app chat assistant (`LlmProvider` OpenAI-compatible — local or cloud provider, `POST /api/assistant/chat`), AG4 CLI (optional).
+**v2.2 phase "Agent-ready" (planned in S71): IN PROGRESS** — AG1 MCP server core **CLOSED (S72–S73, merged into `develop` in S74 — commit `d016b15`)** (MCP Java SDK, Streamable HTTP `POST /mcp`, flag `amelilib.agent.enabled` default off), AG2 agent toggle in Settings → Advanced (ADMIN, i18n ×10, runtime enable/disable, priority **env > file > property** — S74), AG3 in-app chat assistant (`LlmProvider` OpenAI-compatible — local or cloud provider, `POST /api/assistant/chat`), AG4 CLI (optional).
 
 ### Operating rules
 - One session = a maximum of 2 tasks; never skip a milestone (the dependencies are real: the M3 tests presuppose the M1 enums).
