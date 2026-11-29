@@ -928,8 +928,8 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 
 **Design decisions (S71)**: picocli-based Java CLI (separate small module or a second jar), commands mirroring the main endpoints (`books list/add/update/delete`, `members …`, `loans checkout/return/extend`, `locations …`); token from the `AMELIB_TOKEN` env var or a config file; JSON output (machine-readable) + optional table output.
 
-- [ ] **TAG4.1**: CLI scaffold (picocli, config/token handling, HTTP client).
-- [ ] **TAG4.2**: commands for books/members/loans/locations.
+- [x] **TAG4.1** (S78): CLI scaffold (picocli, config/token handling, HTTP client).
+- [x] **TAG4.2** (S78): commands for books/members/loans/locations.
 - [ ] **TAG4.3**: packaging (fat jar `amelilib-cli`) + README section.
 
 **Acceptance criteria**
@@ -1007,7 +1007,7 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 
 **UX2 (outside the phase, requested in S65; follow-ups S66/S68): CLOSED (S65)** — login without the default-credentials hint, with the language selector and the author signature (Emanuele Paiano, also cited in README/package.json/pom.xml; **S66: the signature is the name only, as a link to <https://emanuelepaiano.com>** — **S68 (UX2c): the author's name/signature removed from the login screen**); **Guida** (Guide) entry in the topbar user menu and in the sidebar user area (next to Profile/Settings) → `#/guida` page showing the project documentation in an iframe (`docs/` → `frontend/public/docs`, packaged into the jar/Docker image, served on `/docs/index.html`); Advanced tab with a **Documentazione API** (API documentation) section and embedded Swagger UI browser (iframe `/swagger-ui.html`, Vite proxy in dev); 10-language i18n (405 keys/dictionary, `login.defaultHint` removed); no API change; frontend 158 green tests, green build; branch `features/implementazione_ux2`.
 
-**v2.2 phase "Agent-ready" (planned in S71): IN PROGRESS** — AG1 MCP server core **CLOSED (S72–S73, merged into `develop` in S74 — commit `d016b15`)** (MCP Java SDK, Streamable HTTP `POST /mcp`, flag `amelilib.agent.enabled` default off), AG2 agent toggle in Settings → Advanced (ADMIN, i18n ×10, runtime enable/disable, priority **env > file > property** — S74), AG3 in-app chat assistant (`LlmProvider` OpenAI-compatible — local or cloud provider, `POST /api/assistant/chat`), AG4 CLI (optional).
+**v2.2 phase "Agent-ready" (planned in S71): IN PROGRESS** — AG1 MCP server core **CLOSED (S72–S73, merged into `develop` in S74 — commit `d016b15`)** (MCP Java SDK, Streamable HTTP `POST /mcp`, flag `amelilib.agent.enabled` default off), AG2 agent toggle in Settings → Advanced (ADMIN, i18n ×10, runtime enable/disable, priority **env > file > property** — S74), AG3 in-app chat assistant **CLOSED (S76–S77)** (`LlmProvider` OpenAI-compatible — local or cloud provider, `POST /api/assistant/chat`, TAG3.3 tests + docs), AG4 CLI (optional) — **TAG4.1 + TAG4.2 done (S78)**: picocli `amelilib` CLI (second jar in the same module), commands mirroring the REST endpoints (`books`/`members`/`loans`/`locations` + `login`/`whoami`), token from `--token`/`AMELIB_TOKEN`/`~/.amelilib/config.json`, JSON output + optional `--table`; **TAG4.3** (fat jar `amelilib-cli` + README) pending.
 
 ### Operating rules
 - One session = a maximum of 2 tasks; never skip a milestone (the dependencies are real: the M3 tests presuppose the M1 enums).
