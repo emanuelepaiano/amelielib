@@ -7,6 +7,8 @@ package com.emanuelepaiano.amelielib.dto;
  * `la libreria di amelie`) e `logo` (data URL PNG o `null`).
  * AG2 (TAG2.1): + `agentEnabled` = abilitazione EFFETTIVA del modulo agent
  * (MCP), con priorità env &gt; file &gt; proprietà (default `false`).
+ * AG3 (TAG3.1): + `llmBaseUrl`/`llmModel` (configurazione provider LLM per
+ * l'assistente in-app) e `llmApiKey` (MASCHERATA, mai in chiaro).
  */
 public record AdvancedSettingsResponse(
         Integer loanDays,
@@ -14,5 +16,8 @@ public record AdvancedSettingsResponse(
         String appName,
         String appTagline,
         String logo,
-        Boolean agentEnabled) {
+        Boolean agentEnabled,
+        String llmBaseUrl,
+        String llmModel,
+        String llmApiKey) {
 }

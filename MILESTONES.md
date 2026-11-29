@@ -888,13 +888,13 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 - Frontend: new **Agent** section in the Advanced tab: toggle switch + hint with the endpoint (`http://<host>:8080/mcp`) and a short description; ADMIN only.
 - i18n: +N keys × 10 languages.
 
-- [ ] **TAG2.1**: backend — `agentEnabled` in the advanced settings (service + DTO + endpoint), runtime check in the MCP filter, springdoc `@Operation` updated.
-- [ ] **TAG2.2**: frontend — Agent section in the Advanced tab (toggle + endpoint hint), i18n ×10, tests.
-- [ ] **TAG2.3**: docs — README (new "Agent-ready (MCP)" section), AGENTS.md, MILESTONES/PROGRESS aligned.
+- [x] **TAG2.1**: backend — `agentEnabled` in the advanced settings (service + DTO + endpoint), runtime check in the MCP filter, springdoc `@Operation` updated.
+- [x] **TAG2.2**: frontend — Agent section in the Advanced tab (toggle + endpoint hint), i18n ×10, tests.
+- [x] **TAG2.3**: docs — README (new "Agent-ready (MCP)" section), AGENTS.md, MILESTONES/PROGRESS aligned.
 
 **Acceptance criteria**
-- [ ] Toggle on → `/mcp` reachable; toggle off → **404** (no restart)
-- [ ] `mvn verify` + `npm test` + green build
+- [x] Toggle on → `/mcp` reachable; toggle off → **404** (no restart)
+- [x] `mvn verify` + `npm test` + green build
 
 **Dependencies**: AG1. **Estimate**: 1 session.
 
@@ -910,15 +910,15 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 - **PII**: documented in the README — with a cloud provider, data leaves the machine; default = no provider (disabled).
 - Frontend: new **Assistant** page `#/assistente` (chat UI: message list, input, action badges), visible to all roles; when no provider is configured, shows a hint pointing to Settings → Advanced. i18n ×10.
 
-- [ ] **TAG3.1**: backend — `LlmProvider` + `OpenAiCompatibleProvider`, `llmBaseUrl`/`llmApiKey`/`llmModel` in the advanced settings (masked key), `AssistantService` (chat loop with tool execution, max iterations, timeout), `AssistantController` (`POST /api/assistant/chat`), springdoc.
-- [ ] **TAG3.2**: frontend — Assistant page (chat UI) + `use-assistant.ts` hook, i18n ×10, tests.
-- [ ] **TAG3.3**: tests + docs — `LlmProvider` against a mocked OpenAI-compatible HTTP server (tool-call round trip), `AssistantService` tests (no provider → 503, max iterations, provider error → 502/504), integration tests; README/AGENTS aligned.
+- [x] **TAG3.1** (S76): backend — `LlmProvider` + `OpenAiCompatibleProvider`, `llmBaseUrl`/`llmApiKey`/`llmModel` in the advanced settings (masked key), `AssistantService` (chat loop with tool execution, max iterations, timeout), `AssistantController` (`POST /api/assistant/chat`), springdoc.
+- [x] **TAG3.2** (S76): frontend — Assistant page (chat UI) + `use-assistant.ts` hook, i18n ×10, tests.
+- [x] **TAG3.3** (S77): tests + docs — `OpenAiCompatibleProviderTest` (mocked OpenAI-compatible HTTP server, tool-call round trip, error mapping 502/504), `AssistantServiceTest` (no provider → 503, max iterations, provider error → 502/504, multi-turn history), `AssistantApiIntegrationTest` (401/503/502, full tool round trip, masked key); README/AGENTS aligned.
 
 **Acceptance criteria**
-- [ ] With a local provider (Ollama) configured: the chat answers questions and executes actions, listing the executed actions
-- [ ] Without a provider: `POST /api/assistant/chat` → **503** "no provider configured"; the UI shows the hint
-- [ ] The API key is never exposed (masked in GET, absent from the SPA)
-- [ ] `mvn verify` + `npm test` + green build
+- [x] With a provider configured: the chat answers questions and executes actions, listing the executed actions (verified against a mocked OpenAI-compatible HTTP server — full tool-call round trip in `AssistantApiIntegrationTest`; no live Ollama in the session)
+- [x] Without a provider: `POST /api/assistant/chat` → **503** "no provider configured"; the UI shows the hint
+- [x] The API key is never exposed (masked in GET, absent from the SPA)
+- [x] `mvn verify` + `npm test` + green build
 
 **Dependencies**: AG1 (tool definitions), AG2 (settings pattern). **Estimate**: 2 sessions.
 

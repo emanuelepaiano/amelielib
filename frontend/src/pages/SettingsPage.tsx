@@ -693,6 +693,11 @@ function AdvancedTab() {
   const [logo, setLogo] = useState<string | null>(null)
   // AG2: toggle del modulo agent/MCP (stato effettivo, priorità env > file > proprietà)
   const [agentEnabled, setAgentEnabled] = useState(false)
+  // AG3: provider LLM per l'assistente AI (compatibile OpenAI).
+  // llmApiKey non viene mai popolato dal GET: l'API la restituisce mascherata (pattern AM3).
+  const [llmBaseUrl, setLlmBaseUrl] = useState('')
+  const [llmApiKey, setLlmApiKey] = useState('')
+  const [llmModel, setLlmModel] = useState('')
   const logoRef = useRef<HTMLInputElement>(null)
   const loaded = useRef(false)
 
@@ -704,6 +709,9 @@ function AdvancedTab() {
     setAppName(data.appName ?? 'Amelielib')
     setTagline(data.appTagline ?? 'la libreria di amelie')
     setAgentEnabled(data.agentEnabled ?? false)
+    // AG3: apiKey non popolata (mascherata dall'API); vuota = mantiene la attuale
+    setLlmBaseUrl(data.llmBaseUrl ?? '')
+    setLlmModel(data.llmModel ?? '')
   }, [data])
 
   function onLogoFile(e: ChangeEvent<HTMLInputElement>) {
@@ -744,7 +752,11 @@ function AdvancedTab() {
         ...(appName.trim() ? { appName: appName.trim() } : {}),
         ...(tagline.trim() ? { appTagline: tagline.trim() } : {}),
         ...(logo ? { logo } : {}),
-        agentEnabled
+        agentEnabled,
+        // AG3: campi LLM inclusi solo se non vuoti (assenti → invariati sul server)
+        ...(llmBaseUrl.trim() ? { llmBaseUrl: llmBaseUrl.trim() } : {}),
+        ...(llmApiKey.trim() ? { llmApiKey: llmApiKey.trim() } : {}),
+        ...(llmModel.trim() ? { llmModel: llmModel.trim() } : {})
       },
       {
         onSuccess: () => {
@@ -856,6 +868,41 @@ function AdvancedTab() {
               <code className="block rounded-md bg-muted px-2.5 py-1.5 text-[12.5px]">
                 {window.location.origin}/mcp
               </code>
+            </Field>
+          </div>
+        </section>
+
+        {/* AG3: sezione Assistente AI — configurazione del provider LLM
+            (compatibile OpenAI: OpenAI, Ollama, LM Studio, vLLM, Groq, OpenRouter).
+            Senza configurazione l'assistente resta disabilitato (503).
+            La chiave API non viene mai mostrata: vuota = mantiene la attuale. */}
+        <section className="rounded-xl border border-line bg-background px-4 py-4">
+          <h3 className="text-[13px] font-semibold">{t('settings.adv.section.assistant')}</h3>
+          <p className="mt-1.5 text-[12.5px] text-muted">{t('settings.adv.llmHint')}</p>
+          <div className="mt-3">
+            <Field label={t('settings.adv.llmBaseUrl')} hint={t('settings.adv.llmBaseUrlHint')}>
+              <Input
+                value={llmBaseUrl}
+                onChange={e => setLlmBaseUrl(e.target.value)}
+                aria-label={t('settings.adv.llmBaseUrl')}
+                placeholder="https://api.openai.com/v1"
+              />
+            </Field>
+            <Field label={t('settings.adv.llmApiKey')} hint={t('settings.adv.llmApiKeyHint')}>
+              <Input
+                type="password"
+                value={llmApiKey}
+                onChange={e => setLlmApiKey(e.target.value)}
+                aria-label={t('settings.adv.llmApiKey')}
+              />
+            </Field>
+            <Field label={t('settings.adv.llmModel')} hint={t('settings.adv.llmModelHint')}>
+              <Input
+                value={llmModel}
+                onChange={e => setLlmModel(e.target.value)}
+                aria-label={t('settings.adv.llmModel')}
+                placeholder="gpt-4o-mini"
+              />
             </Field>
           </div>
         </section>

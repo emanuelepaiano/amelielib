@@ -16,6 +16,10 @@ import jakarta.validation.constraints.NotNull;
  * validata dal service: PNG, max 256 KB).
  * AG2 (TAG2.1): `agentEnabled` = abilitazione del modulo agent (MCP)
  * (opzionale: assente → invariato; priorità env &gt; file &gt; proprietà).
+ * AG3 (TAG3.1): `llmBaseUrl`/`llmApiKey`/`llmModel` = configurazione del
+ * provider LLM per l'assistente in-app (OpenAI-compatibile; opzionali:
+ * assenti → invariati; `llmBaseUrl`/`llmModel` vuoti → cancellati,
+ * `llmApiKey` vuota → invariata).
  */
 public record AdvancedSettingsRequest(
         @NotNull @Min(1)
@@ -24,5 +28,8 @@ public record AdvancedSettingsRequest(
         String appName,
         String appTagline,
         String logo,
-        Boolean agentEnabled) {
+        Boolean agentEnabled,
+        String llmBaseUrl,
+        String llmApiKey,
+        String llmModel) {
 }

@@ -34,7 +34,10 @@ public class AdvancedController {
             description = "Durata predefinita del prestito in giorni (default 14), separatore di colonne CSV (default `,`), identità "
                     + "dell'app: appName (default \"Amelielib\"), appTagline (default \"la libreria di amelie\"), logo (data URL PNG o null) e "
                     + "agentEnabled (AG2: abilitazione EFFETTIVA del modulo agent/MCP, priorità env AMELIB_AGENT_ENABLED > file > proprietà "
-                    + "amelilib.agent.enabled, default false). Solo Administrator.")
+                    + "amelilib.agent.enabled, default false). "
+                    + "AG3: configurazione provider LLM per l'assistente in-app — llmBaseUrl, llmModel e llmApiKey (MASCHERATA, mai in chiaro); "
+                    + "se manca anche uno dei tre campi l'assistente è disabilitato (POST /api/assistant/chat risponde 503). "
+                    + "Solo Administrator.")
     public AdvancedSettingsResponse get() {
         return advancedSettingsService.current();
     }
@@ -45,7 +48,10 @@ public class AdvancedController {
                     + "appName/appTagline opzionali (non vuoti, max 100/200 caratteri; assenti → invariati), logo opzionale (data URL PNG, max 256 KB; assente → invariato) "
                     + "e agentEnabled opzionale (AG2: abilita/disabilita il modulo agent/MCP a runtime, senza restart; assente → invariato; "
                     + "la variabile d'ambiente AMELIB_AGENT_ENABLED ha priorità su questo valore). "
-                    + "Solo Administrator; i nuovi valori sono attivi per i check-out senza scadenza esplicita, per l'export/import CSV, per la sidebar (GET /api/brand) e per l'endpoint MCP (POST /mcp).")
+                    + "AG3: llmBaseUrl/llmApiKey/llmModel opzionali (configurazione provider LLM per l'assistente in-app, OpenAI-compatibile: "
+                    + "OpenAI, Ollama, LM Studio, vLLM, Groq, OpenRouter; assenti → invariati; llmBaseUrl/llmModel vuoti → cancellati, "
+                    + "llmApiKey vuota → invariata; la chiave non è mai restituita in chiaro). "
+                    + "Solo Administrator; i nuovi valori sono attivi per i check-out senza scadenza esplicita, per l'export/import CSV, per la sidebar (GET /api/brand), per l'endpoint MCP (POST /mcp) e per l'assistente (POST /api/assistant/chat).")
     public AdvancedSettingsResponse put(@Valid @RequestBody AdvancedSettingsRequest request) {
         return advancedSettingsService.save(request);
     }
