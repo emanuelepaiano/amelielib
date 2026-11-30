@@ -21,6 +21,9 @@ AM6 description+genre ──► AM7 locations ──► AM8 location notificatio
 
 v2.2 phase "Agent-ready" (planned in S71):
 AG1 MCP server ──► AG2 agent toggle ──► AG3 chat assistant ──► AG4 CLI (optional)
+
+v2.3 phase "Notifications & Streaming" (planned in S82):
+NS1 SMTP+mail service ──► NS2 templates+send ──► NS3 notifications page ──► ST1 assistant streaming (backend) ──► ST2 assistant streaming (frontend) ──► tag v2.3.0
 ```
 
 ---
@@ -940,6 +943,118 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 
 ---
 
+## v2.3 phase "Notifications & Streaming" (planned in S82)
+
+**Phase goal**: two capability areas on top of the v2.2 base:
+1. **Email notifications** — SMTP settings (host/port/username/password/from/TLS) configurable from Settings → Advanced (ADMIN, password masked, no restart), a `MailService` that sends emails to members, and a **manual notification client** in the SPA with **customizable email templates** (overdue loans, generic message), preview and send with per-member results.
+2. **AI assistant streaming** — the assistant reply is streamed token-by-token (typewriter / ChatGPT style) over Server-Sent Events, while the existing blocking endpoint stays unchanged for backward compatibility (CLI, agents, tests).
+
+**Design decisions (S82)**:
+- **Emails are manual only**: no scheduler/cron in this phase (automatic overdue reminders are a future option). The operator triggers the send from the SPA.
+- **SMTP settings live in the advanced settings** (`data/amelilib-advanced.json`): `smtpHost`, `smtpPort` (default 587), `smtpUsername`, `smtpPassword` (server-side only, masked `••••••` in GET, empty → unchanged — AM3 pattern), `smtpFrom`, `smtpFromName` (optional), `smtpUseTls` (default true). The mail session is built **on demand** from the settings (no restart, AG2 pattern).
+- **Templates are stored in `data/amelilib-templates.json`** (separate from settings — they are content, not configuration), seeded with two defaults on first start: `overdue` (overdue loans) and `generic` (free message). Templates are plain text with `{{placeholders}}`: `{{firstName}}`, `{{lastName}}`, `{{email}}`, `{{appName}}`, `{{appTagline}}`, `{{date}}`, `{{loanCount}}`, `{{overdueBooks}}` (overdue template only). Unknown placeholders are left as-is.
+- **Roles**: all notification endpoints are **ADMIN only** (sending emails is an administrative operation).
+- **Streaming**: new endpoint `POST /api/assistant/chat/stream` → `text/event-stream` (SSE). Events: `token` (text chunk), `action` (tool executed), `done` (conversationId + actions), `error` (503/502/504 mid-stream). Pre-stream failures (no provider) return the usual JSON error before the stream starts. The blocking `POST /api/assistant/chat` is unchanged.
+
+### NS1 — SMTP settings + mail service (backend)
+
+**Goal**: the app can send emails through a configurable SMTP server; the settings are in Advanced settings (ADMIN), the password is masked, no restart required.
+
+- [ ] **TNS1.1**: `spring-boot-starter-mail` in `pom.xml`; SMTP fields in `AdvancedSettings`/request/response records (validation: port 1–65535, `smtpFrom` valid email, `smtpPassword` masked in GET, empty → unchanged)
+- [ ] **TNS1.2**: `MailService` (on-demand `Session` from advanced settings; `send(to, subject, body)`; `MailNotConfiguredException` 503 / `MailSendException` 502 + handlers in `GlobalExceptionHandler`) + `POST /api/admin/notifications/test` (ADMIN, body `to`) + springdoc
+- [ ] **TNS1.3**: tests — fake SMTP server in test scope (GreenMail or a minimal socket-based fake), `MailServiceTest` (send OK, not configured → 503, transport failure → 502), `NotificationsTestApiIntegrationTest` (401/403/503/502/200)
+
+**Acceptance criteria**
+- [ ] SMTP configured via `PUT /api/admin/advanced` → the test email is actually sent (verified against the fake SMTP server)
+- [ ] `smtpPassword` is never exposed (masked in GET, absent from the SPA)
+- [ ] `mvn verify` green (JaCoCo gate OK)
+
+**Dependencies**: none (AM4 settings pattern). **Estimate**: 1 session.
+
+### NS2 — Email templates + send/preview endpoints (backend)
+
+**Goal**: customizable email templates with placeholders; preview (render without sending) and send to selected members; a convenience send for members with overdue loans.
+
+- [ ] **TNS2.1**: template storage `data/amelilib-templates.json` (seeded with `overdue` + `generic` on first start) + `GET /api/notifications/templates` + `PUT /api/notifications/templates/{id}` (customize subject/body; 404 unknown id; `id` immutable) + springdoc
+- [ ] **TNS2.2**: rendering engine (placeholder substitution per member + their overdue loans) + `POST /api/notifications/preview` (body `templateId` + `memberId` → `{subject, body}`, no send)
+- [ ] **TNS2.3**: `POST /api/notifications/send` — body `{templateId, recipients: {kind: "OVERDUE" | "MEMBERS", memberIds: [...]}, subject?, body?}` → `{sent, failed, skipped, details: [{memberId, email, status: SENT|FAILED|NO_EMAIL, error?}]}`; `kind=OVERDUE` → all members with at least one overdue PENDING loan; members without email → `skipped`; tests (fake SMTP: sent/failed/no-email; preview does not send)
+
+**Acceptance criteria**
+- [ ] The preview renders the placeholders for the selected member without sending anything
+- [ ] A send with `kind=OVERDUE` emails exactly the members with overdue loans; per-member results in the response
+- [ ] Templates are customizable via PUT; defaults are seeded on first start
+- [ ] `mvn verify` green
+
+**Dependencies**: NS1. **Estimate**: 1-2 sessions.
+
+### NS3 — Notifications page in the SPA (frontend)
+
+**Goal**: manual notification client: SMTP status + test email, template editor, recipient selection, preview, send with results.
+
+**Design decisions (S82)**:
+- New page `#/notifiche` (Notifications), **ADMIN only** (route guard + sidebar entry, same pattern as Settings).
+- Page layout: **SMTP status** card (configured host:port/from or "not configured" + "Send test email" button with recipient input) · **Template** section (select overdue/generic, subject + body editor with placeholder hints, save) · **Recipients** section (radio "Members with overdue loans" / "Specific members" multi-select) · **Preview** button → dialog with the rendered subject/body · **Send** button → confirmation → results summary (sent/failed/skipped + per-member table).
+- Settings → Advanced: new **Email (SMTP)** section (host, port, username, password, from, from name, TLS checkbox) — same pattern as the LLM/Agent sections.
+- i18n ×10, types regenerated from `/v3/api-docs`.
+
+- [ ] **TNS3.1**: page scaffold + SMTP status card + test email + SMTP section in the Advanced tab
+- [ ] **TNS3.2**: template editor + recipients + preview dialog + send + results summary
+- [ ] **TNS3.3**: i18n ×10 + UI tests (page render, template save, preview, send results with mocked API) + types
+
+**Acceptance criteria**
+- [ ] Full flow in the UI: configure SMTP (Advanced) → test → edit template → preview → send → results
+- [ ] `npm test` + green build
+
+**Dependencies**: NS1, NS2. **Estimate**: 1-2 sessions.
+
+### ST1 — Assistant streaming backend (SSE)
+
+**Goal**: stream the assistant reply token-by-token (typewriter style) over Server-Sent Events; the blocking endpoint stays unchanged.
+
+**Design decisions (S82)**:
+- New endpoint `POST /api/assistant/chat/stream` → `text/event-stream` (all authenticated roles, same as chat). SSE events (JSON `data:` lines): `token` `{"text": "…"}` · `action` `{"tool": "list_books"}` · `done` `{"conversationId": "…", "actions": […]}` · `error` `{"status": 503|502|504, "message": "…"}`.
+- Pre-stream failures (no provider configured → 503) return the usual JSON error **before** the stream starts; mid-stream failures (provider error, timeout) are emitted as an `error` event. The `SseEmitter` timeout is set ≥ 60 s to match the assistant timeout.
+- `LlmProvider` gains `stream(config, messages, tools, handler)`; `OpenAiCompatibleProvider` sends `stream: true` and parses the SSE lines (`data: {…}`, `data: [DONE]`).
+- `AssistantService.streamChat`: same bounded loop (max 5 iterations, 60 s timeout, in-memory history) — tool iterations stream no text (content is usually empty), the final answer is streamed.
+- The blocking `POST /api/assistant/chat` is unchanged (CLI/agents/tests keep working).
+
+- [ ] **TST1.1**: `LlmProvider.stream` + `OpenAiCompatibleProvider` SSE parsing (mocked streaming server in tests)
+- [ ] **TST1.2**: `AssistantService.streamChat` + `AssistantController` `POST /api/assistant/chat/stream` (`SseEmitter`) + springdoc
+- [ ] **TST1.3**: tests — streaming round trip with tool calls (token/action/done events), 503 before the stream, mid-stream error event, timeout → error event
+
+**Acceptance criteria**
+- [ ] With a (mocked) provider: the stream emits `token` events, `action` events for tool calls, then `done` with the conversationId
+- [ ] Without a provider: 503 JSON before the stream starts
+- [ ] The blocking endpoint is unchanged
+- [ ] `mvn verify` green
+
+**Dependencies**: AG3. **Estimate**: 1-2 sessions.
+
+### ST2 — Assistant streaming frontend (typewriter UI)
+
+**Goal**: the Assistant page displays the reply token-by-token (ChatGPT style).
+
+**Design decisions (S82)**:
+- New hook `useAssistantStream`: `fetch` POST to `/api/assistant/chat/stream` (EventSource cannot POST), reads `response.body` (ReadableStream), parses SSE lines, callbacks `onToken`/`onAction`/`onDone`/`onError`.
+- `AssistantPage`: the assistant message grows incrementally (typewriter), action badges appear as tools execute, input disabled while streaming, errors mapped to the existing 503/502/504 messages.
+
+- [ ] **TST2.1**: `useAssistantStream` hook (SSE parsing)
+- [ ] **TST2.2**: AssistantPage typewriter integration + tests (mocked stream)
+
+**Acceptance criteria**
+- [ ] The reply appears incrementally; action badges appear during tool execution
+- [ ] `npm test` + green build
+
+**Dependencies**: ST1. **Estimate**: 1 session.
+
+### Release v2.3.0
+
+- [ ] **TREL1**: pom `2.2.0` → `2.3.0`, Dockerfile/compose aligned, docs aligned, tag `v2.3.0` on `develop`.
+
+**Dependencies**: NS1–NS3, ST1–ST2. **Estimate**: 0.5-1 session.
+
+---
+
 ## Operational plan
 
 | Milestone | Defects resolved | Estimate | Gate (DoD) |
@@ -986,8 +1101,16 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 | AG2 Agent toggle (Advanced) ✅ | — | 1 session | runtime enable/disable from Settings → Advanced |
 | AG3 In-app chat assistant ✅ | — | 2 sessions | chat with tool execution via a configurable OpenAI-compatible provider |
 | AG4 CLI (optional) ✅ | — | 1-2 sessions | `amelilib` CLI wrapping the REST API |
+| NS1 SMTP settings + mail service | — | 1 session | SMTP config in advanced settings (masked password) + `MailService` + test endpoint |
+| NS2 Email templates + send/preview | — | 1-2 sessions | templates file + GET/PUT templates + preview + send (OVERDUE/MEMBERS) |
+| NS3 Notifications page (SPA) | — | 1-2 sessions | manual notification client: SMTP status/test, template editor, preview, send + results |
+| ST1 Assistant streaming (backend) | — | 1-2 sessions | `POST /api/assistant/chat/stream` SSE (token/action/done/error) |
+| ST2 Assistant streaming (frontend) | — | 1 session | typewriter UI in the Assistant page |
+| v2.3.0 release | — | 0.5-1 session | pom/Dockerfile/compose aligned + tag `v2.3.0` on `develop` |
 
 **Total: 6-9 sessions (M0–M5, closed) + 5 sessions for the Frontend phase (S13–S17, completed) + ~8-9 sessions for the v1.1 phase (FE6–FE10, planned in S18) → closure with the `v1.1.0` tag.**
+
+**v2.3 phase "Notifications & Streaming" (planned in S82): 5-7 sessions (NS1–NS3, ST1–ST2) + release `v2.3.0`.**
 
 **v2.0 phase: COMPLETED (tag `v2.0.0` on `develop`). v2.1 phase (AM6–AM12, planned in S42, AM12 added in S53): COMPLETED — AM6 (S44), AM7 (S45), AM8 (S46), AM9 (S47), AM10 (S50), AM11 (S55–S56) and AM12 (S53) closed → **release `v2.1.0`** (S57: pom `2.1.0`, aligned Dockerfile/compose, tag `v2.1.0` on `develop`, Docker rebuild + health check).**
 
@@ -1008,6 +1131,8 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 **UX2 (outside the phase, requested in S65; follow-ups S66/S68): CLOSED (S65)** — login without the default-credentials hint, with the language selector and the author signature (Emanuele Paiano, also cited in README/package.json/pom.xml; **S66: the signature is the name only, as a link to <https://emanuelepaiano.com>** — **S68 (UX2c): the author's name/signature removed from the login screen**); **Guida** (Guide) entry in the topbar user menu and in the sidebar user area (next to Profile/Settings) → `#/guida` page showing the project documentation in an iframe (`docs/` → `frontend/public/docs`, packaged into the jar/Docker image, served on `/docs/index.html`); Advanced tab with a **Documentazione API** (API documentation) section and embedded Swagger UI browser (iframe `/swagger-ui.html`, Vite proxy in dev); 10-language i18n (405 keys/dictionary, `login.defaultHint` removed); no API change; frontend 158 green tests, green build; branch `features/implementazione_ux2`.
 
 **v2.2 phase "Agent-ready" (planned in S71): COMPLETED (S80)** — AG1 MCP server core **CLOSED (S72–S73, merged into `develop` in S74 — commit `d016b15`)** (MCP Java SDK, Streamable HTTP `POST /mcp`, flag `amelilib.agent.enabled` default off), AG2 agent toggle in Settings → Advanced (ADMIN, i18n ×10, runtime enable/disable, priority **env > file > property** — S74), AG3 in-app chat assistant **CLOSED (S76–S77)** (`LlmProvider` OpenAI-compatible — local or cloud provider, `POST /api/assistant/chat`, TAG3.3 tests + docs), AG4 CLI (optional) **CLOSED (S78–S79)**: picocli `amelilib` CLI (second fat jar `amelilib-2.1.0-cli.jar` in the same module, via maven-assembly-plugin), commands mirroring the REST endpoints (`books`/`members`/`loans`/`locations` + `login`/`whoami`), token from `--token`/`AMELIB_TOKEN`/`~/.amelilib/config.json`, JSON output + optional `--table`; TAG4.1+TAG4.2 (S78) + TAG4.3 packaging + README (S79); verified against a running instance (login + full checkout→return cycle). **Phase closed in S80**: all acceptance criteria verified, `develop` green (381 backend tests, `mvn verify` + JaCoCo gate OK), docs aligned (AGENTS.md/PROGRESS.md); release `v2.2.0` (S81: pom `2.2.0`, Dockerfile/compose aligned, tag `v2.2.0` on `develop`).
+
+**v2.3 phase "Notifications & Streaming" (planned in S82): NOT STARTED** — NS1 SMTP settings + mail service, NS2 email templates + send/preview, NS3 notifications page in the SPA (manual email client), ST1 assistant streaming (backend SSE), ST2 assistant streaming (frontend typewriter) → release `v2.3.0`.
 
 ### Operating rules
 - One session = a maximum of 2 tasks; never skip a milestone (the dependencies are real: the M3 tests presuppose the M1 enums).
