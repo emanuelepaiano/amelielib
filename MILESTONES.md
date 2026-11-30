@@ -962,12 +962,12 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 
 - [x] **TNS1.1**: `spring-boot-starter-mail` in `pom.xml`; SMTP fields in `AdvancedSettings`/request/response records (validation: port 1–65535, `smtpFrom` valid email, `smtpPassword` masked in GET, empty → unchanged) — **S83**
 - [x] **TNS1.2**: `MailService` (on-demand `Session` from advanced settings; `send(to, subject, body)`; `MailNotConfiguredException` 503 / `MailSendException` 502 + handlers in `GlobalExceptionHandler`) + `POST /api/admin/notifications/test` (ADMIN, body `to`) + springdoc — **S83**
-- [ ] **TNS1.3**: tests — fake SMTP server in test scope (GreenMail or a minimal socket-based fake), `MailServiceTest` (send OK, not configured → 503, transport failure → 502), `NotificationsTestApiIntegrationTest` (401/403/503/502/200)
+- [x] **TNS1.3**: tests — fake SMTP server in test scope (GreenMail 2.1.15, test scope only), `MailServiceTest` (send OK, fromName, SMTP auth, not configured → 503, transport failure → 502, `MailConfig` branches), `NotificationsTestApiIntegrationTest` (401/403/503/502/200 + masked password) — **S84**
 
 **Acceptance criteria**
-- [ ] SMTP configured via `PUT /api/admin/advanced` → the test email is actually sent (verified against the fake SMTP server)
-- [ ] `smtpPassword` is never exposed (masked in GET, absent from the SPA)
-- [ ] `mvn verify` green (JaCoCo gate OK)
+- [x] SMTP configured via `PUT /api/admin/advanced` → the test email is actually sent (verified against the fake SMTP server)
+- [x] `smtpPassword` is never exposed (masked in GET, absent from the SPA)
+- [x] `mvn verify` green (JaCoCo gate OK)
 
 **Dependencies**: none (AM4 settings pattern). **Estimate**: 1 session.
 
