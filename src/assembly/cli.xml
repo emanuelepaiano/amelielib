@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- AG4 (v2.2): CLI fat jar `amelilib-cli` — picocli + Jackson only, no Spring.
+     CLI classes come from target/classes (fileSets); picocli/Jackson are unpacked
+     from the dependency jars (dependencySets). Output: target/amelilib-<version>-cli.jar. -->
+<assembly xmlns="http://maven.apache.org/ASSEMBLY/2.2.0"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:schemaLocation="http://maven.apache.org/ASSEMBLY/2.2.0 https://maven.apache.org/xsd/assembly-2.2.0.xsd">
+    <id>cli</id>
+    <formats>
+        <format>jar</format>
+    </formats>
+    <includeBaseDirectory>false</includeBaseDirectory>
+    <!-- CLI classes + the two status enums they use, straight from target/classes. -->
+    <fileSets>
+        <fileSet>
+            <directory>${project.build.outputDirectory}</directory>
+            <outputDirectory>/</outputDirectory>
+            <includes>
+                <include>com/emanuelepaiano/amelielib/cli/**</include>
+                <include>com/emanuelepaiano/amelielib/model/BookStatus.class</include>
+                <include>com/emanuelepaiano/amelielib/model/LoanStatus.class</include>
+            </includes>
+        </fileSet>
+    </fileSets>
+    <!-- Runtime deps of the CLI: picocli + Jackson, unpacked into the jar. -->
+    <dependencySets>
+        <dependencySet>
+            <outputDirectory>/</outputDirectory>
+            <unpack>true</unpack>
+            <includes>
+                <include>info.picocli:picocli</include>
+                <include>com.fasterxml.jackson.core:jackson-core</include>
+                <include>com.fasterxml.jackson.core:jackson-annotations</include>
+                <include>com.fasterxml.jackson.core:jackson-databind</include>
+                <include>com.fasterxml.jackson.datatype:jackson-datatype-jsr310</include>
+            </includes>
+        </dependencySet>
+    </dependencySets>
+</assembly>
