@@ -95,6 +95,12 @@
             <artifactId>jackson-annotations</artifactId>
             <version>2.22</version>
         </dependency>
+        <!-- AG4 (v2.2): CLI — picocli (thin wrapper over the REST API) -->
+        <dependency>
+            <groupId>info.picocli</groupId>
+            <artifactId>picocli</artifactId>
+            <version>4.7.6</version>
+        </dependency>
         <!-- T3.1: test (JUnit 5, Mockito, AssertJ, MockMvc) -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -158,17 +164,46 @@
                     </execution>
                 </executions>
             </plugin>
+            <!-- AG4 (v2.2): CLI — second fat jar `amelilib-cli` (picocli + Jackson only,
+                 no Spring): target/amelilib-<version>-cli.jar, Main-Class AmelielibCli.
+                 Declared before spring-boot-maven-plugin so it runs BEFORE repackage
+                 and reads the plain jar layout (not the BOOT-INF layout). -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-assembly-plugin</artifactId>
+                <version>3.7.1</version>
+                <executions>
+                    <execution>
+                        <id>cli-fat-jar</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>single</goal>
+                        </goals>
+                        <configuration>
+                            <!-- Output: target/amelilib-<version>-cli.jar (assemblyId=cli).
+                                 Descriptor in src/assembly/cli.xml. -->
+                            <appendAssemblyId>true</appendAssemblyId>
+                            <descriptors>
+                                <descriptor>src/assembly/cli.xml</descriptor>
+                            </descriptors>
+                            <!-- Main-Class for the CLI fat jar. -->
+                            <archive>
+                                <manifest>
+                                    <mainClass>com.emanuelepaiano.amelielib.cli.AmelielibCli</mainClass>
+                                </manifest>
+                            </archive>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <!-- repackage is inherited from spring-boot-starter-parent (execution id
+                 "repackage"); declaring it again here would run it twice and nest the
+                 boot jar inside itself. Declared after maven-shade-plugin so the CLI
+                 fat jar is built from the plain jar layout. -->
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
                 <version>3.2.5</version>
-                <executions>
-                    <execution>
-                        <goals>
-                            <goal>repackage</goal>
-                        </goals>
-                    </execution>
-                </executions>
             </plugin>
         </plugins>
     </build>

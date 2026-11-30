@@ -47,6 +47,40 @@ npm run dev                # SPA su http://localhost:5173 (proxy /api → :8080)
 - **H2 console** (dev only): <http://localhost:8080/h2-console>, JDBC URL `jdbc:h2:file:./data/librarydb`.
 - Input/output dates are **ISO-8601** (`yyyy-MM-dd`).
 
+## CLI
+
+A standalone command-line client for the REST API (AG4, v2.2 "Agent-ready"). It is built as a self-contained fat jar (`picocli` + Jackson, no Spring runtime) alongside the main application jar:
+
+```bash
+mvn -DskipTests package     # → target/amelilib-2.1.0.jar (app) + target/amelilib-2.1.0-cli.jar (CLI)
+java -jar target/amelilib-2.1.0-cli.jar --help
+```
+
+**Configuration** — resolved in this order (first match wins): `--url`/`--token` options > environment variables `AMELIB_URL`/`AMELIB_TOKEN` > `~/.amelilib/config.json` > default `http://localhost:8080`. `login` writes the token to `~/.amelilib/config.json` so later commands need no flags.
+
+**Commands** (mirror the REST endpoints):
+
+| Command | Description |
+|---|---|
+| `login <user> <pass>` | Authenticate and store the token in the config file |
+| `whoami` | Show the authenticated user (`GET /api/auth/me`) |
+| `books` | `list` / `get` / `add` / `update` / `delete` |
+| `members` | `list` / `get` / `add` / `update` / `delete` |
+| `loans` | `list` / `get` / `checkout` / `return` / `extend` |
+| `locations` | `list` / `get` / `add` / `update` / `delete` |
+
+Output is pretty-printed JSON by default; add `--table` for a tabular view of list commands. Exit codes: `0` success, `1` API/business error, `2` usage error.
+
+Example — a full checkout→return cycle against a running instance:
+
+```bash
+java -jar target/amelilib-2.1.0-cli.jar login admin admin
+java -jar target/amelilib-2.1.0-cli.jar loans checkout --book-id 1 --member-id 1
+java -jar target/amelilib-2.1.0-cli.jar books get 1          # status: CHECKED_OUT
+java -jar target/amelilib-2.1.0-cli.jar loans return 11      # status: RETURNED
+java -jar target/amelilib-2.1.0-cli.jar books get 1          # status: AVAILABLE
+```
+
 ## Endpoints
 
 Complete list with expected HTTP statuses. List endpoints return a `Page`
