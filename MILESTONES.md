@@ -960,8 +960,8 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 
 **Goal**: the app can send emails through a configurable SMTP server; the settings are in Advanced settings (ADMIN), the password is masked, no restart required.
 
-- [ ] **TNS1.1**: `spring-boot-starter-mail` in `pom.xml`; SMTP fields in `AdvancedSettings`/request/response records (validation: port 1–65535, `smtpFrom` valid email, `smtpPassword` masked in GET, empty → unchanged)
-- [ ] **TNS1.2**: `MailService` (on-demand `Session` from advanced settings; `send(to, subject, body)`; `MailNotConfiguredException` 503 / `MailSendException` 502 + handlers in `GlobalExceptionHandler`) + `POST /api/admin/notifications/test` (ADMIN, body `to`) + springdoc
+- [x] **TNS1.1**: `spring-boot-starter-mail` in `pom.xml`; SMTP fields in `AdvancedSettings`/request/response records (validation: port 1–65535, `smtpFrom` valid email, `smtpPassword` masked in GET, empty → unchanged) — **S83**
+- [x] **TNS1.2**: `MailService` (on-demand `Session` from advanced settings; `send(to, subject, body)`; `MailNotConfiguredException` 503 / `MailSendException` 502 + handlers in `GlobalExceptionHandler`) + `POST /api/admin/notifications/test` (ADMIN, body `to`) + springdoc — **S83**
 - [ ] **TNS1.3**: tests — fake SMTP server in test scope (GreenMail or a minimal socket-based fake), `MailServiceTest` (send OK, not configured → 503, transport failure → 502), `NotificationsTestApiIntegrationTest` (401/403/503/502/200)
 
 **Acceptance criteria**

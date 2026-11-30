@@ -37,6 +37,9 @@ public class AdvancedController {
                     + "amelilib.agent.enabled, default false). "
                     + "AG3: configurazione provider LLM per l'assistente in-app — llmBaseUrl, llmModel e llmApiKey (MASCHERATA, mai in chiaro); "
                     + "se manca anche uno dei tre campi l'assistente è disabilitato (POST /api/assistant/chat risponde 503). "
+                    + "NS1: configurazione SMTP per le notifiche email — smtpHost, smtpPort (default 587), smtpUsername, smtpPassword (MASCHERATA, mai in chiaro), "
+                    + "smtpFrom, smtpFromName (opzionale), smtpUseTls (default true); se manca host o from il servizio email è disabilitato "
+                    + "(POST /api/admin/notifications/test risponde 503). "
                     + "Solo Administrator.")
     public AdvancedSettingsResponse get() {
         return advancedSettingsService.current();
@@ -51,7 +54,10 @@ public class AdvancedController {
                     + "AG3: llmBaseUrl/llmApiKey/llmModel opzionali (configurazione provider LLM per l'assistente in-app, OpenAI-compatibile: "
                     + "OpenAI, Ollama, LM Studio, vLLM, Groq, OpenRouter; assenti → invariati; llmBaseUrl/llmModel vuoti → cancellati, "
                     + "llmApiKey vuota → invariata; la chiave non è mai restituita in chiaro). "
-                    + "Solo Administrator; i nuovi valori sono attivi per i check-out senza scadenza esplicita, per l'export/import CSV, per la sidebar (GET /api/brand), per l'endpoint MCP (POST /mcp) e per l'assistente (POST /api/assistant/chat).")
+                    + "NS1: smtpHost/smtpPort/smtpUsername/smtpPassword/smtpFrom/smtpFromName/smtpUseTls opzionali (configurazione SMTP per le notifiche email; "
+                    + "assenti → invariati; smtpHost/smtpFrom vuoti → cancellati; smtpPassword vuota → invariata, mai restituita in chiaro; "
+                    + "smtpFrom deve essere un indirizzo email valido, 400 se non lo è). "
+                    + "Solo Administrator; i nuovi valori sono attivi per i check-out senza scadenza esplicita, per l'export/import CSV, per la sidebar (GET /api/brand), per l'endpoint MCP (POST /mcp), per l'assistente (POST /api/assistant/chat) e per le notifiche email (POST /api/admin/notifications/test).")
     public AdvancedSettingsResponse put(@Valid @RequestBody AdvancedSettingsRequest request) {
         return advancedSettingsService.save(request);
     }

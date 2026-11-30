@@ -50,7 +50,7 @@ class AssistantServiceTest {
 
     private void configureProvider() {
         settings.save(new AdvancedSettingsRequest(14, null, null, null, null, null,
-                "http://localhost:11434/v1", "sk-test", "test-model"));
+                "http://localhost:11434/v1", "sk-test", "test-model", null, null, null, null, null, null, null));
     }
 
     // TAG3.3: nessun provider configurato → 503

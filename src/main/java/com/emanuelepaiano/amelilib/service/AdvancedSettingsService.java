@@ -71,6 +71,12 @@ public class AdvancedSettingsService implements LoanPeriodProvider, CsvConfigPro
     /** AG3 (TAG3.1): maschera per la chiave API LLM (pattern AM3: mai in chiaro). */
     private static final String LLM_API_KEY_MASK = "••••••";
 
+    /** NS1 (TNS1.1): maschera per la password SMTP (pattern AM3: mai in chiaro). */
+    private static final String SMTP_PASSWORD_MASK = "••••••";
+
+    /** NS1 (TNS1.1): indirizzo email valido per il mittente SMTP. */
+    private static final Pattern SMTP_FROM_EMAIL = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
+
     private static final Logger log = LoggerFactory.getLogger(AdvancedSettingsService.class);
 
     private final ObjectMapper objectMapper;
@@ -164,6 +170,25 @@ public class AdvancedSettingsService implements LoanPeriodProvider, CsvConfigPro
                 settings != null ? settings.llmModel() : null);
     }
 
+    /**
+     * NS1 (TNS1.1): configurazione SMTP per le notifiche email, letta a
+     * ogni chiamata (sessione costruita on demand dal {@code MailService},
+     * senza restart — pattern AG2). Se manca anche uno dei campi obbligatori
+     * (host, from) il servizio email è disabilitato (503). La password non
+     * è mai restituita in chiaro (mascherata in {@link #current()}).
+     */
+    public MailConfig mailConfig() {
+        AdvancedSettings settings = load();
+        return new MailConfig(
+                settings != null ? settings.smtpHost() : null,
+                settings != null ? settings.smtpPort() : null,
+                settings != null ? settings.smtpUsername() : null,
+                settings != null ? settings.smtpPassword() : null,
+                settings != null ? settings.smtpFrom() : null,
+                settings != null ? settings.smtpFromName() : null,
+                settings != null ? settings.smtpUseTls() : null);
+    }
+
     /** AM13: identità dell'app per la sidebar (GET /api/brand, tutti i ruoli autenticati). */
     public BrandResponse brand() {
         return new BrandResponse(appName(), appTagline(), logo());
@@ -171,14 +196,22 @@ public class AdvancedSettingsService implements LoanPeriodProvider, CsvConfigPro
 
     /**
      * Impostazioni correnti (default se file assente; AG2: + abilitazione
-     * agent effettiva; AG3: + configurazione provider LLM, apiKey mascherata).
+     * agent effettiva; AG3: + configurazione provider LLM, apiKey mascherata;
+     * NS1: + configurazione SMTP, password mascherata).
      */
     public AdvancedSettingsResponse current() {
         AdvancedSettings settings = load();
         return toResponse(loanDays(), csvDelimiter(), appName(), appTagline(), logo(), enabled(),
                 settings != null ? settings.llmBaseUrl() : null,
                 settings != null ? settings.llmModel() : null,
-                maskLlmApiKey(settings != null ? settings.llmApiKey() : null));
+                maskLlmApiKey(settings != null ? settings.llmApiKey() : null),
+                settings != null ? settings.smtpHost() : null,
+                settings != null ? settings.smtpPort() : null,
+                settings != null ? settings.smtpUsername() : null,
+                settings != null ? settings.smtpFrom() : null,
+                settings != null ? settings.smtpFromName() : null,
+                settings != null ? settings.smtpUseTls() : null,
+                maskSmtpPassword(settings != null ? settings.smtpPassword() : null));
     }
 
     /**
@@ -250,6 +283,58 @@ public class AdvancedSettingsService implements LoanPeriodProvider, CsvConfigPro
             llmApiKey = current != null ? current.llmApiKey() : null; // assente/vuoto → invariata
         }
 
+        // NS1 (TNS1.1): configurazione SMTP per le notifiche email.
+        String smtpHost;
+        if (request.smtpHost() == null) {
+            smtpHost = current != null ? current.smtpHost() : null;
+        } else {
+            String v = request.smtpHost().trim();
+            smtpHost = v.isEmpty() ? null : v; // vuoto → cancella
+        }
+        Integer smtpPort;
+        if (request.smtpPort() == null) {
+            smtpPort = current != null ? current.smtpPort() : null;
+        } else {
+            smtpPort = request.smtpPort(); // range 1–65535 validato dal Bean Validation
+        }
+        String smtpUsername;
+        if (request.smtpUsername() == null) {
+            smtpUsername = current != null ? current.smtpUsername() : null;
+        } else {
+            String v = request.smtpUsername().trim();
+            smtpUsername = v.isEmpty() ? null : v; // vuoto → cancella
+        }
+        String smtpPassword;
+        if (request.smtpPassword() != null && !request.smtpPassword().isBlank()) {
+            smtpPassword = request.smtpPassword().trim();
+        } else {
+            smtpPassword = current != null ? current.smtpPassword() : null; // assente/vuoto → invariata
+        }
+        String smtpFrom;
+        if (request.smtpFrom() == null) {
+            smtpFrom = current != null ? current.smtpFrom() : null;
+        } else {
+            String v = request.smtpFrom().trim();
+            if (v.isEmpty()) {
+                smtpFrom = null; // vuoto → cancella
+            } else {
+                if (!isValidSmtpFrom(v)) {
+                    throw new BusinessException("smtpFrom non valido: deve essere un indirizzo email valido");
+                }
+                smtpFrom = v;
+            }
+        }
+        String smtpFromName;
+        if (request.smtpFromName() == null) {
+            smtpFromName = current != null ? current.smtpFromName() : null;
+        } else {
+            String v = request.smtpFromName().trim();
+            smtpFromName = v.isEmpty() ? null : v; // vuoto → cancella
+        }
+        Boolean smtpUseTls = request.smtpUseTls() != null
+                ? request.smtpUseTls()
+                : (current != null ? current.smtpUseTls() : null);
+
         AdvancedSettings settings = new AdvancedSettings(
                 request.loanDays(),
                 delimiter != null ? delimiter : DEFAULT_CSV_DELIMITER,
@@ -259,7 +344,14 @@ public class AdvancedSettingsService implements LoanPeriodProvider, CsvConfigPro
                 agentEnabled,
                 llmBaseUrl,
                 llmApiKey,
-                llmModel);
+                llmModel,
+                smtpHost,
+                smtpPort,
+                smtpUsername,
+                smtpPassword,
+                smtpFrom,
+                smtpFromName,
+                smtpUseTls);
         write(settings);
         return current();
     }
@@ -280,7 +372,14 @@ public class AdvancedSettingsService implements LoanPeriodProvider, CsvConfigPro
                 current != null ? current.agentEnabled() : null,
                 current != null ? current.llmBaseUrl() : null,
                 current != null ? current.llmApiKey() : null,
-                current != null ? current.llmModel() : null);
+                current != null ? current.llmModel() : null,
+                current != null ? current.smtpHost() : null,
+                current != null ? current.smtpPort() : null,
+                current != null ? current.smtpUsername() : null,
+                current != null ? current.smtpPassword() : null,
+                current != null ? current.smtpFrom() : null,
+                current != null ? current.smtpFromName() : null,
+                current != null ? current.smtpUseTls() : null);
         write(settings);
         return current();
     }
@@ -304,14 +403,28 @@ public class AdvancedSettingsService implements LoanPeriodProvider, CsvConfigPro
     private static AdvancedSettingsResponse toResponse(int loanDays, String csvDelimiter,
                                                        String appName, String appTagline, String logo,
                                                        boolean agentEnabled,
-                                                       String llmBaseUrl, String llmModel, String llmApiKeyMasked) {
+                                                       String llmBaseUrl, String llmModel, String llmApiKeyMasked,
+                                                       String smtpHost, Integer smtpPort, String smtpUsername,
+                                                       String smtpFrom, String smtpFromName, Boolean smtpUseTls,
+                                                       String smtpPasswordMasked) {
         return new AdvancedSettingsResponse(loanDays, csvDelimiter, appName, appTagline, logo, agentEnabled,
-                llmBaseUrl, llmModel, llmApiKeyMasked);
+                llmBaseUrl, llmModel, llmApiKeyMasked,
+                smtpHost, smtpPort, smtpUsername, smtpFrom, smtpFromName, smtpUseTls, smtpPasswordMasked);
     }
 
     /** AG3 (TAG3.1): la chiave API LLM non esce mai in chiaro (pattern AM3). */
     private static String maskLlmApiKey(String apiKey) {
         return apiKey == null || apiKey.isBlank() ? null : LLM_API_KEY_MASK;
+    }
+
+    /** NS1 (TNS1.1): la password SMTP non esce mai in chiaro (pattern AM3). */
+    private static String maskSmtpPassword(String password) {
+        return password == null || password.isBlank() ? null : SMTP_PASSWORD_MASK;
+    }
+
+    /** NS1 (TNS1.1): indirizzo email valido per il mittente SMTP. */
+    static boolean isValidSmtpFrom(String email) {
+        return email != null && SMTP_FROM_EMAIL.matcher(email).matches();
     }
 
     /**
@@ -345,12 +458,16 @@ public class AdvancedSettingsService implements LoanPeriodProvider, CsvConfigPro
      * Record serializzato nel file JSON (AM13: + nome app, slogan e logo;
      * AG2: + abilitazione del modulo agent, {@code null} se non configurata;
      * AG3: + configurazione provider LLM per l'assistente, {@code null}
-     * se non configurata).
+     * se non configurata; NS1: + configurazione SMTP per le notifiche email,
+     * {@code null} se non configurata).
      */
     public record AdvancedSettings(int loanDays, String csvDelimiter,
                                   String appName, String appTagline, String logo,
                                   Boolean agentEnabled,
-                                  String llmBaseUrl, String llmApiKey, String llmModel) {
+                                  String llmBaseUrl, String llmApiKey, String llmModel,
+                                  String smtpHost, Integer smtpPort, String smtpUsername,
+                                  String smtpPassword, String smtpFrom, String smtpFromName,
+                                  Boolean smtpUseTls) {
     }
 
     private void write(AdvancedSettings settings) {
