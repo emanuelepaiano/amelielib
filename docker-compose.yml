@@ -2,7 +2,7 @@
 services:
   app:
     build: .
-    image: amelilib:2.1.0
+    image: amelilib:2.2.0
     ports:
       - "8080:8080"
     # AM3: nessun override fisso del datasource — l'engine è scelto dal file

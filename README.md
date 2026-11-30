@@ -6,7 +6,7 @@ Spring Boot REST API for managing a library: **books**, **members**, and **loans
 
 - **Backend**: **Java 17** · **Spring Boot 3.2.5** · **Spring Data JPA** · **H2** (file-based for deployment, in-memory for tests) · **springdoc-openapi 2.5.0** · **Maven**
 - **Frontend**: **Vite** · **React 18** · **TypeScript** · **Tailwind CSS** · **TanStack Query** · typed client generated from `/v3/api-docs` (openapi-typescript) · **Vitest** + Testing Library
-- **Version**: **v2.1.0** (API + frontend, phase v2.0 "Amelielib" and phase v2.1 complete: AM1 rename, AM2 roles/authorization, AM3 multi-DB, AM4 settings panel, AM5 backup export/import, AV1 avatar, LE1 loan extension, AM6 description + genre filter, AM7 locations, AM8 location notification, AM9 dashboard shortcuts, AM10 CSV export/import, AM11 database reset, AM12 configurable CSV delimiter; tag `v2.1.0` on `develop`)
+- **Version**: **v2.2.0** (API + frontend, phase v2.0 "Amelielib", phase v2.1 and phase v2.2 "Agent-ready" complete: AM1 rename, AM2 roles/authorization, AM3 multi-DB, AM4 settings panel, AM5 backup export/import, AV1 avatar, LE1 loan extension, AM6 description + genre filter, AM7 locations, AM8 location notification, AM9 dashboard shortcuts, AM10 CSV export/import, AM11 database reset, AM12 configurable CSV delimiter, AG1 MCP server, AG2 agent toggle, AG3 in-app AI assistant, AG4 CLI; tag `v2.2.0` on `develop`)
 
 ## Project structure
 
@@ -52,8 +52,8 @@ npm run dev                # SPA su http://localhost:5173 (proxy /api → :8080)
 A standalone command-line client for the REST API (AG4, v2.2 "Agent-ready"). It is built as a self-contained fat jar (`picocli` + Jackson, no Spring runtime) alongside the main application jar:
 
 ```bash
-mvn -DskipTests package     # → target/amelilib-2.1.0.jar (app) + target/amelilib-2.1.0-cli.jar (CLI)
-java -jar target/amelilib-2.1.0-cli.jar --help
+mvn -DskipTests package     # → target/amelilib-2.2.0.jar (app) + target/amelilib-2.2.0-cli.jar (CLI)
+java -jar target/amelilib-2.2.0-cli.jar --help
 ```
 
 **Configuration** — resolved in this order (first match wins): `--url`/`--token` options > environment variables `AMELIB_URL`/`AMELIB_TOKEN` > `~/.amelilib/config.json` > default `http://localhost:8080`. `login` writes the token to `~/.amelilib/config.json` so later commands need no flags.
@@ -74,11 +74,11 @@ Output is pretty-printed JSON by default; add `--table` for a tabular view of li
 Example — a full checkout→return cycle against a running instance:
 
 ```bash
-java -jar target/amelilib-2.1.0-cli.jar login admin admin
-java -jar target/amelilib-2.1.0-cli.jar loans checkout --book-id 1 --member-id 1
-java -jar target/amelilib-2.1.0-cli.jar books get 1          # status: CHECKED_OUT
-java -jar target/amelilib-2.1.0-cli.jar loans return 11      # status: RETURNED
-java -jar target/amelilib-2.1.0-cli.jar books get 1          # status: AVAILABLE
+java -jar target/amelilib-2.2.0-cli.jar login admin admin
+java -jar target/amelilib-2.2.0-cli.jar loans checkout --book-id 1 --member-id 1
+java -jar target/amelilib-2.2.0-cli.jar books get 1          # status: CHECKED_OUT
+java -jar target/amelilib-2.2.0-cli.jar loans return 11      # status: RETURNED
+java -jar target/amelilib-2.2.0-cli.jar books get 1          # status: AVAILABLE
 ```
 
 ## Endpoints
