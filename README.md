@@ -225,6 +225,14 @@ in `GET /api/admin/advanced` (never exposed to the SPA).
 |---|---|---|
 | POST | `/api/admin/notifications/test` | NS1: sends a test email to verify the SMTP configuration. Body: `to` (recipient email address, required). **503** if the mail service is not configured (missing host or from in Settings → Advanced), **502** on SMTP transport error. The mail session is built on demand from the advanced settings (no restart) |
 
+### Email notifications (NS2, Administrator only)
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/api/notifications/templates` | NS2: lists the email templates (`id`, `subject`, `body`). Stored in `data/amelilib-templates.json` (outside the business database); on first access the file is seeded with the two defaults `overdue` (overdue loans) and `generic` (free message). Templates are plain text with `{{placeholders}}` |
+| PUT | `/api/notifications/templates/{id}` | NS2: customizes a template — body: `subject` (required, max 200 chars) + `body` (required, max 4000 chars). The template `id` is immutable. **404** if the id is unknown |
+| POST | `/api/notifications/preview` | NS2: renders a template for a member without sending anything — body: `templateId` (required) + `memberId` (required) → `{subject, body}` with the `{{placeholders}}` substituted (`{{firstName}}`, `{{lastName}}`, `{{email}}`, `{{appName}}`, `{{appTagline}}`, `{{date}}`, `{{loanCount}}`, `{{overdueBooks}}`); unknown placeholders are left as-is. **404** if the template or the member is unknown |
+
 ### Backup (AM5, Administrator only)
 
 | Method | Path | Notes |

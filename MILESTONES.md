@@ -975,8 +975,8 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 
 **Goal**: customizable email templates with placeholders; preview (render without sending) and send to selected members; a convenience send for members with overdue loans.
 
-- [ ] **TNS2.1**: template storage `data/amelilib-templates.json` (seeded with `overdue` + `generic` on first start) + `GET /api/notifications/templates` + `PUT /api/notifications/templates/{id}` (customize subject/body; 404 unknown id; `id` immutable) + springdoc
-- [ ] **TNS2.2**: rendering engine (placeholder substitution per member + their overdue loans) + `POST /api/notifications/preview` (body `templateId` + `memberId` → `{subject, body}`, no send)
+- [x] **TNS2.1**: template storage `data/amelilib-templates.json` (seeded with `overdue` + `generic` on first start) + `GET /api/notifications/templates` + `PUT /api/notifications/templates/{id}` (customize subject/body; 404 unknown id; `id` immutable) + springdoc
+- [x] **TNS2.2**: rendering engine (placeholder substitution per member + their overdue loans) + `POST /api/notifications/preview` (body `templateId` + `memberId` → `{subject, body}`, no send)
 - [ ] **TNS2.3**: `POST /api/notifications/send` — body `{templateId, recipients: {kind: "OVERDUE" | "MEMBERS", memberIds: [...]}, subject?, body?}` → `{sent, failed, skipped, details: [{memberId, email, status: SENT|FAILED|NO_EMAIL, error?}]}`; `kind=OVERDUE` → all members with at least one overdue PENDING loan; members without email → `skipped`; tests (fake SMTP: sent/failed/no-email; preview does not send)
 
 **Acceptance criteria**
