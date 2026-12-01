@@ -17,7 +17,7 @@ export class ApiError extends Error {
  * FE9: se la sessione è scaduta/invalida l'API risponde 401 → rimuoviamo la
  * sessione e riportiamo alla schermata di login (se non ci siamo già).
  */
-function onUnauthorized(path: string): void {
+export function onUnauthorized(path: string): void {
   if (path.startsWith('/api/auth/')) return // il login non genera redirect
   clearSession()
   if (typeof window !== 'undefined' && window.location.hash !== '#/login') {

@@ -2,9 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useI18n } from '../i18n'
 import { useToast } from '../lib/toast'
-import { ApiError } from '../lib/api'
 import { getSession } from '../lib/auth'
-import { useAssistantChat } from '../hooks/use-assistant'
+import { useAssistantStream } from '../hooks/use-assistant-stream'
 import { Badge } from '../components/ui/badge'
 import { Button } from '../components/ui/button'
 import { Textarea } from '../components/ui/textarea'
@@ -19,17 +18,20 @@ interface ChatMsg {
 }
 
 /**
- * AG3 (TAG3.2): pagina **Assistente AI** — chat con il provider LLM
- * configurato nelle impostazioni avanzate (compatibile OpenAI). L'assistente
- * può chiamare i tool della libreria (libri, iscritti, prestiti, posizioni)
- * via function calling; la risposta include i nomi dei tool eseguiti.
- * Senza provider configurato l'API risponde 503 → banner informativo
- * (con link alle impostazioni per gli Administrator).
+ * AG3 (TAG3.2) + ST2 (TST2.2): pagina **Assistente AI** — chat con il
+ * provider LLM configurato nelle impostazioni avanzate (compatibile
+ * OpenAI). L'assistente può chiamare i tool della libreria (libri,
+ * iscritti, prestiti, posizioni) via function calling; la risposta include
+ * i nomi dei tool eseguiti. ST2: la risposta arriva in streaming (SSE) e
+ * viene mostrata token per token (effetto macchina da scrivere); i badge
+ * delle azioni appaiono man mano che i tool vengono eseguiti. Senza provider
+ * configurato l'API risponde 503 → banner informativo (con link alle
+ * impostazioni per gli Administrator).
  */
 export function AssistantPage() {
   const { t } = useI18n()
   const { toast } = useToast()
-  const chat = useAssistantChat()
+  const stream = useAssistantStream()
   const session = getSession()
   const navigate = useNavigate()
 
@@ -40,37 +42,53 @@ export function AssistantPage() {
   const nextId = useRef(1)
   const bottomRef = useRef<HTMLDivElement>(null)
 
+  const busy = stream.streaming
+  const last = messages[messages.length - 1]
+  // "Sto pensando…" finché il flusso è aperto e non è ancora arrivato testo
+  const thinking = busy && last?.role === 'assistant' && last.content === ''
+
   // Auto-scroll all'ultimo messaggio (jsdom non implementa scrollIntoView)
   useEffect(() => {
     bottomRef.current?.scrollIntoView?.({ behavior: 'smooth' })
-  }, [messages, chat.isPending])
+  }, [messages, busy])
 
   function send() {
     const text = input.trim()
-    if (!text || chat.isPending) return
+    if (!text || busy) return
     setInput('')
-    setMessages(prev => [...prev, { id: nextId.current++, role: 'user', content: text }])
-    chat.mutate(
-      { message: text, ...(conversationId ? { conversationId } : {}) },
-      {
-        onSuccess: res => {
-          setConversationId(res.conversationId)
-          setNotConfigured(false)
-          setMessages(prev => [
-            ...prev,
-            { id: nextId.current++, role: 'assistant', content: res.reply, actions: res.actions }
-          ])
-        },
-        onError: e => {
-          if (e instanceof ApiError && e.status === 503) {
-            // Nessun provider LLM configurato: banner, non toast
-            setNotConfigured(true)
-          } else {
-            toast(t('common.error'), e instanceof ApiError ? e.message : errMsg(e, t('common.unexpected')), 'error')
-          }
+    const userId = nextId.current++
+    const assistantId = nextId.current++
+    // Il messaggio assistente nasce vuoto e cresce con gli eventi `token`
+    setMessages(prev => [
+      ...prev,
+      { id: userId, role: 'user', content: text },
+      { id: assistantId, role: 'assistant', content: '' }
+    ])
+    stream.send(text, conversationId, {
+      onToken: chunk =>
+        setMessages(prev => prev.map(m => (m.id === assistantId ? { ...m, content: m.content + chunk } : m))),
+      onAction: tool =>
+        setMessages(prev =>
+          prev.map(m => (m.id === assistantId ? { ...m, actions: [...(m.actions ?? []), tool] } : m))
+        ),
+      onDone: (convId, actions) => {
+        setConversationId(convId)
+        setNotConfigured(false)
+        // la lista finale dei tool arriva dall'API (autoritativa)
+        setMessages(prev => prev.map(m => (m.id === assistantId ? { ...m, actions } : m)))
+      },
+      onError: (status, message) => {
+        if (status === 503) {
+          // Nessun provider LLM configurato: banner, non toast
+          setNotConfigured(true)
+          setMessages(prev => prev.filter(m => m.id !== assistantId))
+        } else {
+          toast(t('common.error'), message || t('common.unexpected'), 'error')
+          // rimuove il bubble vuoto (o lo mantiene se ha già ricevuto testo)
+          setMessages(prev => prev.filter(m => m.id !== assistantId || m.content !== ''))
         }
       }
-    )
+    })
   }
 
   function newChat() {
@@ -87,7 +105,7 @@ export function AssistantPage() {
           <IconChat className="text-primary" />
           <h2 className="text-[13.5px] font-semibold">{t('assistant.title')}</h2>
         </div>
-        <Button variant="ghost" size="sm" disabled={chat.isPending} onClick={newChat}>
+        <Button variant="ghost" size="sm" disabled={busy} onClick={newChat}>
           {t('assistant.newChat')}
         </Button>
       </div>
@@ -117,7 +135,7 @@ export function AssistantPage() {
                   : 'max-w-[85%] rounded-xl rounded-bl-sm border border-line bg-background px-3.5 py-2 text-[13.5px]'
               }
             >
-              <p className="whitespace-pre-wrap">{m.content}</p>
+              {m.content !== '' && <p className="whitespace-pre-wrap">{m.content}</p>}
               {m.actions && m.actions.length > 0 && (
                 <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-line pt-2">
                   <span className="text-[11.5px] text-muted">{t('assistant.actions')}</span>
@@ -131,7 +149,7 @@ export function AssistantPage() {
             </div>
           </div>
         ))}
-        {chat.isPending && (
+        {thinking && (
           <div className="flex items-center gap-2 px-1 py-1 text-[12.5px] text-muted">
             <IconChat className="text-primary" />
             {t('assistant.thinking')}
@@ -140,12 +158,13 @@ export function AssistantPage() {
         <div ref={bottomRef} />
       </div>
 
-      {/* Input: Enter invia, Shift+Enter a capo */}
+      {/* Input: Enter invia, Shift+Enter a capo; disabilitato durante lo streaming */}
       <div className="border-t border-line p-3">
         <div className="flex items-end gap-2">
           <Textarea
             rows={2}
             value={input}
+            disabled={busy}
             placeholder={t('assistant.placeholder')}
             aria-label={t('assistant.placeholder')}
             onChange={e => setInput(e.target.value)}
@@ -156,15 +175,11 @@ export function AssistantPage() {
               }
             }}
           />
-          <Button disabled={!input.trim() || chat.isPending} onClick={send}>
+          <Button disabled={!input.trim() || busy} onClick={send}>
             {t('assistant.send')}
           </Button>
         </div>
       </div>
     </div>
   )
-}
-
-function errMsg(e: unknown, fallback: string): string {
-  return e instanceof Error ? e.message : fallback
 }

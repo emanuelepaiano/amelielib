@@ -7,8 +7,21 @@ import { clearSession, setSession } from '../lib/auth'
 
 type FetchCall = { url: string; init?: RequestInit }
 
+/** Flusso SSE: eventi `event: <name>\ndata: <json>\n\n` (come il backend ST1). */
+function sseBody(events: Array<{ event: string; data: unknown }>): ReadableStream<Uint8Array> {
+  const encoder = new TextEncoder()
+  return new ReadableStream({
+    start(controller) {
+      for (const e of events) {
+        controller.enqueue(encoder.encode(`event: ${e.event}\ndata: ${JSON.stringify(e.data)}\n\n`))
+      }
+      controller.close()
+    }
+  })
+}
+
 function mockFetch(
-  handler: (url: string, init?: RequestInit) => { status: number; body?: unknown }
+  handler: (url: string, init?: RequestInit) => { status: number; body?: unknown; stream?: ReadableStream<Uint8Array> }
 ): { calls: FetchCall[] } {
   const calls: FetchCall[] = []
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
@@ -17,6 +30,7 @@ function mockFetch(
     return {
       ok: r.status >= 200 && r.status < 300,
       status: r.status,
+      body: r.stream,
       json: async () => r.body
     } as unknown as Response
   })
@@ -37,7 +51,7 @@ beforeEach(() => {
   clearSession()
 })
 
-describe('AssistantPage (AG3: assistente AI)', () => {
+describe('AssistantPage (AG3 + ST2: assistente AI in streaming)', () => {
   it('RENDER lo stato vuoto con l\'input e il tasto Invia disabilitato', () => {
     mockFetch(() => ({ status: 404, body: { message: 'Risorsa non trovata' } }))
     renderAssistant()
@@ -50,30 +64,40 @@ describe('AssistantPage (AG3: assistente AI)', () => {
     expect(screen.getByRole('button', { name: 'Invia' })).toBeDisabled()
   })
 
-  it('INVIA un messaggio e RENDER la risposta con i badge dei tool eseguiti', async () => {
+  it('INVIA un messaggio e RENDER la risposta in streaming con i badge dei tool eseguiti', async () => {
     const { calls } = mockFetch(() => ({
       status: 200,
-      body: { reply: 'Ci sono 3 libri disponibili.', actions: ['list_books'], conversationId: 'conv-1' }
+      stream: sseBody([
+        { event: 'action', data: { tool: 'list_books' } },
+        { event: 'token', data: { text: 'Ci sono ' } },
+        { event: 'token', data: { text: '3 libri disponibili.' } },
+        { event: 'done', data: { conversationId: 'conv-1', actions: ['list_books'] } }
+      ])
     }))
     renderAssistant()
 
     fireEvent.change(screen.getByLabelText('Scrivi un messaggio…'), { target: { value: 'Quanti libri ci sono?' } })
     fireEvent.click(screen.getByRole('button', { name: 'Invia' }))
 
+    // la risposta cresce con gli eventi token (qui: testo finale completo)
     expect(await screen.findByText('Ci sono 3 libri disponibili.')).toBeInTheDocument()
     expect(screen.getByText('Quanti libri ci sono?')).toBeInTheDocument()
     expect(screen.getByText('Operazioni eseguite:')).toBeInTheDocument()
     expect(screen.getByText('list_books')).toBeInTheDocument()
 
-    const call = calls.find(c => c.url === '/api/assistant/chat')
+    const call = calls.find(c => c.url === '/api/assistant/chat/stream')
     expect(call).toBeDefined()
+    expect(call!.init!.method).toBe('POST')
     expect(JSON.parse(call!.init!.body as string)).toEqual({ message: 'Quanti libri ci sono?' })
   })
 
-  it('CONTINUA la conversazione riutilizzando il conversationId della risposta', async () => {
+  it('CONTINUA la conversazione riutilizzando il conversationId dell\'evento done', async () => {
     const { calls } = mockFetch(() => ({
       status: 200,
-      body: { reply: 'Fatto.', actions: [], conversationId: 'conv-42' }
+      stream: sseBody([
+        { event: 'token', data: { text: 'Fatto.' } },
+        { event: 'done', data: { conversationId: 'conv-42', actions: [] } }
+      ])
     }))
     renderAssistant()
 
@@ -85,23 +109,23 @@ describe('AssistantPage (AG3: assistente AI)', () => {
     fireEvent.change(input, { target: { value: 'Secondo messaggio' } })
     fireEvent.click(screen.getByRole('button', { name: 'Invia' }))
 
-    // la mutazione è asincrona (TanStack): attendi la seconda chiamata
+    // lo streaming è asincrono: attendi la seconda chiamata
     await waitFor(() => {
-      expect(calls.filter(c => c.url === '/api/assistant/chat')).toHaveLength(2)
+      expect(calls.filter(c => c.url === '/api/assistant/chat/stream')).toHaveLength(2)
     })
-    const calls2 = calls.filter(c => c.url === '/api/assistant/chat')
+    const calls2 = calls.filter(c => c.url === '/api/assistant/chat/stream')
     expect(JSON.parse(calls2[1].init!.body as string)).toEqual({
       message: 'Secondo messaggio',
       conversationId: 'conv-42'
     })
   })
 
-  it('MOSTRA il banner "non configurato" quando l\'API risponde 503 (con link per gli ADMIN)', async () => {
+  it('MOSTRA il banner "non configurato" quando l\'API risponde 503 prima dello stream (con link per gli ADMIN)', async () => {
     setSession({ token: 'tok-test', username: 'admin', role: 'ADMIN' })
     mockFetch(() => ({
       status: 503,
       body: {
-        timestamp: '2026-11-29T19:00:00',
+        timestamp: '2026-12-01T16:00:00',
         status: 503,
         error: 'Service Unavailable',
         message: 'Nessun provider LLM configurato: imposta baseUrl, apiKey e model in Impostazioni → Avanzate.'
@@ -114,13 +138,34 @@ describe('AssistantPage (AG3: assistente AI)', () => {
 
     expect(await screen.findByText('Assistente non configurato')).toBeInTheDocument()
     expect(screen.getByText('Vai alle impostazioni')).toBeInTheDocument()
+    // il bubble assistente vuoto viene rimosso
+    expect(screen.queryByText('Ciao')).toBeInTheDocument()
+  })
+
+  it('MOSTRA un toast con l\'errore quando lo stream fallisce a metà (evento error 502)', async () => {
+    mockFetch(() => ({
+      status: 200,
+      stream: sseBody([
+        { event: 'action', data: { tool: 'list_books' } },
+        { event: 'error', data: { status: 502, message: 'Errore del provider LLM (HTTP 500).' } }
+      ])
+    }))
+    renderAssistant()
+
+    fireEvent.change(screen.getByLabelText('Scrivi un messaggio…'), { target: { value: 'Ciao' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Invia' }))
+
+    expect(await screen.findByText('Errore')).toBeInTheDocument()
+    expect(screen.getByText('Errore del provider LLM (HTTP 500).')).toBeInTheDocument()
+    // il messaggio utente resta, il bubble assistente vuoto viene rimosso
+    expect(screen.getByText('Ciao')).toBeInTheDocument()
   })
 
   it('NUOVA conversazione: azzera i messaggi e il banner', async () => {
     setSession({ token: 'tok-test', username: 'admin', role: 'ADMIN' })
     mockFetch(() => ({
       status: 503,
-      body: { timestamp: '2026-11-29T19:00:00', status: 503, error: 'Service Unavailable', message: 'Nessun provider LLM configurato' }
+      body: { timestamp: '2026-12-01T16:00:00', status: 503, error: 'Service Unavailable', message: 'Nessun provider LLM configurato' }
     }))
     renderAssistant()
 
