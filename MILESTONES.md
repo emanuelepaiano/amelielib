@@ -1022,13 +1022,15 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 
 - [x] **TST1.1**: `LlmProvider.stream` + `OpenAiCompatibleProvider` SSE parsing (mocked streaming server in tests) — done in S89: `stream` sends `stream: true`, reads the SSE body via `RestClient.exchange` (Spring 6.1 has no `BodyExtractor`), parses `data:` lines, accumulates tool-call chunks, `[DONE]` ends the stream
 - [x] **TST1.2**: `AssistantService.streamChat` + `AssistantController` `POST /api/assistant/chat/stream` (`SseEmitter`) + springdoc — done in S89: `AssistantStreamListener` (token/action/done/error), same bounded loop as blocking chat, `SseEmitter` 120 s, pre-stream failures as JSON 503, mid-stream failures as `error` event; smoke-tested end-to-end against a fake OpenAI-compatible SSE server
-- [ ] **TST1.3**: tests — streaming round trip with tool calls (token/action/done events), 503 before the stream, mid-stream error event, timeout → error event
+- [x] **TST1.3**: tests — streaming round trip with tool calls (token/action/done events), 503 before the stream, mid-stream error event, timeout → error event — done in S90: `AssistantServiceTest` +6 (streamChat: 503 pre-stream, direct answer, tool-call round trip, max iterations, 502/504 error events), `OpenAiCompatibleProviderTest` +5 (SSE chunks in order, fragmented tool-call accumulation, HTTP error, non-JSON chunk, connection refused), new `AssistantStreamApiIntegrationTest` +5 (401, 503 JSON pre-stream, full SSE round trip token/action/done, mid-stream error 502, timeout error 504) against a fake OpenAI-compatible SSE server (JDK `HttpServer`)
 
 **Acceptance criteria**
-- [ ] With a (mocked) provider: the stream emits `token` events, `action` events for tool calls, then `done` with the conversationId
-- [ ] Without a provider: 503 JSON before the stream starts
-- [ ] The blocking endpoint is unchanged
-- [ ] `mvn verify` green
+- [x] With a (mocked) provider: the stream emits `token` events, `action` events for tool calls, then `done` with the conversationId
+- [x] Without a provider: 503 JSON before the stream starts
+- [x] The blocking endpoint is unchanged
+- [x] `mvn verify` green
+
+> **Milestone ST1: CLOSED** (S90, 2026-12-01: acceptance verified — `AssistantStreamApiIntegrationTest.streamConProvider_emitteTokenActionEDone` covers the full SSE round trip (action event for the tool call, token events for the streamed answer, `done` with conversationId + actions), `streamSenzaProvider_503JsonPrimaDelFlusso` covers the 503 JSON before the stream, the blocking endpoint is covered by the unchanged `AssistantApiIntegrationTest` (5 tests), `mvn verify` green: **446 backend tests** (430 + 16 new), JaCoCo gate OK; merged into `develop`, branch deleted.)
 
 **Dependencies**: AG3. **Estimate**: 1-2 sessions.
 

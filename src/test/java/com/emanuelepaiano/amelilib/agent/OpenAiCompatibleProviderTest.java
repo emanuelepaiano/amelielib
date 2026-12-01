@@ -13,6 +13,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -143,5 +144,100 @@ class OpenAiCompatibleProviderTest {
 
         assertThatThrownBy(() -> provider.chat(unreachable, List.of(ChatMessage.user("x")), List.of()))
                 .isInstanceOf(AssistantTimeoutException.class);
+    }
+
+    // ST1 (TST1.3): flusso SSE con chunk di testo → onToken per chunk, in ordine;
+    // il payload include stream: true
+    @Test
+    void streamRispostaTestuale_emetteIChunkInOrdine() throws IOException {
+        cannedBody = "data: {\"choices\":[{\"delta\":{\"content\":\"Ciao\"}}]}\n\n"
+                + "data: {\"choices\":[{\"delta\":{\"content\":\" mondo\"}}]}\n\n"
+                + "data: [DONE]\n\n";
+        List<String> tokens = new ArrayList<>();
+        provider.stream(config(), List.of(ChatMessage.user("Ciao?")), List.of(),
+                new LlmStreamHandler() {
+                    @Override
+                    public void onToken(String text) {
+                        tokens.add(text);
+                    }
+
+                    @Override
+                    public void onToolCalls(List<ChatMessage.ToolCall> toolCalls) {
+                    }
+                });
+
+        assertThat(tokens).containsExactly("Ciao", " mondo");
+        JsonNode body = objectMapper.readTree(lastBody);
+        assertThat(body.path("stream").asBoolean()).isTrue();
+    }
+
+    // ST1 (TST1.3): tool call frammentata su più chunk → argomenti accumulati
+    @Test
+    void streamConToolCallsAccumulaGliArgomenti() {
+        cannedBody = "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_1\","
+                + "\"type\":\"function\",\"function\":{\"name\":\"list_books\",\"arguments\":\"{\\\"q\\\":\"}}]}}]}\n\n"
+                + "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,"
+                + "\"function\":{\"arguments\":\"\\\"rosa\\\"}\"}}]}}]}\n\n"
+                + "data: [DONE]\n\n";
+        List<ChatMessage.ToolCall> calls = new ArrayList<>();
+        provider.stream(config(), List.of(ChatMessage.user("Cerca rosa")), List.of(),
+                new LlmStreamHandler() {
+                    @Override
+                    public void onToken(String text) {
+                    }
+
+                    @Override
+                    public void onToolCalls(List<ChatMessage.ToolCall> toolCalls) {
+                        calls.addAll(toolCalls);
+                    }
+                });
+
+        assertThat(calls).hasSize(1);
+        ChatMessage.ToolCall call = calls.get(0);
+        assertThat(call.id()).isEqualTo("call_1");
+        assertThat(call.name()).isEqualTo("list_books");
+        assertThat(call.arguments()).isEqualTo("{\"q\":\"rosa\"}");
+    }
+
+    // ST1 (TST1.3): HTTP non 2xx dal provider → LlmProviderException (502)
+    @Test
+    void streamErroreHttp_lanciaLlmProviderException() {
+        cannedStatus = 500;
+        cannedBody = "{\"error\":\"mock provider failure\"}";
+
+        assertThatThrownBy(() -> provider.stream(config(), List.of(ChatMessage.user("x")), List.of(), noOpHandler()))
+                .isInstanceOf(LlmProviderException.class)
+                .hasMessageContaining("500");
+    }
+
+    // ST1 (TST1.3): chunk non JSON → LlmProviderException (502)
+    @Test
+    void streamChunkNonJson_lanciaLlmProviderException() {
+        cannedBody = "data: not json\n\n";
+
+        assertThatThrownBy(() -> provider.stream(config(), List.of(ChatMessage.user("x")), List.of(), noOpHandler()))
+                .isInstanceOf(LlmProviderException.class)
+                .hasMessageContaining("non valida");
+    }
+
+    // ST1 (TST1.3): connessione rifiutata → AssistantTimeoutException (504)
+    @Test
+    void streamConnessioneRifiutata_lanciaAssistantTimeoutException() {
+        LlmConfig unreachable = new LlmConfig("http://localhost:1/v1", "sk-test", "test-model");
+
+        assertThatThrownBy(() -> provider.stream(unreachable, List.of(ChatMessage.user("x")), List.of(), noOpHandler()))
+                .isInstanceOf(AssistantTimeoutException.class);
+    }
+
+    private LlmStreamHandler noOpHandler() {
+        return new LlmStreamHandler() {
+            @Override
+            public void onToken(String text) {
+            }
+
+            @Override
+            public void onToolCalls(List<ChatMessage.ToolCall> toolCalls) {
+            }
+        };
     }
 }
