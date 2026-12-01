@@ -1020,8 +1020,8 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 - `AssistantService.streamChat`: same bounded loop (max 5 iterations, 60 s timeout, in-memory history) — tool iterations stream no text (content is usually empty), the final answer is streamed.
 - The blocking `POST /api/assistant/chat` is unchanged (CLI/agents/tests keep working).
 
-- [ ] **TST1.1**: `LlmProvider.stream` + `OpenAiCompatibleProvider` SSE parsing (mocked streaming server in tests)
-- [ ] **TST1.2**: `AssistantService.streamChat` + `AssistantController` `POST /api/assistant/chat/stream` (`SseEmitter`) + springdoc
+- [x] **TST1.1**: `LlmProvider.stream` + `OpenAiCompatibleProvider` SSE parsing (mocked streaming server in tests) — done in S89: `stream` sends `stream: true`, reads the SSE body via `RestClient.exchange` (Spring 6.1 has no `BodyExtractor`), parses `data:` lines, accumulates tool-call chunks, `[DONE]` ends the stream
+- [x] **TST1.2**: `AssistantService.streamChat` + `AssistantController` `POST /api/assistant/chat/stream` (`SseEmitter`) + springdoc — done in S89: `AssistantStreamListener` (token/action/done/error), same bounded loop as blocking chat, `SseEmitter` 120 s, pre-stream failures as JSON 503, mid-stream failures as `error` event; smoke-tested end-to-end against a fake OpenAI-compatible SSE server
 - [ ] **TST1.3**: tests — streaming round trip with tool calls (token/action/done events), 503 before the stream, mid-stream error event, timeout → error event
 
 **Acceptance criteria**

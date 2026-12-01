@@ -189,6 +189,23 @@ class AssistantServiceTest {
             }
             return (LlmResponse) next;
         }
+
+        // ST1: streaming scriptato — la risposta è emessa come un singolo token
+        // (o come tool call), stessa semantica di chat()
+        @Override
+        public void stream(LlmConfig config, List<ChatMessage> messages, List<ToolSpec> tools, LlmStreamHandler handler) {
+            calls.add(List.copyOf(messages));
+            Object next = script.pollFirst();
+            if (next instanceof RuntimeException e) {
+                throw e;
+            }
+            LlmResponse response = (LlmResponse) next;
+            if (response.toolCalls() != null && !response.toolCalls().isEmpty()) {
+                handler.onToolCalls(response.toolCalls());
+            } else if (response.content() != null && !response.content().isEmpty()) {
+                handler.onToken(response.content());
+            }
+        }
     }
 
     /** Fake del registro tool: una sola definizione, risultato configurabile. */

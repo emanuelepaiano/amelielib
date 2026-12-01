@@ -1,31 +1,45 @@
 package com.emanuelepaiano.amelielib.controller;
 
 import com.emanuelepaiano.amelielib.agent.AssistantService;
+import com.emanuelepaiano.amelielib.agent.AssistantStreamListener;
 import com.emanuelepaiano.amelielib.dto.AssistantRequest;
 import com.emanuelepaiano.amelielib.dto.AssistantResponse;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+
+import java.util.List;
+import java.util.Map;
 
 /**
  * AG3 (TAG3.1): assistente AI in-app — disponibile a tutti i ruoli
  * autenticati (il guard dei ruoli si applica ai tool che il modello può
  * chiamare, non all'endpoint). Errori: 503 provider non configurato,
  * 502 errore del provider, 504 timeout (60 s).
+ * ST1 (TST1.2): {@code POST /chat/stream} restituisce un flusso SSE con gli
+ * eventi {@code token}, {@code action}, {@code done} e {@code error}.
  */
 @RestController
 @RequestMapping("/api/assistant")
 @Tag(name = "Assistente", description = "Assistente AI in-app (AG3)")
 public class AssistantController {
 
-    private final AssistantService assistantService;
+    /** ST1 (TST1.2): timeout dell'emitter SSE, ≥ il timeout dell'assistente (60 s). */
+    private static final long STREAM_TIMEOUT_MS = 120_000L;
 
-    public AssistantController(AssistantService assistantService) {
+    private final AssistantService assistantService;
+    private final ObjectMapper objectMapper;
+
+    public AssistantController(AssistantService assistantService, ObjectMapper objectMapper) {
         this.assistantService = assistantService;
+        this.objectMapper = objectMapper;
     }
 
     @PostMapping("/chat")
@@ -38,5 +52,55 @@ public class AssistantController {
                     + "Tutti i ruoli autenticati.")
     public AssistantResponse chat(@Valid @RequestBody AssistantRequest request) {
         return assistantService.chat(request);
+    }
+
+    @PostMapping(value = "/chat/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    @Operation(summary = "Chat con l'assistente AI in streaming (SSE)",
+            description = "body: message (obbligatorio) + conversationId (opzionale, per continuare una conversazione esistente). "
+                    + "Risposta: flusso Server-Sent Events (text/event-stream) con gli eventi: "
+                    + "`token` ({\"text\": \"…\"}) per ogni chunk di testo, "
+                    + "`action` ({\"tool\": \"…\"}) per ogni tool eseguito, "
+                    + "`done` ({\"conversationId\": \"…\", \"actions\": […]}) a fine turno, "
+                    + "`error` ({\"status\": 503|502|504, \"message\": \"…\"}) in caso di errore a metà flusso. "
+                    + "503 (JSON, prima dell'inizio dello stream) se nessun provider LLM è configurato. "
+                    + "Tutti i ruoli autenticati.")
+    public SseEmitter chatStream(@Valid @RequestBody AssistantRequest request) {
+        SseEmitter emitter = new SseEmitter(STREAM_TIMEOUT_MS);
+        emitter.onTimeout(emitter::complete);
+        AssistantStreamListener listener = new AssistantStreamListener() {
+            @Override
+            public void onToken(String text) {
+                sendEvent(emitter, "token", Map.of("text", text));
+            }
+
+            @Override
+            public void onAction(String tool) {
+                sendEvent(emitter, "action", Map.of("tool", tool));
+            }
+
+            @Override
+            public void onDone(String conversationId, List<String> actions) {
+                sendEvent(emitter, "done", Map.of("conversationId", conversationId, "actions", actions));
+                emitter.complete();
+            }
+
+            @Override
+            public void onError(int status, String message) {
+                sendEvent(emitter, "error", Map.of("status", status, "message", message));
+                emitter.complete();
+            }
+        };
+        assistantService.streamChat(request, listener);
+        return emitter;
+    }
+
+    /** Invia un evento SSE con payload JSON; client disconnesso → chiude l'emitter. */
+    private void sendEvent(SseEmitter emitter, String name, Map<String, Object> payload) {
+        try {
+            emitter.send(SseEmitter.event().name(name)
+                    .data(objectMapper.writeValueAsString(payload), MediaType.APPLICATION_JSON));
+        } catch (Exception e) {
+            emitter.completeWithError(e);
+        }
     }
 }
