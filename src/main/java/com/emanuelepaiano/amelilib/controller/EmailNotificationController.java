@@ -2,6 +2,8 @@ package com.emanuelepaiano.amelielib.controller;
 
 import com.emanuelepaiano.amelielib.dto.PreviewRequest;
 import com.emanuelepaiano.amelielib.dto.PreviewResponse;
+import com.emanuelepaiano.amelielib.dto.SendNotificationRequest;
+import com.emanuelepaiano.amelielib.dto.SendNotificationResponse;
 import com.emanuelepaiano.amelielib.dto.TemplateResponse;
 import com.emanuelepaiano.amelielib.dto.TemplateUpdateRequest;
 import com.emanuelepaiano.amelielib.service.NotificationService;
@@ -64,5 +66,18 @@ public class EmailNotificationController {
                     + "senza inviare nulla. 404 se il template o l'iscritto sono sconosciuti. Solo ADMIN.")
     public PreviewResponse preview(@Valid @RequestBody PreviewRequest request) {
         return notificationService.preview(request.templateId(), request.memberId());
+    }
+
+    @PostMapping("/send")
+    @Operation(summary = "Invia una notifica email",
+            description = "body: templateId (obbligatorio) + recipients {kind: OVERDUE|MEMBERS, memberIds: [...]} (obbligatorio) "
+                    + "+ subject/body opzionali (override del template, renderizzati con i {{placeholder}} per iscritto). "
+                    + "kind=OVERDUE → tutti gli iscritti con almeno un prestito PENDING scaduto; "
+                    + "kind=MEMBERS → gli iscritti indicati (404 se sconosciuti, 400 se la lista è vuota). "
+                    + "Iscritti senza email → skipped (NO_EMAIL); un errore di trasporto per iscritto → FAILED senza interrompere il batch. "
+                    + "Risposta: {sent, failed, skipped, details: [{memberId, email, status: SENT|FAILED|NO_EMAIL, error?}]}. "
+                    + "503 se il servizio email non è configurato. Solo ADMIN.")
+    public SendNotificationResponse send(@Valid @RequestBody SendNotificationRequest request) {
+        return notificationService.send(request);
     }
 }
