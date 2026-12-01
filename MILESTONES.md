@@ -1042,12 +1042,14 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 - New hook `useAssistantStream`: `fetch` POST to `/api/assistant/chat/stream` (EventSource cannot POST), reads `response.body` (ReadableStream), parses SSE lines, callbacks `onToken`/`onAction`/`onDone`/`onError`.
 - `AssistantPage`: the assistant message grows incrementally (typewriter), action badges appear as tools execute, input disabled while streaming, errors mapped to the existing 503/502/504 messages.
 
-- [ ] **TST2.1**: `useAssistantStream` hook (SSE parsing)
-- [ ] **TST2.2**: AssistantPage typewriter integration + tests (mocked stream)
+- [x] **TST2.1**: `useAssistantStream` hook (SSE parsing)
+- [x] **TST2.2**: AssistantPage typewriter integration + tests (mocked stream)
 
 **Acceptance criteria**
-- [ ] The reply appears incrementally; action badges appear during tool execution
-- [ ] `npm test` + green build
+- [x] The reply appears incrementally; action badges appear during tool execution
+- [x] `npm test` + green build
+
+> **Milestone ST2: CLOSED** (S91, 2026-12-01: `frontend/src/hooks/use-assistant-stream.ts` — `fetch` POST to `/api/assistant/chat/stream` (EventSource cannot POST), `response.body` ReadableStream read chunk-by-chunk, SSE `event:`/`data:` parsing with `\n\n` buffering, callbacks `onToken`/`onAction`/`onDone`/`onError`, pre-stream non-2xx → `onError` with HTTP status + JSON `message` (503 → banner), mid-stream `error` event → `onError(status, message)` (toast), 401 → session clear + redirect (FE9, shared `onUnauthorized` exported from `api.ts`), `streaming` state + `cancel()` (AbortController); `AssistantPage` typewriter — assistant message grows with `token` events, action badges appear as tools execute, input/send/new-chat disabled while streaming, "Sto pensando…" until the first token, final `actions` list from the `done` event; `use-assistant.ts` (blocking hook) removed — the SPA now uses the streaming endpoint; `AssistantPage.test.tsx` rewritten with a mocked SSE `ReadableStream` (6 tests: empty state, streamed reply + action badge + request body, conversationId continuation from `done`, 503 pre-stream JSON → banner, mid-stream `error` 502 → toast, new chat reset); `npm test` green **181 tests**, `tsc && vite build` green; merged into `develop`, branch deleted.)
 
 **Dependencies**: ST1. **Estimate**: 1 session.
 

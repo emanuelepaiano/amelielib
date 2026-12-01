@@ -174,7 +174,12 @@ Two modes: the blocking `POST /api/assistant/chat` (JSON request/response)
 and the streaming `POST /api/assistant/chat/stream` (ST1, Server-Sent
 Events, `text/event-stream`) — same conversation semantics, but the reply
 arrives incrementally as `token` events, with `action` events for each
-executed tool call and a final `done` event.
+executed tool call and a final `done` event. The SPA's Assistant page
+(`#/assistente`) uses the streaming endpoint (ST2): the reply is shown
+token-by-token (typewriter effect), the action badges appear as the tools
+execute, and the input is disabled while the stream is open; a missing
+provider (503 before the stream) shows the "not configured" banner, a
+mid-stream failure (502/504 `error` event) an error toast.
 
 **PII**: with a cloud provider the book/member data leaves the machine.
 Default = no provider (disabled). The API key is server-side only and masked
