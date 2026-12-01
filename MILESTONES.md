@@ -1002,8 +1002,10 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 - [x] **TNS3.3**: i18n ×10 + UI tests (page render, template save, preview, send results with mocked API) + types (S88)
 
 **Acceptance criteria**
-- [ ] Full flow in the UI: configure SMTP (Advanced) → test → edit template → preview → send → results
-- [ ] `npm test` + green build
+- [x] Full flow in the UI: configure SMTP (Advanced) → test → edit template → preview → send → results
+- [x] `npm test` + green build
+
+> **Milestone NS3: CLOSED** (S89, 2026-12-01: acceptance verified — full flow covered by the 11 UI tests in `NotificationsPage.test.tsx` (mocked API: render configured/not configured, test email, template save, preview, send OVERDUE/MEMBERS with results summary); `npm test` **180/180** + `tsc && vite build` green (re-verified in S89); merged into `develop`, branch deleted.)
 
 **Dependencies**: NS1, NS2. **Estimate**: 1-2 sessions.
 
@@ -1132,7 +1134,7 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 
 **v2.2 phase "Agent-ready" (planned in S71): COMPLETED (S80)** — AG1 MCP server core **CLOSED (S72–S73, merged into `develop` in S74 — commit `d016b15`)** (MCP Java SDK, Streamable HTTP `POST /mcp`, flag `amelilib.agent.enabled` default off), AG2 agent toggle in Settings → Advanced (ADMIN, i18n ×10, runtime enable/disable, priority **env > file > property** — S74), AG3 in-app chat assistant **CLOSED (S76–S77)** (`LlmProvider` OpenAI-compatible — local or cloud provider, `POST /api/assistant/chat`, TAG3.3 tests + docs), AG4 CLI (optional) **CLOSED (S78–S79)**: picocli `amelilib` CLI (second fat jar `amelilib-2.1.0-cli.jar` in the same module, via maven-assembly-plugin), commands mirroring the REST endpoints (`books`/`members`/`loans`/`locations` + `login`/`whoami`), token from `--token`/`AMELIB_TOKEN`/`~/.amelilib/config.json`, JSON output + optional `--table`; TAG4.1+TAG4.2 (S78) + TAG4.3 packaging + README (S79); verified against a running instance (login + full checkout→return cycle). **Phase closed in S80**: all acceptance criteria verified, `develop` green (381 backend tests, `mvn verify` + JaCoCo gate OK), docs aligned (AGENTS.md/PROGRESS.md); release `v2.2.0` (S81: pom `2.2.0`, Dockerfile/compose aligned, tag `v2.2.0` on `develop`).
 
-**v2.3 phase "Notifications & Streaming" (planned in S82): NOT STARTED** — NS1 SMTP settings + mail service, NS2 email templates + send/preview, NS3 notifications page in the SPA (manual email client), ST1 assistant streaming (backend SSE), ST2 assistant streaming (frontend typewriter) → release `v2.3.0`.
+**v2.3 phase "Notifications & Streaming" (planned in S82): IN PROGRESS** — NS1 SMTP settings + mail service **CLOSED (S83–S84)**, NS2 email templates + send/preview **CLOSED (S85–S86)**, NS3 notifications page in the SPA **CLOSED (S87–S88, merged into `develop` in S89)**, ST1 assistant streaming (backend SSE), ST2 assistant streaming (frontend typewriter) → release `v2.3.0`.
 
 ### Operating rules
 - One session = a maximum of 2 tasks; never skip a milestone (the dependencies are real: the M3 tests presuppose the M1 enums).
