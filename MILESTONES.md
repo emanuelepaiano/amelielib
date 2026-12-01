@@ -999,7 +999,7 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 
 - [x] **TNS3.1**: page scaffold + SMTP status card + test email + SMTP section in the Advanced tab (S87)
 - [x] **TNS3.2**: template editor + recipients + preview dialog + send + results summary (S87)
-- [ ] **TNS3.3**: i18n ×10 + UI tests (page render, template save, preview, send results with mocked API) + types
+- [x] **TNS3.3**: i18n ×10 + UI tests (page render, template save, preview, send results with mocked API) + types (S88)
 
 **Acceptance criteria**
 - [ ] Full flow in the UI: configure SMTP (Advanced) → test → edit template → preview → send → results
