@@ -1055,7 +1055,7 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 
 ### Release v2.3.0
 
-- [ ] **TREL1**: pom `2.2.0` → `2.3.0`, Dockerfile/compose aligned, docs aligned, tag `v2.3.0` on `develop`.
+- [x] **TREL1**: pom `2.2.0` → `2.3.0`, Dockerfile/compose aligned, docs aligned, tag `v2.3.0` on `develop` — **CLOSED (S92: pom `2.3.0`, `amelilib.version` `2.3.0`, Dockerfile `amelilib-2.3.0.jar`, compose `amelilib:2.3.0`, README/AGENTS aligned, `mvn -DskipTests package` green, tag `v2.3.0` on `develop`)**.
 
 **Dependencies**: NS1–NS3, ST1–ST2. **Estimate**: 0.5-1 session.
 
@@ -1112,7 +1112,7 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 | NS3 Notifications page (SPA) | — | 1-2 sessions | manual notification client: SMTP status/test, template editor, preview, send + results |
 | ST1 Assistant streaming (backend) | — | 1-2 sessions | `POST /api/assistant/chat/stream` SSE (token/action/done/error) |
 | ST2 Assistant streaming (frontend) | — | 1 session | typewriter UI in the Assistant page |
-| v2.3.0 release | — | 0.5-1 session | pom/Dockerfile/compose aligned + tag `v2.3.0` on `develop` |
+| v2.3.0 release | — | 0.5-1 session | pom/Dockerfile/compose aligned + tag `v2.3.0` on `develop` ✅ (S92) |
 
 **Total: 6-9 sessions (M0–M5, closed) + 5 sessions for the Frontend phase (S13–S17, completed) + ~8-9 sessions for the v1.1 phase (FE6–FE10, planned in S18) → closure with the `v1.1.0` tag.**
 
@@ -1138,7 +1138,7 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 
 **v2.2 phase "Agent-ready" (planned in S71): COMPLETED (S80)** — AG1 MCP server core **CLOSED (S72–S73, merged into `develop` in S74 — commit `d016b15`)** (MCP Java SDK, Streamable HTTP `POST /mcp`, flag `amelilib.agent.enabled` default off), AG2 agent toggle in Settings → Advanced (ADMIN, i18n ×10, runtime enable/disable, priority **env > file > property** — S74), AG3 in-app chat assistant **CLOSED (S76–S77)** (`LlmProvider` OpenAI-compatible — local or cloud provider, `POST /api/assistant/chat`, TAG3.3 tests + docs), AG4 CLI (optional) **CLOSED (S78–S79)**: picocli `amelilib` CLI (second fat jar `amelilib-2.1.0-cli.jar` in the same module, via maven-assembly-plugin), commands mirroring the REST endpoints (`books`/`members`/`loans`/`locations` + `login`/`whoami`), token from `--token`/`AMELIB_TOKEN`/`~/.amelilib/config.json`, JSON output + optional `--table`; TAG4.1+TAG4.2 (S78) + TAG4.3 packaging + README (S79); verified against a running instance (login + full checkout→return cycle). **Phase closed in S80**: all acceptance criteria verified, `develop` green (381 backend tests, `mvn verify` + JaCoCo gate OK), docs aligned (AGENTS.md/PROGRESS.md); release `v2.2.0` (S81: pom `2.2.0`, Dockerfile/compose aligned, tag `v2.2.0` on `develop`).
 
-**v2.3 phase "Notifications & Streaming" (planned in S82): IN PROGRESS** — NS1 SMTP settings + mail service **CLOSED (S83–S84)**, NS2 email templates + send/preview **CLOSED (S85–S86)**, NS3 notifications page in the SPA **CLOSED (S87–S88, merged into `develop` in S89)**, ST1 assistant streaming (backend SSE), ST2 assistant streaming (frontend typewriter) → release `v2.3.0`.
+**v2.3 phase "Notifications & Streaming" (planned in S82): COMPLETED (S92)** — NS1 SMTP settings + mail service **CLOSED (S83–S84)**, NS2 email templates + send/preview **CLOSED (S85–S86)**, NS3 notifications page in the SPA **CLOSED (S87–S88, merged into `develop` in S89)**, ST1 assistant streaming (backend SSE) **CLOSED (S89–S90, branch `features/implementazione_st1` merged into `develop`)**, ST2 assistant streaming (frontend typewriter) **CLOSED (S91, branch `features/implementazione_st2` merged into `develop`)** → **release `v2.3.0` (S92: pom `2.3.0`, Dockerfile/compose aligned, docs aligned, tag `v2.3.0` on `develop`)**.
 
 ### Operating rules
 - One session = a maximum of 2 tasks; never skip a milestone (the dependencies are real: the M3 tests presuppose the M1 enums).
