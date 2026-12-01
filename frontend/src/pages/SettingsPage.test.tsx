@@ -241,12 +241,15 @@ describe('SettingsPage (AM4, TAM4.3: tab Database e Avanzate)', () => {
     const body = JSON.parse(calls.find(c => c.init?.method === 'PUT')!.init!.body as string)
     // AM13/AG2: il body include anche nome/slogan (i default mostrati nei campi)
     // e il toggle agent (agentEnabled, sempre inviato)
+    // NS1: + smtpPort (default 587) e smtpUseTls (sempre inviati)
     expect(body).toEqual({
       loanDays: 21,
       csvDelimiter: ',',
       appName: 'Amelielib',
       appTagline: 'la libreria di amelie',
-      agentEnabled: false
+      agentEnabled: false,
+      smtpPort: 587,
+      smtpUseTls: true
     })
     expect(await screen.findByText('Impostazioni avanzate aggiornate')).toBeInTheDocument()
   })
@@ -299,12 +302,15 @@ describe('SettingsPage (AM4, TAM4.3: tab Database e Avanzate)', () => {
       expect(calls.some(c => c.url === '/api/admin/advanced' && c.init?.method === 'PUT')).toBe(true)
     })
     const body = JSON.parse(calls.find(c => c.init?.method === 'PUT')!.init!.body as string)
+    // NS1: + smtpPort (default 587) e smtpUseTls (sempre inviati)
     expect(body).toEqual({
       loanDays: 14,
       csvDelimiter: ';',
       appName: 'Amelielib',
       appTagline: 'la libreria di amelie',
-      agentEnabled: false
+      agentEnabled: false,
+      smtpPort: 587,
+      smtpUseTls: true
     })
     expect(await screen.findByText('Impostazioni avanzate aggiornate')).toBeInTheDocument()
   })

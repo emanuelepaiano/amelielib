@@ -997,8 +997,8 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 - Settings → Advanced: new **Email (SMTP)** section (host, port, username, password, from, from name, TLS checkbox) — same pattern as the LLM/Agent sections.
 - i18n ×10, types regenerated from `/v3/api-docs`.
 
-- [ ] **TNS3.1**: page scaffold + SMTP status card + test email + SMTP section in the Advanced tab
-- [ ] **TNS3.2**: template editor + recipients + preview dialog + send + results summary
+- [x] **TNS3.1**: page scaffold + SMTP status card + test email + SMTP section in the Advanced tab (S87)
+- [x] **TNS3.2**: template editor + recipients + preview dialog + send + results summary (S87)
 - [ ] **TNS3.3**: i18n ×10 + UI tests (page render, template save, preview, send results with mocked API) + types
 
 **Acceptance criteria**

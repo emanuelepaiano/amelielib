@@ -225,3 +225,11 @@ export const IconChat = ({ className }: P) => (
     <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />
   </Svg>
 )
+
+// NS3: notifiche email (busta)
+export const IconMail = ({ className }: P) => (
+  <Svg className={className}>
+    <rect x="2" y="4" width="20" height="16" rx="2" />
+    <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+  </Svg>
+)

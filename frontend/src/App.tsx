@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { Layout } from './components/layout'
 import { BooksPage } from './pages/BooksPage'
@@ -7,6 +7,7 @@ import { LoansPage } from './pages/LoansPage'
 import { LocationsPage } from './pages/LocationsPage'
 import { DashboardPage } from './pages/DashboardPage'
 import { SettingsPage } from './pages/SettingsPage'
+import { NotificationsPage } from './pages/NotificationsPage'
 import { ProfilePage } from './pages/ProfilePage'
 import { GuidePage } from './pages/GuidePage'
 import { AssistantPage } from './pages/AssistantPage'
@@ -30,9 +31,10 @@ function RequireAuth() {
 
 /**
  * AM4 (TAM4.1): guard di ruolo per le sezioni amministrate — `Impostazioni`
- * è riservata agli Administrator. Ruoli diversi → toast 403 + redirect a `/`.
+ * (e NS3: `Notifiche`) sono riservate agli Administrator.
+ * Ruoli diversi → toast 403 + redirect a `/`.
  */
-function RequireAdmin() {
+function RequireAdmin({ children }: { children: ReactNode }) {
   const session = getSession()
   const { toast } = useToast()
   const { t } = useI18n()
@@ -48,7 +50,7 @@ function RequireAdmin() {
   }, [forbidden, navigate, toast, t])
 
   if (forbidden) return null
-  return <SettingsPage />
+  return <>{children}</>
 }
 
 /**
@@ -70,7 +72,9 @@ export default function App() {
         <Route path="assistente" element={<AssistantPage />} />
         <Route path="profilo" element={<ProfilePage />} />
         <Route path="guida" element={<GuidePage />} />
-        <Route path="impostazioni" element={<RequireAdmin />} />
+        <Route path="impostazioni" element={<RequireAdmin><SettingsPage /></RequireAdmin>} />
+        {/* NS3: notifiche email — solo Administrator */}
+        <Route path="notifiche" element={<RequireAdmin><NotificationsPage /></RequireAdmin>} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

@@ -698,6 +698,15 @@ function AdvancedTab() {
   const [llmBaseUrl, setLlmBaseUrl] = useState('')
   const [llmApiKey, setLlmApiKey] = useState('')
   const [llmModel, setLlmModel] = useState('')
+  // NS1: configurazione SMTP per le notifiche email.
+  // smtpPassword non viene mai popolata dal GET (mascherata dall'API); vuota = mantiene la attuale.
+  const [smtpHost, setSmtpHost] = useState('')
+  const [smtpPort, setSmtpPort] = useState('587')
+  const [smtpUsername, setSmtpUsername] = useState('')
+  const [smtpPassword, setSmtpPassword] = useState('')
+  const [smtpFrom, setSmtpFrom] = useState('')
+  const [smtpFromName, setSmtpFromName] = useState('')
+  const [smtpUseTls, setSmtpUseTls] = useState(true)
   const logoRef = useRef<HTMLInputElement>(null)
   const loaded = useRef(false)
 
@@ -712,6 +721,13 @@ function AdvancedTab() {
     // AG3: apiKey non popolata (mascherata dall'API); vuota = mantiene la attuale
     setLlmBaseUrl(data.llmBaseUrl ?? '')
     setLlmModel(data.llmModel ?? '')
+    // NS1: configurazione SMTP (password mascherata dall'API; vuota = mantiene la attuale)
+    setSmtpHost(data.smtpHost ?? '')
+    setSmtpPort(String(data.smtpPort ?? 587))
+    setSmtpUsername(data.smtpUsername ?? '')
+    setSmtpFrom(data.smtpFrom ?? '')
+    setSmtpFromName(data.smtpFromName ?? '')
+    setSmtpUseTls(data.smtpUseTls ?? true)
   }, [data])
 
   function onLogoFile(e: ChangeEvent<HTMLInputElement>) {
@@ -756,7 +772,16 @@ function AdvancedTab() {
         // AG3: campi LLM inclusi solo se non vuoti (assenti → invariati sul server)
         ...(llmBaseUrl.trim() ? { llmBaseUrl: llmBaseUrl.trim() } : {}),
         ...(llmApiKey.trim() ? { llmApiKey: llmApiKey.trim() } : {}),
-        ...(llmModel.trim() ? { llmModel: llmModel.trim() } : {})
+        ...(llmModel.trim() ? { llmModel: llmModel.trim() } : {}),
+        // NS1: configurazione SMTP — campi inclusi solo se non vuoti
+        // (assenti → invariati; smtpPassword vuota → mantiene la attuale)
+        ...(smtpHost.trim() ? { smtpHost: smtpHost.trim() } : {}),
+        ...(smtpPort.trim() ? { smtpPort: Number(smtpPort) } : {}),
+        ...(smtpUsername.trim() ? { smtpUsername: smtpUsername.trim() } : {}),
+        ...(smtpPassword.trim() ? { smtpPassword: smtpPassword.trim() } : {}),
+        ...(smtpFrom.trim() ? { smtpFrom: smtpFrom.trim() } : {}),
+        ...(smtpFromName.trim() ? { smtpFromName: smtpFromName.trim() } : {}),
+        smtpUseTls
       },
       {
         onSuccess: () => {
@@ -904,6 +929,69 @@ function AdvancedTab() {
                 placeholder="gpt-4o-mini"
               />
             </Field>
+          </div>
+        </section>
+
+        {/* NS1: sezione Email (SMTP) — configurazione SMTP per le notifiche email.
+            Senza host o mittente il servizio email resta disabilitato (503).
+            La password non viene mai mostrata: vuota = mantiene la attuale. */}
+        <section className="rounded-xl border border-line bg-background px-4 py-4">
+          <h3 className="text-[13px] font-semibold">{t('settings.adv.section.smtp')}</h3>
+          <p className="mt-1.5 text-[12.5px] text-muted">{t('settings.adv.smtpHint')}</p>
+          <div className="mt-3">
+            <Field label={t('settings.adv.smtpHost')}>
+              <Input
+                value={smtpHost}
+                onChange={e => setSmtpHost(e.target.value)}
+                aria-label={t('settings.adv.smtpHost')}
+                placeholder="smtp.example.com"
+              />
+            </Field>
+            <Field label={t('settings.adv.smtpPort')}>
+              <Input
+                type="number"
+                min={1}
+                max={65535}
+                value={smtpPort}
+                onChange={e => setSmtpPort(e.target.value)}
+                aria-label={t('settings.adv.smtpPort')}
+              />
+            </Field>
+            <Field label={t('settings.adv.smtpUsername')}>
+              <Input
+                value={smtpUsername}
+                onChange={e => setSmtpUsername(e.target.value)}
+                aria-label={t('settings.adv.smtpUsername')}
+              />
+            </Field>
+            <Field label={t('settings.adv.smtpPassword')} hint={t('settings.adv.smtpPasswordHint')}>
+              <Input
+                type="password"
+                value={smtpPassword}
+                onChange={e => setSmtpPassword(e.target.value)}
+                aria-label={t('settings.adv.smtpPassword')}
+              />
+            </Field>
+            <Field label={t('settings.adv.smtpFrom')}>
+              <Input
+                value={smtpFrom}
+                onChange={e => setSmtpFrom(e.target.value)}
+                aria-label={t('settings.adv.smtpFrom')}
+                placeholder="amelie@example.com"
+              />
+            </Field>
+            <Field label={t('settings.adv.smtpFromName')}>
+              <Input
+                value={smtpFromName}
+                onChange={e => setSmtpFromName(e.target.value)}
+                aria-label={t('settings.adv.smtpFromName')}
+              />
+            </Field>
+            <CheckboxRow
+              checked={smtpUseTls}
+              onChange={setSmtpUseTls}
+              label={t('settings.adv.smtpUseTls')}
+            />
           </div>
         </section>
 
