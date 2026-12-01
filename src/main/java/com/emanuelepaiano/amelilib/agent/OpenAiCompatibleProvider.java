@@ -11,10 +11,16 @@ import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 
 /**
  * AG3 (TAG3.1): provider LLM compatibile OpenAI (chat completions + tool).
@@ -87,6 +93,121 @@ public class OpenAiCompatibleProvider implements LlmProvider {
                     fn.path("arguments").asText(null)));
         }
         return new LlmResponse(content, toolCalls);
+    }
+
+    /**
+     * ST1 (TST1.1): chat completions in streaming (SSE, {@code stream: true}).
+     * Ogni riga {@code data: {...}} è un chunk: {@code choices[0].delta.content}
+     * → {@link LlmStreamHandler#onToken}, i delta {@code tool_calls} sono
+     * accumulati per indice (gli argomenti arrivano a pezzi) e consegnati
+     * via {@link LlmStreamHandler#onToolCalls} a fine flusso ({@code [DONE]}).
+     * Stessa mappatura errori di {@link #chat}: timeout/interruzione → 504,
+     * HTTP non 2xx / chunk non valido → 502.
+     */
+    @Override
+    public void stream(LlmConfig config, List<ChatMessage> messages, List<ToolSpec> tools, LlmStreamHandler handler) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("model", config.model());
+        payload.put("messages", messages.stream().map(this::toMessage).toList());
+        payload.put("stream", true);
+        if (tools != null && !tools.isEmpty()) {
+            payload.put("tools", tools.stream().map(this::toTool).toList());
+            payload.put("tool_choice", "auto");
+        }
+
+        // Il flusso SSE non è deserializzabile come InputStream: uso exchange()
+        // per leggere il corpo grezzo della risposta
+        try {
+            client.post()
+                    .uri(config.baseUrl().replaceAll("/+$", "") + "/chat/completions")
+                    .header("Authorization", "Bearer " + config.apiKey())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .accept(MediaType.TEXT_EVENT_STREAM)
+                    .body(objectMapper.writeValueAsString(payload))
+                    .exchange((request, response) -> {
+                        if (!response.getStatusCode().is2xxSuccessful()) {
+                            throw new LlmProviderException("Errore del provider LLM (HTTP " + response.getStatusCode().value() + ").");
+                        }
+                        readSseStream(response.getBody(), handler);
+                        return null;
+                    });
+        } catch (ResourceAccessException e) {
+            // Timeout di rete / connessione rifiutata → 504 (TAG3.1)
+            throw new AssistantTimeoutException("Timeout della chiamata al provider LLM.");
+        } catch (AssistantTimeoutException e) {
+            throw e; // timeout a metà flusso → resta 504
+        } catch (LlmProviderException e) {
+            throw e; // HTTP non 2xx / chunk non valido → resta 502
+        } catch (IOException e) {
+            throw new AssistantTimeoutException("Timeout della chiamata al provider LLM.");
+        } catch (Exception e) {
+            throw new LlmProviderException("Errore del provider LLM: " + e.getMessage());
+        }
+    }
+
+    /**
+     * Legge il flusso SSE del provider: ogni riga {@code data: {...}} è un
+     * chunk con {@code choices[0].delta} — il testo va a
+     * {@link LlmStreamHandler#onToken}, le tool call (frammentate su più
+     * chunk) sono accumulate per indice e consegnate via
+     * {@link LlmStreamHandler#onToolCalls} a fine flusso ({@code [DONE]}).
+     */
+    private void readSseStream(InputStream in, LlmStreamHandler handler) {
+        // Le tool call arrivano frammentate su più chunk: accumulo per indice
+        Map<Integer, ToolCallAccumulator> pending = new TreeMap<>();
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                if (!line.startsWith("data:")) {
+                    continue; // righe vuote, commenti (keep-alive), ecc.
+                }
+                String data = line.substring("data:".length()).trim();
+                if ("[DONE]".equals(data)) {
+                    break;
+                }
+                JsonNode chunk;
+                try {
+                    chunk = objectMapper.readTree(data);
+                } catch (Exception e) {
+                    throw new LlmProviderException("Risposta non valida dal provider LLM.");
+                }
+                JsonNode delta = chunk.path("choices").path(0).path("delta");
+                String content = delta.path("content").asText(null);
+                if (content != null && !content.isEmpty()) {
+                    handler.onToken(content);
+                }
+                for (JsonNode tc : delta.path("tool_calls")) {
+                    ToolCallAccumulator acc = pending.computeIfAbsent(tc.path("index").asInt(0), k -> new ToolCallAccumulator());
+                    String id = tc.path("id").asText(null);
+                    if (id != null) {
+                        acc.id = id;
+                    }
+                    String name = tc.path("function").path("name").asText(null);
+                    if (name != null) {
+                        acc.name = name;
+                    }
+                    acc.arguments += tc.path("function").path("arguments").asText("");
+                }
+            }
+        } catch (IOException e) {
+            // Connessione interrotta a metà flusso → 504
+            throw new AssistantTimeoutException("Timeout della chiamata al provider LLM.");
+        }
+
+        if (!pending.isEmpty()) {
+            List<ChatMessage.ToolCall> calls = pending.values().stream()
+                    .map(acc -> new ChatMessage.ToolCall(acc.id, acc.name,
+                            acc.arguments.isEmpty() ? null : acc.arguments))
+                    .toList();
+            handler.onToolCalls(calls);
+        }
+    }
+
+    /** Accumulatore dei delta di una tool call (id/name nel primo chunk, argomenti su più chunk). */
+    private static final class ToolCallAccumulator {
+        String id;
+        String name;
+        String arguments = "";
     }
 
     /** Messaggio nel formato OpenAI chat-completions. */

@@ -4,6 +4,7 @@ import com.emanuelepaiano.amelielib.dto.AssistantRequest;
 import com.emanuelepaiano.amelielib.dto.AssistantResponse;
 import com.emanuelepaiano.amelielib.exception.AssistantNotConfiguredException;
 import com.emanuelepaiano.amelielib.exception.AssistantTimeoutException;
+import com.emanuelepaiano.amelielib.exception.LlmProviderException;
 import com.emanuelepaiano.amelielib.service.AdvancedSettingsService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Service;
@@ -16,6 +17,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * AG3 (TAG3.1): assistente AI in-app.
@@ -45,6 +48,13 @@ public class AssistantService {
     private final AdvancedSettingsService settings;
     private final ObjectMapper objectMapper;
     private final Map<String, Deque<ChatMessage>> conversations = new ConcurrentHashMap<>();
+    // ST1 (TST1.2): i turni in streaming girano su un thread dedicato, così il
+    // controller può restituire l'SseEmitter subito e i chunk arrivano man mano
+    private final ExecutorService streamExecutor = Executors.newCachedThreadPool(r -> {
+        Thread t = new Thread(r, "assistant-stream");
+        t.setDaemon(true);
+        return t;
+    });
 
     public AssistantService(LlmProvider provider,
                            LibraryToolRegistry toolRegistry,
@@ -120,6 +130,104 @@ public class AssistantService {
         }
 
         return new AssistantResponse(reply, actions, conversationId);
+    }
+
+    /**
+     * ST1 (TST1.2): turno di chat in streaming (SSE). La configurazione del
+     * provider è validata in modo sincrono (503 prima dell'inizio dello
+     * stream); il ciclo LLM ↔ tool gira su un thread di background e
+     * consegna i chunk via {@code listener}.
+     *
+     * @throws AssistantNotConfiguredException 503 se il provider non è configurato
+     */
+    public void streamChat(AssistantRequest request, AssistantStreamListener listener) {
+        LlmConfig config = settings.llmConfig();
+        if (!config.configured()) {
+            throw new AssistantNotConfiguredException(
+                    "Nessun provider LLM configurato: imposta baseUrl, apiKey e model in Impostazioni → Avanzate.");
+        }
+
+        String conversationId = request.conversationId() == null || request.conversationId().isBlank()
+                ? UUID.randomUUID().toString()
+                : request.conversationId();
+        Deque<ChatMessage> history = conversations.computeIfAbsent(conversationId, k -> new ArrayDeque<>());
+
+        List<ChatMessage> messages = new ArrayList<>();
+        messages.add(ChatMessage.system(SYSTEM_PROMPT));
+        synchronized (history) {
+            messages.addAll(history);
+        }
+        messages.add(ChatMessage.user(request.message()));
+
+        streamExecutor.execute(() -> runStream(config, conversationId, history, request.message(), messages, listener));
+    }
+
+    /**
+     * ST1 (TST1.2): ciclo LLM ↔ tool in streaming — stesso limite di
+     * {@link #chat} (max 5 iterazioni, timeout complessivo 60 s). I chunk
+     * di testo vanno a {@code listener.onToken}, i tool eseguiti a
+     * {@code listener.onAction}; a fine turno {@code listener.onDone}
+     * (successo) oppure {@code listener.onError} (504/502/500).
+     */
+    private void runStream(LlmConfig config, String conversationId, Deque<ChatMessage> history,
+                          String userMessage, List<ChatMessage> messages, AssistantStreamListener listener) {
+        StringBuilder reply = new StringBuilder();
+        List<String> actions = new ArrayList<>();
+        long start = System.currentTimeMillis();
+        boolean answered = false;
+        try {
+            for (int i = 0; i < MAX_ITERATIONS; i++) {
+                if (System.currentTimeMillis() - start > TIMEOUT.toMillis()) {
+                    throw new AssistantTimeoutException("Timeout della conversazione (limite 60 s).");
+                }
+                int actionsBefore = actions.size();
+                provider.stream(config, messages, toolRegistry.specs(), new LlmStreamHandler() {
+                    @Override
+                    public void onToken(String text) {
+                        reply.append(text);
+                        listener.onToken(text);
+                    }
+
+                    @Override
+                    public void onToolCalls(List<ChatMessage.ToolCall> toolCalls) {
+                        messages.add(ChatMessage.assistant(null, toolCalls));
+                        for (ChatMessage.ToolCall call : toolCalls) {
+                            Map<String, Object> args = parseArguments(call.arguments());
+                            String result = toolRegistry.execute(call.name(), args);
+                            messages.add(ChatMessage.tool(call.id(), result));
+                            actions.add(call.name());
+                            listener.onAction(call.name());
+                        }
+                    }
+                });
+                if (actions.size() == actionsBefore) {
+                    answered = true;
+                    break;
+                }
+            }
+            if (!answered) {
+                // MAX_ITERATIONS raggiunte senza risposta finale
+                String fallback = "Ho raggiunto il limite di operazioni: riprova con una richiesta più semplice.";
+                reply.append(fallback);
+                listener.onToken(fallback);
+            }
+            String finalReply = reply.toString();
+            synchronized (history) {
+                history.addLast(ChatMessage.user(userMessage));
+                history.addLast(ChatMessage.assistant(finalReply, null));
+                while (history.size() > MAX_MESSAGES_PER_CONVERSATION) {
+                    history.removeFirst();
+                }
+                evictIfNeeded();
+            }
+            listener.onDone(conversationId, actions);
+        } catch (AssistantTimeoutException e) {
+            listener.onError(504, e.getMessage());
+        } catch (LlmProviderException e) {
+            listener.onError(502, e.getMessage());
+        } catch (Exception e) {
+            listener.onError(500, "Errore interno imprevisto.");
+        }
     }
 
     /** Argumenti JSON del tool richiesti dal modello; non validi → vuoti

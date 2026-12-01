@@ -19,6 +19,8 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -165,6 +167,99 @@ class AssistantServiceTest {
         assertThat(toolRegistry.executed).containsExactly("list_books={}");
     }
 
+    // ST1 (TST1.3): nessun provider configurato → 503 prima dell'inizio dello stream
+    @Test
+    void streamChatSenzaProvider_lanciaAssistantNotConfiguredException() {
+        assertThatThrownBy(() -> service.streamChat(new AssistantRequest("Ciao", null), new RecordingListener()))
+                .isInstanceOf(AssistantNotConfiguredException.class)
+                .hasMessageContaining("Nessun provider LLM configurato");
+    }
+
+    // ST1 (TST1.3): risposta diretta → token + done (conversationId, nessuna azione)
+    @Test
+    void streamChatRispostaDiretta_emetteTokenEDone() throws Exception {
+        configureProvider();
+        provider.enqueue(new LlmResponse("Ci sono 3 libri.", null));
+        RecordingListener listener = new RecordingListener();
+
+        service.streamChat(new AssistantRequest("Quanti libri?", null), listener);
+
+        assertThat(listener.awaitFinished()).isTrue();
+        assertThat(listener.tokens).containsExactly("Ci sono 3 libri.");
+        assertThat(listener.actions).isEmpty();
+        assertThat(listener.doneConversationId).isNotBlank();
+        assertThat(listener.doneActions).isEmpty();
+        assertThat(listener.errorStatus).isZero();
+    }
+
+    // ST1 (TST1.3): round-trip tool call → action + token + done con le azioni
+    @Test
+    void streamChatConToolCall_emetteActionEToken() throws Exception {
+        configureProvider();
+        provider.enqueue(new LlmResponse(null,
+                List.of(new ChatMessage.ToolCall("call_1", "list_books", "{}"))),
+                new LlmResponse("Fatto: 0 libri.", null));
+        toolRegistry.result = "{\"totalElements\":0}";
+        RecordingListener listener = new RecordingListener();
+
+        service.streamChat(new AssistantRequest("Quanti libri?", null), listener);
+
+        assertThat(listener.awaitFinished()).isTrue();
+        assertThat(listener.actions).containsExactly("list_books");
+        assertThat(listener.tokens).containsExactly("Fatto: 0 libri.");
+        assertThat(listener.doneConversationId).isNotBlank();
+        assertThat(listener.doneActions).containsExactly("list_books");
+        assertThat(toolRegistry.executed).containsExactly("list_books={}");
+    }
+
+    // ST1 (TST1.3): max 5 iterazioni → token di fallback + done con 5 azioni
+    @Test
+    void streamChatMaxIterazioni_emetteFallbackEDone() throws Exception {
+        configureProvider();
+        for (int i = 0; i < 5; i++) {
+            provider.enqueue(new LlmResponse(null,
+                    List.of(new ChatMessage.ToolCall("call_" + i, "list_books", "{}"))));
+        }
+        toolRegistry.result = "ok";
+        RecordingListener listener = new RecordingListener();
+
+        service.streamChat(new AssistantRequest("Loop infinito", null), listener);
+
+        assertThat(listener.awaitFinished()).isTrue();
+        assertThat(listener.tokens).containsExactly("Ho raggiunto il limite di operazioni: riprova con una richiesta più semplice.");
+        assertThat(listener.actions).hasSize(5);
+        assertThat(listener.doneActions).hasSize(5);
+    }
+
+    // ST1 (TST1.3): errore del provider → evento error con status 502
+    @Test
+    void streamChatProviderErrore_emetteErrore502() throws Exception {
+        configureProvider();
+        provider.enqueueError(new LlmProviderException("Errore del provider LLM (HTTP 500)."));
+        RecordingListener listener = new RecordingListener();
+
+        service.streamChat(new AssistantRequest("Ciao", null), listener);
+
+        assertThat(listener.awaitFinished()).isTrue();
+        assertThat(listener.errorStatus).isEqualTo(502);
+        assertThat(listener.errorMessage).contains("500");
+        assertThat(listener.doneConversationId).isNull();
+    }
+
+    // ST1 (TST1.3): timeout del provider → evento error con status 504
+    @Test
+    void streamChatTimeout_emetteErrore504() throws Exception {
+        configureProvider();
+        provider.enqueueError(new AssistantTimeoutException("Timeout della chiamata al provider LLM."));
+        RecordingListener listener = new RecordingListener();
+
+        service.streamChat(new AssistantRequest("Ciao", null), listener);
+
+        assertThat(listener.awaitFinished()).isTrue();
+        assertThat(listener.errorStatus).isEqualTo(504);
+        assertThat(listener.errorMessage).contains("Timeout");
+    }
+
     /** Fake del provider LLM: risposte scriptate in ordine, chiamate registrate. */
     private static class ScriptedProvider implements LlmProvider {
         final Deque<Object> script = new ArrayDeque<>();
@@ -189,6 +284,23 @@ class AssistantServiceTest {
             }
             return (LlmResponse) next;
         }
+
+        // ST1: streaming scriptato — la risposta è emessa come un singolo token
+        // (o come tool call), stessa semantica di chat()
+        @Override
+        public void stream(LlmConfig config, List<ChatMessage> messages, List<ToolSpec> tools, LlmStreamHandler handler) {
+            calls.add(List.copyOf(messages));
+            Object next = script.pollFirst();
+            if (next instanceof RuntimeException e) {
+                throw e;
+            }
+            LlmResponse response = (LlmResponse) next;
+            if (response.toolCalls() != null && !response.toolCalls().isEmpty()) {
+                handler.onToolCalls(response.toolCalls());
+            } else if (response.content() != null && !response.content().isEmpty()) {
+                handler.onToken(response.content());
+            }
+        }
     }
 
     /** Fake del registro tool: una sola definizione, risultato configurabile. */
@@ -209,6 +321,45 @@ class AssistantServiceTest {
         public String execute(String name, Map<String, Object> args) {
             executed.add(name + "=" + args);
             return result;
+        }
+    }
+
+    /** ST1 (TST1.3): listener che registra i callback e segnala la fine del turno. */
+    private static class RecordingListener implements AssistantStreamListener {
+        final List<String> tokens = new ArrayList<>();
+        final List<String> actions = new ArrayList<>();
+        volatile String doneConversationId;
+        volatile List<String> doneActions;
+        volatile int errorStatus;
+        volatile String errorMessage;
+        final CountDownLatch finished = new CountDownLatch(1);
+
+        @Override
+        public void onToken(String text) {
+            tokens.add(text);
+        }
+
+        @Override
+        public void onAction(String tool) {
+            actions.add(tool);
+        }
+
+        @Override
+        public void onDone(String conversationId, List<String> actions) {
+            this.doneConversationId = conversationId;
+            this.doneActions = actions;
+            finished.countDown();
+        }
+
+        @Override
+        public void onError(int status, String message) {
+            this.errorStatus = status;
+            this.errorMessage = message;
+            finished.countDown();
+        }
+
+        boolean awaitFinished() throws InterruptedException {
+            return finished.await(10, TimeUnit.SECONDS);
         }
     }
 }

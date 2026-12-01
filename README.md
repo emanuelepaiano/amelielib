@@ -164,11 +164,17 @@ effective state has priority **env `AMELIB_AGENT_ENABLED` > file > property
 In-app AI chat assistant backed by a configurable OpenAI-compatible LLM
 provider (local or cloud: OpenAI, Ollama, LM Studio, vLLM, Groq, OpenRouter).
 Disabled by default: if no provider is configured (`llmBaseUrl`/`llmApiKey`/
-`llmModel` in the advanced settings), `POST /api/assistant/chat` returns
+`llmModel` in the advanced settings), the assistant endpoints return
 **503** "no provider configured". The assistant reuses the AG1 tool
 definitions via the OpenAI-compatible `tools` parameter (function calling):
 the model picks the tools, the app executes them against the services and
 feeds the results back (bounded loop, max 5 iterations, 60 s timeout).
+
+Two modes: the blocking `POST /api/assistant/chat` (JSON request/response)
+and the streaming `POST /api/assistant/chat/stream` (ST1, Server-Sent
+Events, `text/event-stream`) — same conversation semantics, but the reply
+arrives incrementally as `token` events, with `action` events for each
+executed tool call and a final `done` event.
 
 **PII**: with a cloud provider the book/member data leaves the machine.
 Default = no provider (disabled). The API key is server-side only and masked
@@ -177,6 +183,7 @@ in `GET /api/admin/advanced` (never exposed to the SPA).
 | Method | Path | Notes |
 |---|---|---|
 | POST | `/api/assistant/chat` | all authenticated roles (the role guard applies to the tools the model can call). Body `message` (required) + `conversationId` (optional, to continue a conversation). Response `reply` (the assistant's answer), `actions` (list of executed tool calls, for transparency), `conversationId` (echoed / new). **503** no provider configured; **502** provider error; **504** LLM call timeout (60 s) |
+| POST | `/api/assistant/chat/stream` | ST1 (all authenticated roles): streaming version of the assistant — same body (`message` + optional `conversationId`), response `text/event-stream` (SSE). Events: `token` `{"text":"…"}` (reply chunks, in order), `action` `{"tool":"…"}` (one per executed tool call, before the reply that uses its result), `done` `{"conversationId":"…","actions":[…]}` (final, closes the stream), `error` `{"status":502|504,"message":"…"}` (mid-stream failure, closes the stream). Failures **before** the stream starts (no provider configured) return the usual JSON error (**503**) instead of an SSE event. The blocking `POST /api/assistant/chat` is unchanged |
 
 ### Authentication (FE9)
 
@@ -210,7 +217,7 @@ in `GET /api/admin/advanced` (never exposed to the SPA).
 | Method | Path | Notes |
 |---|---|---|
 | GET | `/api/admin/advanced` | current advanced settings: `loanDays` (default loan period in days, default 14), `csvDelimiter` (CSV column delimiter, default `,`), `appName` (default `Amelielib`), `appTagline` (default `la libreria di amelie`), `logo` (PNG data URL or `null`) (AM13), `agentEnabled` (AG2: **effective** enablement of the agent/MCP module — priority env `AMELIB_AGENT_ENABLED` > file > property `amelilib.agent.enabled`, default `false`), `llmBaseUrl`/`llmApiKey`/`llmModel` (AG3: OpenAI-compatible LLM provider for the assistant; `llmApiKey` masked, absent = assistant disabled), `smtpHost`/`smtpPort` (default 587)/`smtpUsername`/`smtpPassword` (masked `••••••`, never in clear)/`smtpFrom`/`smtpFromName` (optional)/`smtpUseTls` (default `true`) (NS1: SMTP configuration for email notifications; missing host or from = mail service disabled) |
-| PUT | `/api/admin/advanced` | body `loanDays` (≥ 1) + `csvDelimiter` optional (single character, different from `"` and from whitespace/newline; missing → unchanged) + `appName`/`appTagline` optional (AM13: non-empty, max 100/200 characters, missing → unchanged) + `logo` optional (AM13: PNG data URL, max 256 KB, missing → unchanged, **400** if invalid) + `agentEnabled` optional (AG2: enables/disables the agent/MCP module at runtime, **no restart**; missing → unchanged; the env var `AMELIB_AGENT_ENABLED` takes priority over this value) + `llmBaseUrl`/`llmApiKey`/`llmModel` optional (AG3: OpenAI-compatible LLM provider for the assistant; missing → unchanged, `llmApiKey` blank → keeps the saved one, masked in the GET) + `smtpHost`/`smtpPort` (1–65535)/`smtpUsername`/`smtpPassword`/`smtpFrom`/`smtpFromName`/`smtpUseTls` optional (NS1: SMTP configuration for email notifications; missing → unchanged, `smtpHost`/`smtpFrom` blank → cleared, `smtpPassword` blank → keeps the saved one, never returned in clear, `smtpFrom` must be a valid email address, **400** if not); the new values are active for check-outs **without an explicit `dueDate`**, for CSV export/import, for the sidebar (AM13), for the MCP endpoint (`POST /mcp`, AG2), for the assistant (`POST /api/assistant/chat`, AG3) and for email notifications (`POST /api/admin/notifications/test`, NS1); saved in `data/amelilib-advanced.json` (outside the business database) |
+| PUT | `/api/admin/advanced` | body `loanDays` (≥ 1) + `csvDelimiter` optional (single character, different from `"` and from whitespace/newline; missing → unchanged) + `appName`/`appTagline` optional (AM13: non-empty, max 100/200 characters, missing → unchanged) + `logo` optional (AM13: PNG data URL, max 256 KB, missing → unchanged, **400** if invalid) + `agentEnabled` optional (AG2: enables/disables the agent/MCP module at runtime, **no restart**; missing → unchanged; the env var `AMELIB_AGENT_ENABLED` takes priority over this value) + `llmBaseUrl`/`llmApiKey`/`llmModel` optional (AG3: OpenAI-compatible LLM provider for the assistant; missing → unchanged, `llmApiKey` blank → keeps the saved one, masked in the GET) + `smtpHost`/`smtpPort` (1–65535)/`smtpUsername`/`smtpPassword`/`smtpFrom`/`smtpFromName`/`smtpUseTls` optional (NS1: SMTP configuration for email notifications; missing → unchanged, `smtpHost`/`smtpFrom` blank → cleared, `smtpPassword` blank → keeps the saved one, never returned in clear, `smtpFrom` must be a valid email address, **400** if not); the new values are active for check-outs **without an explicit `dueDate`**, for CSV export/import, for the sidebar (AM13), for the MCP endpoint (`POST /mcp`, AG2), for the assistant (`POST /api/assistant/chat` and `/api/assistant/chat/stream`, AG3/ST1) and for email notifications (`POST /api/admin/notifications/test`, NS1); saved in `data/amelilib-advanced.json` (outside the business database) |
 | DELETE | `/api/admin/advanced/logo` | AM13: removes the custom logo (back to the default logo); 204 even if already missing; the other fields remain unchanged |
 
 ### App identity (AM13/AM14, public)
