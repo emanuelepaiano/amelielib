@@ -1154,14 +1154,14 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 
 **Goal**: in mobile (`< 721px`) la bottom bar (`MobileNav`) mostra oggi **tutte e 10** le voci di nav (main + zona utente: Profilo, Impostazioni, Notifiche, Guida). Le voci della zona utente devono passare in una sezione raggiungibile da una tab **"Altro"** accanto ai bottoni principali.
 
-- [ ] **TAG6.1**: `MobileNav` = voci main (Home, Libri, Iscritti, Prestiti, Posizioni, Assistente) + tab "Altro"; "Altro" apre un pannello (bottom sheet) con le voci della zona utente — Profilo, Impostazioni (solo ADMIN), Notifiche (solo ADMIN), Guida — filtrate per ruolo come oggi; Esci resta raggiungibile dal menu avatar in topbar (UX1b), opzionalmente duplicato nel pannello
-- [ ] **TAG6.2**: i18n — nuova chiave `nav.more` ("Altro") ×10 lingue
-- [ ] **TAG6.3**: test frontend (7 tab in mobile, pannello "Altro" con voci filtrate per ruolo, navigazione funzionante, chiusura pannello)
+- [x] **TAG6.1**: `MobileNav` = voci main (Home, Libri, Iscritti, Prestiti, Posizioni, Assistente) + tab "Altro"; "Altro" apre un pannello (bottom sheet) con le voci della zona utente — Profilo, Impostazioni (solo ADMIN), Notifiche (solo ADMIN), Guida — filtrate per ruolo come oggi; Esci resta raggiungibile dal menu avatar in topbar (UX1b), opzionalmente duplicato nel pannello — **S103**
+- [x] **TAG6.2**: i18n — nuova chiave `nav.more` ("Altro") ×10 lingue — **S103**
+- [x] **TAG6.3**: test frontend (7 tab in mobile, pannello "Altro" con voci filtrate per ruolo, navigazione funzionante, chiusura pannello) — **S103**
 
 **Acceptance criteria**
-- [ ] Sotto 721px: la bottom bar mostra le 6 voci main + "Altro"; le voci della zona utente sono raggiungibili solo tramite "Altro"
-- [ ] Sopra 721px: sidebar invariata (voci utente nel footer sidebar)
-- [ ] `npm test` green + `tsc && vite build` green
+- [x] Sotto 721px: la bottom bar mostra le 6 voci main + "Altro"; le voci della zona utente sono raggiungibili solo tramite "Altro"
+- [x] Sopra 721px: sidebar invariata (voci utente nel footer sidebar)
+- [x] `npm test` green + `tsc && vite build` green
 
 **Dependencies**: UX1b. **Estimate**: 1 session.
 
@@ -1283,7 +1283,7 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 
 **v2.4 phase "Assistant v2" (planned in S93): COMPLETED (S98)** — AG5 agent email tool **CLOSED (S94, branch `features/implementazione_ag5`)** (the assistant composes and sends free-form notification emails on request, `send_email` tool ADMIN only, reuses `MailService`), AG6 persistent chat history **CLOSED (S95–S96, branch `features/implementazione_ag6`)** (JPA `AssistantConversation` — messages as JSON TEXT, `AssistantConversationRepository`, `AssistantService` DB-persisted history with last-40 LLM window, 4 conversation endpoints, TAG6.3 SPA history sidebar with resume/delete), AG7 markdown rendering in the assistant **CLOSED (S97, branch `features/implementazione_ag7`)** (ChatGPT-style tables, code blocks, emojis; `react-markdown` + `remark-gfm`) → **release `v2.4.0` (S98: pom `2.4.0`, Dockerfile/compose aligned, docs aligned, tag `v2.4.0` on `develop`)**. ~4 sessions.
 
-**v2.5 phase "Mobile & Assistant attachments" (planned in S101): PLANNED** — UX5 mobile assistant (history toggle icon next to "Nuova conversazione" + button restyled), UX6 mobile bottom bar with the "Altro" tab for the user-zone items, AG8 assistant attachments (TAG8.1 storage+API, TAG8.2 LLM vision/extraction, TAG8.3 frontend). ~5 sessions.
+**v2.5 phase "Mobile & Assistant attachments" (planned in S101): IN PROGRESS** — UX5 mobile assistant **CLOSED (S102, branch `features/implementazione_ux5`)** (history toggle icon next to "Nuova conversazione" + button restyled), UX6 mobile bottom bar with the "Altro" tab for the user-zone items **CLOSED (S103, branch `features/implementazione_ux6`)** (bottom bar = 6 main items + "Altro" tab opening a bottom sheet with the role-filtered user-zone items, i18n `nav.more` ×10), AG8 assistant attachments (TAG8.1 storage+API, TAG8.2 LLM vision/extraction, TAG8.3 frontend) — next. ~5 sessions.
 
 ### Operating rules
 - One session = a maximum of 2 tasks; never skip a milestone (the dependencies are real: the M3 tests presuppose the M1 enums).

@@ -38,6 +38,7 @@
   "nav.locations": "置き場",
   "nav.settings": "設定",
   "nav.home": "ホーム",
+  "nav.more": "その他",
   "dashboard.booksInCatalog": "図書の総数",
   "dashboard.booksInCatalogDelta": "タイトル数",
   "dashboard.available": "貸出可能",
