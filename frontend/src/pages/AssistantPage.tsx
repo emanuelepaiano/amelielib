@@ -143,45 +143,6 @@ export function AssistantPage() {
 
   return (
     <div className="flex h-full overflow-hidden rounded-card border border-line bg-card shadow-card">
-      {/* Sidebar: cronologia delle conversazioni (AG6 TAG6.3) */}
-      <aside className="hidden w-60 shrink-0 flex-col border-r border-line sm:flex">
-        <div className="border-b border-line px-3 py-2.5">
-          <h3 className="text-[12.5px] font-semibold text-muted">{t('assistant.history')}</h3>
-        </div>
-        <div className="flex-1 overflow-y-auto p-2">
-          {(conversations.data?.content ?? []).length === 0 ? (
-            <p className="px-1.5 py-2 text-[12.5px] text-muted">{t('assistant.historyEmpty')}</p>
-          ) : (
-            (conversations.data?.content ?? []).map(c => (
-              <div
-                key={c.id}
-                className={cn(
-                  'mb-1 flex items-center gap-1 rounded-lg px-2 py-1.5',
-                  c.id === conversationId ? 'bg-hover' : 'hover:bg-hover'
-                )}
-              >
-                <button
-                  type="button"
-                  onClick={() => c.id && resume(c.id)}
-                  className="min-w-0 flex-1 cursor-pointer text-left"
-                >
-                  <span className="block truncate text-[13px] font-medium">{c.title}</span>
-                  <span className="block text-[11px] text-muted">{fmtDate(c.updatedAt?.slice(0, 10), lang)}</span>
-                </button>
-                <button
-                  type="button"
-                  aria-label={t('assistant.delete')}
-                  onClick={() => setDeleteTarget(c)}
-                  className="shrink-0 cursor-pointer rounded p-1 text-muted hover:bg-danger-soft hover:text-danger"
-                >
-                  <IconTrash size={13} />
-                </button>
-              </div>
-            ))
-          )}
-        </div>
-      </aside>
-
       {/* Colonna chat */}
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
       {/* Header: titolo + nuova conversazione */}
@@ -273,6 +234,45 @@ export function AssistantPage() {
         </div>
       </div>
       </div>
+
+      {/* Sidebar: cronologia delle conversazioni (AG6 TAG6.3) — a destra della chat */}
+      <aside className="hidden w-60 shrink-0 flex-col border-l border-line sm:flex">
+        <div className="border-b border-line px-3 py-2.5">
+          <h3 className="text-[12.5px] font-semibold text-muted">{t('assistant.history')}</h3>
+        </div>
+        <div className="flex-1 overflow-y-auto p-2">
+          {(conversations.data?.content ?? []).length === 0 ? (
+            <p className="px-1.5 py-2 text-[12.5px] text-muted">{t('assistant.historyEmpty')}</p>
+          ) : (
+            (conversations.data?.content ?? []).map(c => (
+              <div
+                key={c.id}
+                className={cn(
+                  'mb-1 flex items-center gap-1 rounded-lg px-2 py-1.5',
+                  c.id === conversationId ? 'bg-hover' : 'hover:bg-hover'
+                )}
+              >
+                <button
+                  type="button"
+                  onClick={() => c.id && resume(c.id)}
+                  className="min-w-0 flex-1 cursor-pointer text-left"
+                >
+                  <span className="block truncate text-[13px] font-medium">{c.title}</span>
+                  <span className="block text-[11px] text-muted">{fmtDate(c.updatedAt?.slice(0, 10), lang)}</span>
+                </button>
+                <button
+                  type="button"
+                  aria-label={t('assistant.delete')}
+                  onClick={() => setDeleteTarget(c)}
+                  className="shrink-0 cursor-pointer rounded p-1 text-muted hover:bg-danger-soft hover:text-danger"
+                >
+                  <IconTrash size={13} />
+                </button>
+              </div>
+            ))
+          )}
+        </div>
+      </aside>
 
       {/* Dialog: conferma eliminazione conversazione (AG6 TAG6.3) */}
       <Dialog open={deleteTarget !== null} onClose={() => setDeleteTarget(null)} danger>
