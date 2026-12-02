@@ -12,6 +12,7 @@ import {
   useAssistantConversationMutations,
   type Conversation
 } from '../hooks/use-assistant-conversations'
+import { Markdown } from '../components/markdown'
 import { Badge } from '../components/ui/badge'
 import { Button } from '../components/ui/button'
 import { Textarea } from '../components/ui/textarea'
@@ -219,7 +220,14 @@ export function AssistantPage() {
                   : 'max-w-[85%] rounded-xl rounded-bl-sm border border-line bg-background px-3.5 py-2 text-[13.5px]'
               }
             >
-              {m.content !== '' && <p className="whitespace-pre-wrap">{m.content}</p>}
+              {m.content !== '' &&
+                (m.role === 'assistant' ? (
+                  // AG7 (TAG7.1): le risposte dell'assistente sono markdown (GFM);
+                  // durante lo streaming il markdown viene ri-renderizzato a ogni token
+                  <Markdown content={m.content} />
+                ) : (
+                  <p className="whitespace-pre-wrap">{m.content}</p>
+                ))}
               {m.actions && m.actions.length > 0 && (
                 <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-line pt-2">
                   <span className="text-[11.5px] text-muted">{t('assistant.actions')}</span>
