@@ -424,6 +424,7 @@
   "assistant.goSettings": "الانتقال إلى الإعدادات",
   "assistant.actions": "العمليات المنفَّذة:",
   "assistant.history": "المحادثات",
+  "assistant.historyToggle": "سجل المحادثات",
   "assistant.historyEmpty": "لا توجد محادثات",
   "assistant.delete": "حذف المحادثة",
   "assistant.deleteTitle": "حذف المحادثة",

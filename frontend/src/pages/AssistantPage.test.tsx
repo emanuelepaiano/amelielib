@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { AssistantPage } from './AssistantPage'
 import { renderWithProviders, page } from '../test/test-utils'
@@ -345,5 +345,152 @@ describe('AssistantPage (AG6 TAG6.3: cronologia conversazioni)', () => {
     await waitFor(() => {
       expect(screen.queryByText('Prestiti in scadenza')).not.toBeInTheDocument()
     })
+  })
+})
+
+describe('AssistantPage (UX5: cronologia mobile + bottone "Nuova conversazione")', () => {
+  const CONV1 = {
+    id: 'conv-1',
+    title: 'Quanti libri ci sono?',
+    createdAt: '2026-12-01T10:00:00',
+    updatedAt: '2026-12-01T10:05:00'
+  }
+  const CONV2 = {
+    id: 'conv-2',
+    title: 'Prestiti in scadenza',
+    createdAt: '2026-12-02T09:00:00',
+    updatedAt: '2026-12-02T09:01:00'
+  }
+
+  /** Mock API conversazioni: lista, dettaglio, delete (stato mutabile) + stream. */
+  function mockConversations() {
+    const items = [CONV1, CONV2]
+    const messages: Record<string, Array<{ role: string; content: string }>> = {
+      'conv-2': [
+        { role: 'user', content: 'Ci sono prestiti in scadenza?' },
+        { role: 'assistant', content: 'Sì, 2 prestiti sono in scadenza.' }
+      ]
+    }
+    const calls: FetchCall[] = []
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      calls.push({ url, init })
+      if (url === '/api/assistant/conversations?page=0&size=50') {
+        return { ok: true, status: 200, json: async () => page(items.length, [...items], 50) } as unknown as Response
+      }
+      const m = url.match(/^\/api\/assistant\/conversations\/([^/]+)$/)
+      if (m) {
+        const id = m[1]
+        if (init?.method === 'DELETE') {
+          const i = items.findIndex(c => c.id === id)
+          if (i >= 0) items.splice(i, 1)
+          return { ok: true, status: 204, json: async () => undefined } as unknown as Response
+        }
+        const c = items.find(x => x.id === id)
+        if (!c) return { ok: false, status: 404, json: async () => ({ message: 'Risorsa non trovata' }) } as unknown as Response
+        return { ok: true, status: 200, json: async () => ({ ...c, messages: messages[id] ?? [] }) } as unknown as Response
+      }
+      if (url === '/api/assistant/chat/stream') {
+        return {
+          ok: true,
+          status: 200,
+          body: sseBody([
+            { event: 'token', data: { text: 'RISPOSTA' } },
+            { event: 'done', data: { conversationId: 'conv-2', actions: [] } }
+          ])
+        } as unknown as Response
+      }
+      return { ok: true, status: 200, json: async () => ({}) } as unknown as Response
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    return { calls }
+  }
+
+  it('TAG5.1: APRE e CHIUDE il pannello cronologia mobile con il toggle', async () => {
+    mockConversations()
+    renderAssistant()
+    await screen.findByText('Prestiti in scadenza')
+
+    const toggle = screen.getByRole('button', { name: 'Cronologia conversazioni' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+
+    fireEvent.click(toggle)
+    const panel = await screen.findByRole('dialog', { name: 'Conversazioni' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    // lista riusata: titolo + data di ogni conversazione
+    expect(within(panel).getByText('Quanti libri ci sono?')).toBeInTheDocument()
+    expect(within(panel).getByText('Prestiti in scadenza')).toBeInTheDocument()
+    expect(within(panel).getByText('01/12/2026')).toBeInTheDocument()
+    expect(within(panel).getByText('02/12/2026')).toBeInTheDocument()
+
+    // chiusura con il bottone Chiudi
+    fireEvent.click(within(panel).getByRole('button', { name: 'Chiudi' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Conversazioni' })).not.toBeInTheDocument())
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('TAG5.1: CHIUDE il pannello cronologia mobile con ESC', async () => {
+    mockConversations()
+    renderAssistant()
+    await screen.findByText('Prestiti in scadenza')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cronologia conversazioni' }))
+    await screen.findByRole('dialog', { name: 'Conversazioni' })
+
+    fireEvent.keyDown(document, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Conversazioni' })).not.toBeInTheDocument())
+  })
+
+  it('TAG5.1: RIPRENDE una conversazione dal pannello mobile e lo chiude', async () => {
+    const { calls } = mockConversations()
+    renderAssistant()
+    await screen.findByText('Prestiti in scadenza')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cronologia conversazioni' }))
+    const panel = await screen.findByRole('dialog', { name: 'Conversazioni' })
+    fireEvent.click(within(panel).getByText('Prestiti in scadenza'))
+
+    // i messaggi vengono caricati e il pannello si chiude
+    expect(await screen.findByText('Sì, 2 prestiti sono in scadenza.')).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Conversazioni' })).not.toBeInTheDocument())
+
+    fireEvent.change(screen.getByLabelText('Scrivi un messaggio…'), { target: { value: 'Grazie' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Invia' }))
+    expect(await screen.findByText('RISPOSTA')).toBeInTheDocument()
+
+    const call = calls.find(c => c.url === '/api/assistant/chat/stream')
+    expect(JSON.parse(call!.init!.body as string)).toEqual({ message: 'Grazie', conversationId: 'conv-2' })
+  })
+
+  it('TAG5.1: ELIMINA una conversazione dal pannello mobile con conferma', async () => {
+    const { calls } = mockConversations()
+    renderAssistant()
+    await screen.findByText('Prestiti in scadenza')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cronologia conversazioni' }))
+    const panel = await screen.findByRole('dialog', { name: 'Conversazioni' })
+    // un tasto cestino per conversazione: il secondo è quello di conv-2
+    fireEvent.click(within(panel).getAllByRole('button', { name: 'Elimina conversazione' })[1])
+
+    // il dialogo di conferma si apre sopra il pannello
+    expect(
+      await screen.findByText("Vuoi eliminare la conversazione «Prestiti in scadenza»? L'operazione non può essere annullata.")
+    ).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Elimina' }))
+
+    await waitFor(() => {
+      expect(calls.some(c => c.init?.method === 'DELETE' && c.url === '/api/assistant/conversations/conv-2')).toBe(true)
+    })
+    await waitFor(() => {
+      expect(screen.queryByText('Prestiti in scadenza')).not.toBeInTheDocument()
+    })
+  })
+
+  it('TAG5.2: RENDER il bottone "Nuova conversazione" con la variante outline', () => {
+    mockConversations()
+    renderAssistant()
+    const btn = screen.getByRole('button', { name: 'Nuova conversazione' })
+    expect(btn).toHaveClass('border')
+    expect(btn).toHaveClass('border-line-strong')
   })
 })

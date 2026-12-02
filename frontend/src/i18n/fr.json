@@ -424,6 +424,7 @@
   "assistant.goSettings": "Aller aux paramètres",
   "assistant.actions": "Opérations effectuées :",
   "assistant.history": "Conversations",
+  "assistant.historyToggle": "Historique des conversations",
   "assistant.historyEmpty": "Aucune conversation",
   "assistant.delete": "Supprimer la conversation",
   "assistant.deleteTitle": "Supprimer la conversation",

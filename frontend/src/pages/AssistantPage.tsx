@@ -17,7 +17,7 @@ import { Badge } from '../components/ui/badge'
 import { Button } from '../components/ui/button'
 import { Textarea } from '../components/ui/textarea'
 import { Dialog, DialogBody, DialogFoot, DialogHead } from '../components/ui/dialog'
-import { IconChat, IconTrash } from '../components/icons'
+import { IconChat, IconClock, IconTrash, IconX } from '../components/icons'
 
 /** Messaggio della conversazione: `actions` = nomi dei tool eseguiti dall'assistente. */
 interface ChatMsg {
@@ -50,6 +50,8 @@ export function AssistantPage() {
   const [conversationId, setConversationId] = useState<string | null>(null)
   const [notConfigured, setNotConfigured] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<Conversation | null>(null)
+  // UX5 (TAG5.1): pannello cronologia mobile (slide-over dal lato destro, < 721px)
+  const [historyOpen, setHistoryOpen] = useState(false)
   const nextId = useRef(1)
   const bottomRef = useRef<HTMLDivElement>(null)
 
@@ -76,6 +78,16 @@ export function AssistantPage() {
       nextId.current = msgs.length + 1
     }
   }, [conversationId, detail.data])
+
+  // UX5 (TAG5.1): ESC chiude il pannello cronologia mobile (come il Dialog)
+  useEffect(() => {
+    if (!historyOpen) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setHistoryOpen(false)
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [historyOpen])
 
   function send() {
     const text = input.trim()
@@ -122,6 +134,48 @@ export function AssistantPage() {
     setNotConfigured(false)
   }
 
+  /**
+   * AG6 (TAG6.3) + UX5 (TAG5.1): elenco conversazioni condiviso tra la
+   * sidebar desktop e il pannello slide-over mobile (titolo + data, resume,
+   * delete con conferma). Il resume chiude anche il pannello mobile.
+   */
+  function historyList() {
+    const items = conversations.data?.content ?? []
+    return items.length === 0 ? (
+      <p className="px-1.5 py-2 text-[12.5px] text-muted">{t('assistant.historyEmpty')}</p>
+    ) : (
+      items.map(c => (
+        <div
+          key={c.id}
+          className={cn(
+            'mb-1 flex items-center gap-1 rounded-lg px-2 py-1.5',
+            c.id === conversationId ? 'bg-hover' : 'hover:bg-hover'
+          )}
+        >
+          <button
+            type="button"
+            onClick={() => {
+              if (c.id) resume(c.id)
+              setHistoryOpen(false)
+            }}
+            className="min-w-0 flex-1 cursor-pointer text-left"
+          >
+            <span className="block truncate text-[13px] font-medium">{c.title}</span>
+            <span className="block text-[11px] text-muted">{fmtDate(c.updatedAt?.slice(0, 10), lang)}</span>
+          </button>
+          <button
+            type="button"
+            aria-label={t('assistant.delete')}
+            onClick={() => setDeleteTarget(c)}
+            className="shrink-0 cursor-pointer rounded p-1 text-muted hover:bg-danger-soft hover:text-danger"
+          >
+            <IconTrash size={13} />
+          </button>
+        </div>
+      ))
+    )
+  }
+
   // AG6 (TAG6.3): riprende una conversazione dalla cronologia
   function resume(id: string) {
     if (busy || id === conversationId) return
@@ -145,15 +199,27 @@ export function AssistantPage() {
     <div className="flex h-full overflow-hidden rounded-card border border-line bg-card shadow-card">
       {/* Colonna chat */}
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-      {/* Header: titolo + nuova conversazione */}
+      {/* Header: titolo + nuova conversazione (+ toggle cronologia mobile, UX5) */}
       <div className="flex items-center justify-between border-b border-line px-4 py-2.5">
         <div className="flex items-center gap-2">
           <IconChat className="text-primary" />
           <h2 className="text-[13.5px] font-semibold">{t('assistant.title')}</h2>
         </div>
-        <Button variant="ghost" size="sm" disabled={busy} onClick={newChat}>
-          {t('assistant.newChat')}
-        </Button>
+        <div className="flex items-center gap-1.5">
+          {/* UX5 (TAG5.1): toggle cronologia, solo mobile (< 721px) */}
+          <button
+            aria-label={t('assistant.historyToggle')}
+            aria-expanded={historyOpen}
+            className="inline-flex cursor-pointer items-center justify-center rounded-lg p-1.5 text-muted hover:bg-hover hover:text-fg mob:hidden"
+            onClick={() => setHistoryOpen(o => !o)}
+          >
+            <IconClock size={16} />
+          </button>
+          {/* UX5 (TAG5.2): da ghost a outline (aspetto da bottone) */}
+          <Button variant="outline" size="sm" disabled={busy} onClick={newChat}>
+            {t('assistant.newChat')}
+          </Button>
+        </div>
       </div>
 
       {/* Messaggi */}
@@ -240,39 +306,31 @@ export function AssistantPage() {
         <div className="border-b border-line px-3 py-2.5">
           <h3 className="text-[12.5px] font-semibold text-muted">{t('assistant.history')}</h3>
         </div>
-        <div className="flex-1 overflow-y-auto p-2">
-          {(conversations.data?.content ?? []).length === 0 ? (
-            <p className="px-1.5 py-2 text-[12.5px] text-muted">{t('assistant.historyEmpty')}</p>
-          ) : (
-            (conversations.data?.content ?? []).map(c => (
-              <div
-                key={c.id}
-                className={cn(
-                  'mb-1 flex items-center gap-1 rounded-lg px-2 py-1.5',
-                  c.id === conversationId ? 'bg-hover' : 'hover:bg-hover'
-                )}
-              >
-                <button
-                  type="button"
-                  onClick={() => c.id && resume(c.id)}
-                  className="min-w-0 flex-1 cursor-pointer text-left"
-                >
-                  <span className="block truncate text-[13px] font-medium">{c.title}</span>
-                  <span className="block text-[11px] text-muted">{fmtDate(c.updatedAt?.slice(0, 10), lang)}</span>
-                </button>
-                <button
-                  type="button"
-                  aria-label={t('assistant.delete')}
-                  onClick={() => setDeleteTarget(c)}
-                  className="shrink-0 cursor-pointer rounded p-1 text-muted hover:bg-danger-soft hover:text-danger"
-                >
-                  <IconTrash size={13} />
-                </button>
-              </div>
-            ))
-          )}
-        </div>
+        <div className="flex-1 overflow-y-auto p-2">{historyList()}</div>
       </aside>
+
+      {/* UX5 (TAG5.1): pannello cronologia mobile — slide-over dal lato destro (< 721px) */}
+      {historyOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={t('assistant.history')}
+          className="fixed inset-0 z-40 bg-[rgb(15_23_42/.45)] mob:hidden"
+          onMouseDown={e => {
+            if (e.target === e.currentTarget) setHistoryOpen(false)
+          }}
+        >
+          <div className="absolute right-0 top-0 flex h-full w-72 flex-col border-l border-line bg-card shadow-modal-lg">
+            <div className="flex items-center justify-between border-b border-line px-3 py-2.5">
+              <h3 className="text-[12.5px] font-semibold text-muted">{t('assistant.history')}</h3>
+              <Button variant="ghost" size="sm" aria-label={t('common.close')} onClick={() => setHistoryOpen(false)}>
+                <IconX size={14} />
+              </Button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-2">{historyList()}</div>
+          </div>
+        </div>
+      )}
 
       {/* Dialog: conferma eliminazione conversazione (AG6 TAG6.3) */}
       <Dialog open={deleteTarget !== null} onClose={() => setDeleteTarget(null)} danger>

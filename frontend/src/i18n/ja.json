@@ -424,6 +424,7 @@
   "assistant.goSettings": "設定へ",
   "assistant.actions": "実行した操作：",
   "assistant.history": "会話",
+  "assistant.historyToggle": "会話履歴",
   "assistant.historyEmpty": "会話はありません",
   "assistant.delete": "会話を削除",
   "assistant.deleteTitle": "会話を削除",

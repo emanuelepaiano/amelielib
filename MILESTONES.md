@@ -1139,14 +1139,14 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 
 **Goal**: rendere accessibile la cronologia conversazioni in mobile (dove l'`<aside>` è nascosto, `< 721px`) e dare al bottone "Nuova conversazione" un aspetto da bottone, non da testo.
 
-- [ ] **TAG5.1**: icona toggle (es. orologio/cronologia) **solo in mobile** (`mob`, `< 721px`) accanto a "Nuova conversazione" nell'header della chat — apre/chiude la cronologia come pannello slide-over dal lato destro, riutilizzando l'elenco esistente (titolo + data, resume, delete con conferma); la sidebar desktop `mob:flex` resta invariata
-- [ ] **TAG5.2**: bottone "Nuova conversazione" da `variant="ghost"` a una variante più "da bottone" (`outline` o default) — stessa etichetta e comportamento
-- [ ] **TAG5.3**: test frontend (toggle apre/chiude il pannello in mobile, pannello con elenco conversazioni, bottone con la nuova variante)
+- [x] **TAG5.1**: icona toggle (es. orologio/cronologia) **solo in mobile** (`mob`, `< 721px`) accanto a "Nuova conversazione" nell'header della chat — apre/chiude la cronologia come pannello slide-over dal lato destro, riutilizzando l'elenco esistente (titolo + data, resume, delete con conferma); la sidebar desktop `mob:flex` resta invariata — **S102**
+- [x] **TAG5.2**: bottone "Nuova conversazione" da `variant="ghost"` a una variante più "da bottone" (`outline` o default) — stessa etichetta e comportamento — **S102**
+- [x] **TAG5.3**: test frontend (toggle apre/chiude il pannello in mobile, pannello con elenco conversazioni, bottone con la nuova variante) — **S102**
 
 **Acceptance criteria**
-- [ ] Sotto 721px: l'icona accanto a "Nuova conversazione" apre/chiude il pannello cronologia; resume e delete funzionano dal pannello
-- [ ] Sopra 721px: nessuna icona, sidebar a destra invariata
-- [ ] `npm test` green + `tsc && vite build` green
+- [x] Sotto 721px: l'icona accanto a "Nuova conversazione" apre/chiude il pannello cronologia; resume e delete funzionano dal pannello
+- [x] Sopra 721px: nessuna icona, sidebar a destra invariata
+- [x] `npm test` green + `tsc && vite build` green
 
 **Dependencies**: UX4/UX4b. **Estimate**: 1 session.
 

@@ -424,6 +424,7 @@
   "assistant.goSettings": "Перейти к настройкам",
   "assistant.actions": "Выполненные операции:",
   "assistant.history": "Диалоги",
+  "assistant.historyToggle": "История диалогов",
   "assistant.historyEmpty": "Нет диалогов",
   "assistant.delete": "Удалить диалог",
   "assistant.deleteTitle": "Удалить диалог",

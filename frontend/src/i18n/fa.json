@@ -424,6 +424,7 @@
   "assistant.goSettings": "رفتن به تنظیمات",
   "assistant.actions": "عملیات‌های انجام‌شده:",
   "assistant.history": "گفتگوها",
+  "assistant.historyToggle": "تاریخچه گفتگوها",
   "assistant.historyEmpty": "گفتگویی وجود ندارد",
   "assistant.delete": "حذف گفتگو",
   "assistant.deleteTitle": "حذف گفتگو",

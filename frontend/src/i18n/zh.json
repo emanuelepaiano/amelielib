@@ -424,6 +424,7 @@
   "assistant.goSettings": "前往设置",
   "assistant.actions": "已执行操作：",
   "assistant.history": "对话",
+  "assistant.historyToggle": "对话历史",
   "assistant.historyEmpty": "暂无对话",
   "assistant.delete": "删除对话",
   "assistant.deleteTitle": "删除对话",
