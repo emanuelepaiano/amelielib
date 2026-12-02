@@ -181,14 +181,24 @@ execute, and the input is disabled while the stream is open; a missing
 provider (503 before the stream) shows the "not configured" banner, a
 mid-stream failure (502/504 `error` event) an error toast.
 
+**Email tool (AG5)**: the assistant can also send free-form notification
+emails through the `send_email` tool (arguments `to`, `subject` max 200
+chars, `body` max 4000 chars), reusing the NS1 `MailService` (SMTP
+configuration from the advanced settings). The tool is **exposed and
+executed only for the ADMIN role**: for other roles it is not even listed
+in the `tools` spec, and a direct call is rejected with a tool error.
+Mail failures (service not configured → 503, SMTP transport error → 502)
+come back to the model as tool error text, so the assistant can report the
+failure to the user instead of crashing.
+
 **PII**: with a cloud provider the book/member data leaves the machine.
 Default = no provider (disabled). The API key is server-side only and masked
 in `GET /api/admin/advanced` (never exposed to the SPA).
 
 | Method | Path | Notes |
 |---|---|---|
-| POST | `/api/assistant/chat` | all authenticated roles (the role guard applies to the tools the model can call). Body `message` (required) + `conversationId` (optional, to continue a conversation). Response `reply` (the assistant's answer), `actions` (list of executed tool calls, for transparency), `conversationId` (echoed / new). **503** no provider configured; **502** provider error; **504** LLM call timeout (60 s) |
-| POST | `/api/assistant/chat/stream` | ST1 (all authenticated roles): streaming version of the assistant — same body (`message` + optional `conversationId`), response `text/event-stream` (SSE). Events: `token` `{"text":"…"}` (reply chunks, in order), `action` `{"tool":"…"}` (one per executed tool call, before the reply that uses its result), `done` `{"conversationId":"…","actions":[…]}` (final, closes the stream), `error` `{"status":502|504,"message":"…"}` (mid-stream failure, closes the stream). Failures **before** the stream starts (no provider configured) return the usual JSON error (**503**) instead of an SSE event. The blocking `POST /api/assistant/chat` is unchanged |
+| POST | `/api/assistant/chat` | all authenticated roles (the role guard applies to the tools the model can call — the `send_email` tool, AG5, is available only to ADMIN). Body `message` (required) + `conversationId` (optional, to continue a conversation). Response `reply` (the assistant's answer), `actions` (list of executed tool calls, for transparency), `conversationId` (echoed / new). **503** no provider configured; **502** provider error; **504** LLM call timeout (60 s) |
+| POST | `/api/assistant/chat/stream` | ST1 (all authenticated roles; the `send_email` tool, AG5, is available only to ADMIN): streaming version of the assistant — same body (`message` + optional `conversationId`), response `text/event-stream` (SSE). Events: `token` `{"text":"…"}` (reply chunks, in order), `action` `{"tool":"…"}` (one per executed tool call, before the reply that uses its result), `done` `{"conversationId":"…","actions":[…]}` (final, closes the stream), `error` `{"status":502|504,"message":"…"}` (mid-stream failure, closes the stream). Failures **before** the stream starts (no provider configured) return the usual JSON error (**503**) instead of an SSE event. The blocking `POST /api/assistant/chat` is unchanged |
 
 ### Authentication (FE9)
 
