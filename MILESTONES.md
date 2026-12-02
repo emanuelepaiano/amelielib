@@ -1110,14 +1110,14 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 
 **Goal**: assistant replies render markdown — GFM tables, code blocks, lists, bold — ChatGPT-style; emojis display naturally.
 
-- [ ] **TAG7.1**: `react-markdown` + `remark-gfm` (frontend only, Assistant page); ChatGPT-style table styling (borders, striped rows, header background), code blocks monospace on a subtle background; raw HTML not rendered — **S97**
-- [ ] **TAG7.2**: system prompt — instruct the model to use markdown tables for tabular data; streaming: markdown re-renders incrementally per token — **S97**
-- [ ] **TAG7.3**: frontend tests (table rendering, code block, plain text unchanged, no raw HTML) — **S97**
+- [x] **TAG7.1**: `react-markdown` + `remark-gfm` (frontend only, Assistant page); ChatGPT-style table styling (borders, striped rows, header background), code blocks monospace on a subtle background; raw HTML not rendered — **S97**
+- [x] **TAG7.2**: system prompt — instruct the model to use markdown tables for tabular data; streaming: markdown re-renders incrementally per token — **S97**
+- [x] **TAG7.3**: frontend tests (table rendering, code block, plain text unchanged, no raw HTML) — **S97**
 
 **Acceptance criteria**
-- [ ] A reply containing a markdown table renders as a styled table (borders/stripes), code blocks are monospace, emojis display
-- [ ] No XSS: raw HTML in the reply is not rendered
-- [ ] `npm test` green + `tsc && vite build` green
+- [x] A reply containing a markdown table renders as a styled table (borders/stripes), code blocks are monospace, emojis display
+- [x] No XSS: raw HTML in the reply is not rendered
+- [x] `npm test` green + `tsc && vite build` green
 
 **Dependencies**: ST2. **Estimate**: 1 session.
 

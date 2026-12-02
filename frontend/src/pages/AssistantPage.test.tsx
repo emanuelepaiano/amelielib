@@ -184,6 +184,61 @@ describe('AssistantPage (AG3 + ST2: assistente AI in streaming)', () => {
   })
 })
 
+describe('AssistantPage (AG7: rendering markdown delle risposte)', () => {
+  function sendAndAwait(reply: string) {
+    mockFetch(() => ({
+      status: 200,
+      stream: sseBody([
+        { event: 'token', data: { text: reply } },
+        { event: 'done', data: { conversationId: 'conv-md', actions: [] } }
+      ])
+    }))
+    renderAssistant()
+    fireEvent.change(screen.getByLabelText('Scrivi un messaggio…'), { target: { value: 'Domanda' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Invia' }))
+  }
+
+  it('RENDER una tabella markdown come tabella con header e celle', async () => {
+    sendAndAwait('| Titolo | Autore |\n|---|---|\n| Dune | Frank Herbert |')
+
+    const table = await screen.findByRole('table')
+    expect(table).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'Titolo' })).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'Autore' })).toBeInTheDocument()
+    expect(screen.getByRole('cell', { name: 'Dune' })).toBeInTheDocument()
+    expect(screen.getByRole('cell', { name: 'Frank Herbert' })).toBeInTheDocument()
+  })
+
+  it('RENDER un blocco di codice in monospace dentro un <pre>', async () => {
+    sendAndAwait('Ecco il comando:\n\n```bash\nmvn test\n```')
+
+    const code = await screen.findByText('mvn test')
+    expect(code.closest('pre')).not.toBeNull()
+    expect(code).toHaveClass('font-mono')
+  })
+
+  it('RENDER il testo semplice invariato (senza markdown)', async () => {
+    sendAndAwait('Ci sono 3 libri disponibili.')
+
+    expect(await screen.findByText('Ci sono 3 libri disponibili.')).toBeInTheDocument()
+  })
+
+  it('RENDER gli emoji come testo (senza immagini)', async () => {
+    sendAndAwait('✅ Fatto! 📚')
+
+    expect(await screen.findByText('✅ Fatto! 📚')).toBeInTheDocument()
+  })
+
+  it('NON RENDER l\'HTML grezzo nelle risposte (nessun XSS)', async () => {
+    sendAndAwait("Ciao <b>mondo</b> <script>alert('x')</script>")
+
+    // l'HTML appare come testo letterale, non come elementi
+    expect(await screen.findByText(/<b>mondo<\/b>/)).toBeInTheDocument()
+    expect(document.querySelector('b')).toBeNull()
+    expect(document.querySelector('script')).toBeNull()
+  })
+})
+
 describe('AssistantPage (AG6 TAG6.3: cronologia conversazioni)', () => {
   const CONV1 = {
     id: 'conv-1',

@@ -56,7 +56,11 @@ public class AssistantService {
             + "Aiuti gli utenti a cercare libri, iscritti e prestiti e a gestire la libreria "
             + "usando gli strumenti a tua disposizione. "
             + "Rispondi in modo conciso e in italiano. "
-            + "Quando esegui un'azione, descrivi brevemente cosa hai fatto.";
+            + "Quando esegui un'azione, descrivi brevemente cosa hai fatto. "
+            // AG7 (TAG7.2): la SPA renderizza le risposte come markdown (GFM)
+            + "Formatta la risposta in markdown: usa tabelle GFM per i dati tabellari, "
+            + "elenchi puntati per le enumerazioni, il grassetto per i punti chiave e i "
+            + "blocchi di codice per i nomi di campi o comandi.";
 
     private final LlmProvider provider;
     private final LibraryToolRegistry toolRegistry;
