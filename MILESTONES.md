@@ -1180,6 +1180,7 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 | AG5 Agent email tool | — | 1 session | `send_email` tool (ADMIN only) reusing `MailService`; free-form subject/body composed by the LLM |
 | AG6 Persistent chat history | — | 2 sessions | conversations persisted (JPA `AssistantConversation`) + list/resume/delete in the SPA |
 | AG7 Markdown rendering (assistant) | — | 1 session | ChatGPT-style tables/code/emojis rendered in the Assistant page |
+| v2.4.0 release | — | 0.5-1 session | pom/Dockerfile/compose aligned + tag `v2.4.0` on `develop` ✅ (S98) |
 
 **Total: 6-9 sessions (M0–M5, closed) + 5 sessions for the Frontend phase (S13–S17, completed) + ~8-9 sessions for the v1.1 phase (FE6–FE10, planned in S18) → closure with the `v1.1.0` tag.**
 
@@ -1207,7 +1208,7 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 
 **v2.3 phase "Notifications & Streaming" (planned in S82): COMPLETED (S92)** — NS1 SMTP settings + mail service **CLOSED (S83–S84)**, NS2 email templates + send/preview **CLOSED (S85–S86)**, NS3 notifications page in the SPA **CLOSED (S87–S88, merged into `develop` in S89)**, ST1 assistant streaming (backend SSE) **CLOSED (S89–S90, branch `features/implementazione_st1` merged into `develop`)**, ST2 assistant streaming (frontend typewriter) **CLOSED (S91, branch `features/implementazione_st2` merged into `develop`)** → **release `v2.3.0` (S92: pom `2.3.0`, Dockerfile/compose aligned, docs aligned, tag `v2.3.0` on `develop`)**.
 
-**v2.4 phase "Assistant v2" (planned in S93): IN PROGRESS** — AG5 agent email tool **CLOSED (S94, branch `features/implementazione_ag5`)** (the assistant composes and sends free-form notification emails on request, `send_email` tool ADMIN only, reuses `MailService`), AG6 persistent chat history **TAG6.1+TAG6.2 CLOSED (S95, branch `features/implementazione_ag6`)** (JPA `AssistantConversation` — messages as JSON TEXT, `AssistantConversationRepository`, `AssistantService` DB-persisted history with last-40 LLM window, 4 conversation endpoints, TAG6.3 frontend pending), AG7 markdown rendering in the assistant (ChatGPT-style tables, code blocks, emojis) — not started. ~4 sessions.
+**v2.4 phase "Assistant v2" (planned in S93): COMPLETED (S98)** — AG5 agent email tool **CLOSED (S94, branch `features/implementazione_ag5`)** (the assistant composes and sends free-form notification emails on request, `send_email` tool ADMIN only, reuses `MailService`), AG6 persistent chat history **CLOSED (S95–S96, branch `features/implementazione_ag6`)** (JPA `AssistantConversation` — messages as JSON TEXT, `AssistantConversationRepository`, `AssistantService` DB-persisted history with last-40 LLM window, 4 conversation endpoints, TAG6.3 SPA history sidebar with resume/delete), AG7 markdown rendering in the assistant **CLOSED (S97, branch `features/implementazione_ag7`)** (ChatGPT-style tables, code blocks, emojis; `react-markdown` + `remark-gfm`) → **release `v2.4.0` (S98: pom `2.4.0`, Dockerfile/compose aligned, docs aligned, tag `v2.4.0` on `develop`)**. ~4 sessions.
 
 ### Operating rules
 - One session = a maximum of 2 tasks; never skip a milestone (the dependencies are real: the M3 tests presuppose the M1 enums).
