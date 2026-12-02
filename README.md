@@ -554,4 +554,4 @@ docker compose up --build -d
 
 ## Roadmap / status
 
-See `MILESTONES.md` (roadmap M0–M5, Frontend phase, v1.1, v2.0 and v2.1 phases closed; **v2.2 phase "Agent-ready" (AG1–AG4) planned in S71, not started**) and `PROGRESS.md` (session log, defects, status).
+See `MILESTONES.md` (roadmap M0–M5, Frontend phase, v1.1, v2.0, v2.1, v2.2 and v2.3 phases closed — release `v2.3.0`; **v2.4 phase "Assistant v2" (AG5 agent email tool, AG6 persistent chat history, AG7 markdown rendering) planned in S93, not started**) and `PROGRESS.md` (session log, defects, status).

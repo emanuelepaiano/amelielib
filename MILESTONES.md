@@ -1061,6 +1061,70 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 
 ---
 
+## v2.4 phase "Assistant v2" (planned in S93, 2026-12-02)
+
+**Phase goal**: three capability areas on top of the v2.3 base, all around the in-app assistant:
+1. **Agent email tool** — when asked, the assistant can compose and send a free-form notification email (recipient, subject and body written by the LLM), reusing the NS1 `MailService`.
+2. **Persistent chat history** — assistant conversations are persisted (they survive restarts), listed and resumable from the SPA, and deletable from the frontend.
+3. **Markdown rendering** — assistant replies are rendered as markdown (ChatGPT-style tables, code blocks, lists, bold; emojis display naturally).
+
+**Design decisions (S93)**:
+- **AG5 — role guard**: sending emails is an administrative operation (NS2 decision) → the `send_email` tool is **ADMIN only**. The controller passes the caller's `AuthenticatedUser` (from `AuthFilter.CURRENT_USER_ATTR`) to `AssistantService`; the tool registry exposes `send_email` only to ADMIN (for the other roles the tool is not in the spec and execution is rejected).
+- **AG5 — free-form writing**: the LLM composes `subject` (max 200) and `body` (max 4000, plain text); `to` is a validated email address. Errors (503 not configured / 502 transport) are mapped to tool error text so the model can report the failure to the user.
+- **AG6 — storage**: JPA entity `AssistantConversation` (id UUID, `userId`, `title`, `createdAt`, `updatedAt`, `messages` as a JSON TEXT column) — multi-DB compatible (H2/SQLite/PostgreSQL/MySQL). The DB keeps the full history; the LLM window still sends only the last 40 messages (AG3 limit). Title = first user message truncated (no extra LLM call).
+- **AG6 — ownership**: every conversation belongs to the user who created it; list/get/delete are scoped to the caller (404 for unknown or foreign conversations).
+- **AG7 — rendering scope**: markdown rendering applies to the Assistant page only (not the whole SPA). `react-markdown` + `remark-gfm` (GFM tables, strikethrough, task lists); raw HTML is not rendered (safe by default). Tables styled ChatGPT-like (borders, striped rows, header background); code blocks monospace on a subtle background.
+- **AG7 — system prompt**: the assistant is instructed to use markdown tables when presenting tabular data.
+
+### AG5 — Agent email tool (the assistant sends emails on request)
+
+**Goal**: an ADMIN user can ask the assistant to send a notification email with free-form content ("send a reminder to Marco about the overdue books") and the email is actually sent.
+
+- [ ] **TAG5.1**: `send_email` tool in `LibraryToolRegistry` — args `to` (valid email, required), `subject` (required, max 200), `body` (required, free-form, max 4000); reuses `MailService.send`; 503/502 mapped to tool error text — **S94**
+- [ ] **TAG5.2**: role guard — the caller's `AuthenticatedUser` is passed from `AssistantController` to `AssistantService` (blocking + streaming); `send_email` is exposed/executed only for ADMIN — **S94**
+- [ ] **TAG5.3**: tests — GreenMail fake SMTP (send OK, not configured → tool error, transport failure → tool error, non-ADMIN blocked), springdoc/README/AGENTS aligned — **S94**
+
+**Acceptance criteria**
+- [ ] An ADMIN user asks the assistant to send an email → the email is actually sent (verified against the fake SMTP server), the reply confirms it and the `send_email` action badge is shown
+- [ ] A non-ADMIN user cannot trigger an email send via the assistant
+- [ ] `mvn verify` green (JaCoCo gate OK)
+
+**Dependencies**: NS1 (`MailService`). **Estimate**: 1 session.
+
+### AG6 — Persistent chat history (deletable from the frontend)
+
+**Goal**: assistant conversations survive app restarts; the SPA lists them, resumes them and deletes them.
+
+- [ ] **TAG6.1**: JPA entity `AssistantConversation` + repository; `AssistantService` persists history per turn (replaces the in-memory map; LLM window = last 40 messages, the DB keeps the full history) — **S95**
+- [ ] **TAG6.2**: endpoints — `GET /api/assistant/conversations` (own only, paginated, `updatedAt` desc), `GET /api/assistant/conversations/{id}` (messages), `DELETE /api/assistant/conversations/{id}` (own only; 404 unknown/foreign), `POST /api/assistant/conversations` (create, optional title; auto-created on first message) + springdoc — **S95**
+- [ ] **TAG6.3**: frontend — history sidebar in the Assistant page (title + date), click to resume (loads messages, sets `conversationId`), delete button with confirmation, "Nuova conversazione" resets; i18n ×10; tests — **S96**
+
+**Acceptance criteria**
+- [ ] A conversation survives an app restart and can be resumed from the list
+- [ ] A user sees only their own conversations; delete removes them (204) and they disappear from the list
+- [ ] `mvn verify` green + `npm test` green + `tsc && vite build` green
+
+**Dependencies**: AG3/ST1/ST2. **Estimate**: 2 sessions (backend, frontend).
+
+### AG7 — Markdown rendering in the assistant (ChatGPT-style tables)
+
+**Goal**: assistant replies render markdown — GFM tables, code blocks, lists, bold — ChatGPT-style; emojis display naturally.
+
+- [ ] **TAG7.1**: `react-markdown` + `remark-gfm` (frontend only, Assistant page); ChatGPT-style table styling (borders, striped rows, header background), code blocks monospace on a subtle background; raw HTML not rendered — **S97**
+- [ ] **TAG7.2**: system prompt — instruct the model to use markdown tables for tabular data; streaming: markdown re-renders incrementally per token — **S97**
+- [ ] **TAG7.3**: frontend tests (table rendering, code block, plain text unchanged, no raw HTML) — **S97**
+
+**Acceptance criteria**
+- [ ] A reply containing a markdown table renders as a styled table (borders/stripes), code blocks are monospace, emojis display
+- [ ] No XSS: raw HTML in the reply is not rendered
+- [ ] `npm test` green + `tsc && vite build` green
+
+**Dependencies**: ST2. **Estimate**: 1 session.
+
+**Total: ~4 sessions (AG5: 1, AG6: 2, AG7: 1).**
+
+---
+
 ## Operational plan
 
 | Milestone | Defects resolved | Estimate | Gate (DoD) |
@@ -1113,6 +1177,9 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 | ST1 Assistant streaming (backend) | — | 1-2 sessions | `POST /api/assistant/chat/stream` SSE (token/action/done/error) |
 | ST2 Assistant streaming (frontend) | — | 1 session | typewriter UI in the Assistant page |
 | v2.3.0 release | — | 0.5-1 session | pom/Dockerfile/compose aligned + tag `v2.3.0` on `develop` ✅ (S92) |
+| AG5 Agent email tool | — | 1 session | `send_email` tool (ADMIN only) reusing `MailService`; free-form subject/body composed by the LLM |
+| AG6 Persistent chat history | — | 2 sessions | conversations persisted (JPA `AssistantConversation`) + list/resume/delete in the SPA |
+| AG7 Markdown rendering (assistant) | — | 1 session | ChatGPT-style tables/code/emojis rendered in the Assistant page |
 
 **Total: 6-9 sessions (M0–M5, closed) + 5 sessions for the Frontend phase (S13–S17, completed) + ~8-9 sessions for the v1.1 phase (FE6–FE10, planned in S18) → closure with the `v1.1.0` tag.**
 
@@ -1139,6 +1206,8 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 **v2.2 phase "Agent-ready" (planned in S71): COMPLETED (S80)** — AG1 MCP server core **CLOSED (S72–S73, merged into `develop` in S74 — commit `d016b15`)** (MCP Java SDK, Streamable HTTP `POST /mcp`, flag `amelilib.agent.enabled` default off), AG2 agent toggle in Settings → Advanced (ADMIN, i18n ×10, runtime enable/disable, priority **env > file > property** — S74), AG3 in-app chat assistant **CLOSED (S76–S77)** (`LlmProvider` OpenAI-compatible — local or cloud provider, `POST /api/assistant/chat`, TAG3.3 tests + docs), AG4 CLI (optional) **CLOSED (S78–S79)**: picocli `amelilib` CLI (second fat jar `amelilib-2.1.0-cli.jar` in the same module, via maven-assembly-plugin), commands mirroring the REST endpoints (`books`/`members`/`loans`/`locations` + `login`/`whoami`), token from `--token`/`AMELIB_TOKEN`/`~/.amelilib/config.json`, JSON output + optional `--table`; TAG4.1+TAG4.2 (S78) + TAG4.3 packaging + README (S79); verified against a running instance (login + full checkout→return cycle). **Phase closed in S80**: all acceptance criteria verified, `develop` green (381 backend tests, `mvn verify` + JaCoCo gate OK), docs aligned (AGENTS.md/PROGRESS.md); release `v2.2.0` (S81: pom `2.2.0`, Dockerfile/compose aligned, tag `v2.2.0` on `develop`).
 
 **v2.3 phase "Notifications & Streaming" (planned in S82): COMPLETED (S92)** — NS1 SMTP settings + mail service **CLOSED (S83–S84)**, NS2 email templates + send/preview **CLOSED (S85–S86)**, NS3 notifications page in the SPA **CLOSED (S87–S88, merged into `develop` in S89)**, ST1 assistant streaming (backend SSE) **CLOSED (S89–S90, branch `features/implementazione_st1` merged into `develop`)**, ST2 assistant streaming (frontend typewriter) **CLOSED (S91, branch `features/implementazione_st2` merged into `develop`)** → **release `v2.3.0` (S92: pom `2.3.0`, Dockerfile/compose aligned, docs aligned, tag `v2.3.0` on `develop`)**.
+
+**v2.4 phase "Assistant v2" (planned in S93): NOT STARTED** — AG5 agent email tool (the assistant composes and sends free-form notification emails on request, `send_email` tool ADMIN only, reuses `MailService`), AG6 persistent chat history (JPA `AssistantConversation`, list/resume/delete from the SPA), AG7 markdown rendering in the assistant (ChatGPT-style tables, code blocks, emojis). ~4 sessions.
 
 ### Operating rules
 - One session = a maximum of 2 tasks; never skip a milestone (the dependencies are real: the M3 tests presuppose the M1 enums).
