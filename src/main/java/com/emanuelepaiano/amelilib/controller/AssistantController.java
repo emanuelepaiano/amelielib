@@ -5,9 +5,11 @@ import com.emanuelepaiano.amelielib.agent.AssistantStreamListener;
 import com.emanuelepaiano.amelielib.config.AuthFilter;
 import com.emanuelepaiano.amelielib.dto.AssistantRequest;
 import com.emanuelepaiano.amelielib.dto.AssistantResponse;
+import com.emanuelepaiano.amelielib.dto.AttachmentResponse;
 import com.emanuelepaiano.amelielib.dto.ConversationCreateRequest;
 import com.emanuelepaiano.amelielib.dto.ConversationDetailResponse;
 import com.emanuelepaiano.amelielib.dto.ConversationResponse;
+import com.emanuelepaiano.amelielib.service.AssistantAttachmentService;
 import com.emanuelepaiano.amelielib.service.AuthService.AuthenticatedUser;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.swagger.v3.oas.annotations.Operation;
@@ -26,6 +28,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.util.List;
@@ -44,6 +47,9 @@ import java.util.Map;
  * e appartiene all'utente chiamante — {@code conversationId} sconosciuto o di
  * un altro utente → 404; {@code GET/POST/DELETE /conversations} gestisce le
  * conversazioni del chiamante.
+ * AG8 (TAG8.1): allegati per conversazione (immagini/documenti da analizzare) —
+ * {@code POST/GET/DELETE /conversations/{id}/attachments}; la delete della
+ * conversazione elimina anche i file e le riga degli allegati (cascata).
  */
 @RestController
 @RequestMapping("/api/assistant")
@@ -54,10 +60,14 @@ public class AssistantController {
     private static final long STREAM_TIMEOUT_MS = 120_000L;
 
     private final AssistantService assistantService;
+    private final AssistantAttachmentService attachmentService;
     private final ObjectMapper objectMapper;
 
-    public AssistantController(AssistantService assistantService, ObjectMapper objectMapper) {
+    public AssistantController(AssistantService assistantService,
+                              AssistantAttachmentService attachmentService,
+                              ObjectMapper objectMapper) {
         this.assistantService = assistantService;
+        this.attachmentService = attachmentService;
         this.objectMapper = objectMapper;
     }
 
@@ -156,11 +166,50 @@ public class AssistantController {
     @DeleteMapping("/conversations/{id}")
     @Operation(summary = "Elimina una conversazione dell'assistente (AG6)",
             description = "Elimina la conversazione del chiamante (204). "
+                    + "AG8: elimina anche i file e le riga degli allegati della conversazione (cascata). "
                     + "404 se l'id è sconosciuto o la conversazione non è del chiamante. "
                     + "Tutti i ruoli autenticati.")
     public ResponseEntity<Void> deleteConversation(
             @PathVariable String id, HttpServletRequest httpRequest) {
         assistantService.deleteConversation(id, currentUser(httpRequest));
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping(value = "/conversations/{id}/attachments", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = "Carica un allegato in una conversazione dell'assistente (AG8)",
+            description = "Upload multipart (parte `file`) in una conversazione del chiamante. "
+                    + "Tipi ammessi: immagini PNG/JPEG/WebP/GIF, documenti PDF/TXT/CSV/MD; max 5 MB. "
+                    + "201 con i metadati dell'allegato (id, conversationId, filename, contentType, size, createdAt). "
+                    + "400 se il file è vuoto, oversize o di tipo non supportato; 404 se la conversazione "
+                    + "è sconosciuta o non è del chiamante. Tutti i ruoli autenticati.")
+    public ResponseEntity<AttachmentResponse> uploadAttachment(
+            @PathVariable String id,
+            @RequestParam("file") MultipartFile file,
+            HttpServletRequest httpRequest) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(attachmentService.upload(id, currentUser(httpRequest), file));
+    }
+
+    @GetMapping("/conversations/{id}/attachments")
+    @Operation(summary = "Elenco degli allegati di una conversazione dell'assistente (AG8)",
+            description = "Allegati di una conversazione del chiamante, in ordine cronologico. "
+                    + "Ogni elemento: id, conversationId, filename, contentType, size, createdAt. "
+                    + "404 se la conversazione è sconosciuta o non è del chiamante. Tutti i ruoli autenticati.")
+    public ResponseEntity<List<AttachmentResponse>> listAttachments(
+            @PathVariable String id, HttpServletRequest httpRequest) {
+        return ResponseEntity.ok(attachmentService.list(id, currentUser(httpRequest)));
+    }
+
+    @DeleteMapping("/conversations/{id}/attachments/{attachmentId}")
+    @Operation(summary = "Elimina un allegato di una conversazione dell'assistente (AG8)",
+            description = "Elimina l'allegato (riga + file su disco) da una conversazione del chiamante (204). "
+                    + "404 se la conversazione o l'allegato è sconosciuto o non è del chiamante. "
+                    + "Tutti i ruoli autenticati.")
+    public ResponseEntity<Void> deleteAttachment(
+            @PathVariable String id,
+            @PathVariable String attachmentId,
+            HttpServletRequest httpRequest) {
+        attachmentService.delete(id, attachmentId, currentUser(httpRequest));
         return ResponseEntity.noContent().build();
     }
 

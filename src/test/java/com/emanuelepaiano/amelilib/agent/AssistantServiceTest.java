@@ -11,8 +11,10 @@ import com.emanuelepaiano.amelielib.exception.LlmProviderException;
 import com.emanuelepaiano.amelielib.exception.ResourceNotFoundException;
 import com.emanuelepaiano.amelielib.model.AssistantConversation;
 import com.emanuelepaiano.amelielib.model.Role;
+import com.emanuelepaiano.amelielib.repository.AssistantAttachmentRepository;
 import com.emanuelepaiano.amelielib.repository.AssistantConversationRepository;
 import com.emanuelepaiano.amelielib.service.AdvancedSettingsService;
+import com.emanuelepaiano.amelielib.service.AssistantAttachmentService;
 import com.emanuelepaiano.amelielib.service.AuthService.AuthenticatedUser;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -43,6 +45,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -67,6 +70,9 @@ class AssistantServiceTest {
     private ScriptedProvider provider;
     private FakeToolRegistry toolRegistry;
     private AssistantConversationRepository conversationRepository;
+    /** AG8 (TAG8.1): repository allegati mockato + servizio reale (cascata alla delete). */
+    private AssistantAttachmentRepository attachmentRepository;
+    private AssistantAttachmentService attachmentService;
     /** AG6: store in memoria dietro il repository mockato. */
     private final Map<String, AssistantConversation> store = new HashMap<>();
 
@@ -109,7 +115,11 @@ class AssistantServiceTest {
                             : List.of();
                     return new PageImpl<>(content, pageable, all.size());
                 });
-        service = new AssistantService(provider, toolRegistry, settings, new ObjectMapper(), conversationRepository);
+        attachmentRepository = mock(AssistantAttachmentRepository.class);
+        attachmentService = new AssistantAttachmentService(conversationRepository, attachmentRepository,
+                tempDir.resolve("attachments").toString());
+        service = new AssistantService(provider, toolRegistry, settings, new ObjectMapper(),
+                conversationRepository, attachmentService);
     }
 
     private void configureProvider() {
@@ -352,6 +362,7 @@ class AssistantServiceTest {
     }
 
     // AG6 (TAG6.2): elimina la conversazione del chiamante
+    // AG8 (TAG8.1): cascata — elimina anche gli allegati (file + riga)
     @Test
     void deleteConversation_eliminaLaConversazione() {
         store.put("conv-1", new AssistantConversation("conv-1", 1L, LocalDateTime.now()));
@@ -359,6 +370,7 @@ class AssistantServiceTest {
         service.deleteConversation("conv-1", ADMIN);
 
         assertThat(store).doesNotContainKey("conv-1");
+        verify(attachmentRepository).findByConversationId("conv-1");
     }
 
     // AG6 (TAG6.2): eliminazione di una conversazione altrui → 404

@@ -12,6 +12,7 @@ import com.emanuelepaiano.amelielib.exception.ResourceNotFoundException;
 import com.emanuelepaiano.amelielib.model.AssistantConversation;
 import com.emanuelepaiano.amelielib.repository.AssistantConversationRepository;
 import com.emanuelepaiano.amelielib.service.AdvancedSettingsService;
+import com.emanuelepaiano.amelielib.service.AssistantAttachmentService;
 import com.emanuelepaiano.amelielib.service.AuthService.AuthenticatedUser;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.data.domain.Page;
@@ -67,6 +68,8 @@ public class AssistantService {
     private final AdvancedSettingsService settings;
     private final ObjectMapper objectMapper;
     private final AssistantConversationRepository conversationRepository;
+    // AG8 (TAG8.1): cascata degli allegati alla delete della conversazione
+    private final AssistantAttachmentService attachmentService;
     // ST1 (TST1.2): i turni in streaming girano su un thread dedicato, così il
     // controller può restituire l'SseEmitter subito e i chunk arrivano man mano
     private final ExecutorService streamExecutor = Executors.newCachedThreadPool(r -> {
@@ -79,12 +82,14 @@ public class AssistantService {
                            LibraryToolRegistry toolRegistry,
                            AdvancedSettingsService settings,
                            ObjectMapper objectMapper,
-                           AssistantConversationRepository conversationRepository) {
+                           AssistantConversationRepository conversationRepository,
+                           AssistantAttachmentService attachmentService) {
         this.provider = provider;
         this.toolRegistry = toolRegistry;
         this.settings = settings;
         this.objectMapper = objectMapper;
         this.conversationRepository = conversationRepository;
+        this.attachmentService = attachmentService;
     }
 
     /**
@@ -201,6 +206,7 @@ public class AssistantService {
 
     /**
      * AG6 (TAG6.2): elimina la conversazione del chiamante.
+     * AG8 (TAG8.1): cascata — elimina anche i file e le riga degli allegati.
      *
      * @throws ResourceNotFoundException 404 se l'id è sconosciuto o la conversazione non è del chiamante
      */
@@ -208,6 +214,7 @@ public class AssistantService {
     public void deleteConversation(String id, AuthenticatedUser user) {
         AssistantConversation conversation = conversationRepository.findByIdAndUserId(id, user.id())
                 .orElseThrow(() -> new ResourceNotFoundException("Conversazione non trovata"));
+        attachmentService.deleteAllForConversation(id);
         conversationRepository.delete(conversation);
     }
 
