@@ -24,6 +24,12 @@ AG1 MCP server ──► AG2 agent toggle ──► AG3 chat assistant ──►
 
 v2.3 phase "Notifications & Streaming" (planned in S82):
 NS1 SMTP+mail service ──► NS2 templates+send ──► NS3 notifications page ──► ST1 assistant streaming (backend) ──► ST2 assistant streaming (frontend) ──► tag v2.3.0
+
+v2.4 phase "Assistant v2" (planned in S93):
+AG5 agent email tool ──► AG6 persistent chat history ──► AG7 markdown rendering ──► tag v2.4.0
+
+v2.5 phase "Mobile & Assistant attachments" (planned in S101):
+UX5 mobile assistant (history toggle + button) ──► UX6 mobile bottom bar ("Altro") ──► AG8 assistant attachments (3 sessions)
 ```
 
 ---
@@ -1125,6 +1131,70 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 
 ---
 
+## v2.5 phase "Mobile & Assistant attachments" (planned in S101, 2026-12-02)
+
+> Richiesta dall'utente dopo UX4/UX4b (S99–S100): usabilità mobile dell'assistente, bottom bar mobile e allegati. Ogni milestone = sessione/branch dedicata (`features/implementazione_ux5`, `features/implementazione_ux6`, `features/implementazione_ag8`).
+
+### UX5 — Assistente mobile: toggle cronologia + bottone "Nuova conversazione"
+
+**Goal**: rendere accessibile la cronologia conversazioni in mobile (dove l'`<aside>` è nascosto, `< 721px`) e dare al bottone "Nuova conversazione" un aspetto da bottone, non da testo.
+
+- [ ] **TAG5.1**: icona toggle (es. orologio/cronologia) **solo in mobile** (`mob`, `< 721px`) accanto a "Nuova conversazione" nell'header della chat — apre/chiude la cronologia come pannello slide-over dal lato destro, riutilizzando l'elenco esistente (titolo + data, resume, delete con conferma); la sidebar desktop `mob:flex` resta invariata
+- [ ] **TAG5.2**: bottone "Nuova conversazione" da `variant="ghost"` a una variante più "da bottone" (`outline` o default) — stessa etichetta e comportamento
+- [ ] **TAG5.3**: test frontend (toggle apre/chiude il pannello in mobile, pannello con elenco conversazioni, bottone con la nuova variante)
+
+**Acceptance criteria**
+- [ ] Sotto 721px: l'icona accanto a "Nuova conversazione" apre/chiude il pannello cronologia; resume e delete funzionano dal pannello
+- [ ] Sopra 721px: nessuna icona, sidebar a destra invariata
+- [ ] `npm test` green + `tsc && vite build` green
+
+**Dependencies**: UX4/UX4b. **Estimate**: 1 session.
+
+### UX6 — Bottom bar mobile: voci utente dietro la tab "Altro"
+
+**Goal**: in mobile (`< 721px`) la bottom bar (`MobileNav`) mostra oggi **tutte e 10** le voci di nav (main + zona utente: Profilo, Impostazioni, Notifiche, Guida). Le voci della zona utente devono passare in una sezione raggiungibile da una tab **"Altro"** accanto ai bottoni principali.
+
+- [ ] **TAG6.1**: `MobileNav` = voci main (Home, Libri, Iscritti, Prestiti, Posizioni, Assistente) + tab "Altro"; "Altro" apre un pannello (bottom sheet) con le voci della zona utente — Profilo, Impostazioni (solo ADMIN), Notifiche (solo ADMIN), Guida — filtrate per ruolo come oggi; Esci resta raggiungibile dal menu avatar in topbar (UX1b), opzionalmente duplicato nel pannello
+- [ ] **TAG6.2**: i18n — nuova chiave `nav.more` ("Altro") ×10 lingue
+- [ ] **TAG6.3**: test frontend (7 tab in mobile, pannello "Altro" con voci filtrate per ruolo, navigazione funzionante, chiusura pannello)
+
+**Acceptance criteria**
+- [ ] Sotto 721px: la bottom bar mostra le 6 voci main + "Altro"; le voci della zona utente sono raggiungibili solo tramite "Altro"
+- [ ] Sopra 721px: sidebar invariata (voci utente nel footer sidebar)
+- [ ] `npm test` green + `tsc && vite build` green
+
+**Dependencies**: UX1b. **Estimate**: 1 session.
+
+### AG8 — Allegati dell'assistente (foto e documenti da analizzare)
+
+**Goal**: l'assistente accetta allegati (immagini e documenti) per conversazione, li analizza con il modello e li elimina quando la conversazione viene eliminata.
+
+**Design decisions (proposte in S101, da confermare in TAG8.1)**:
+- **Storage**: file su disco in `data/attachments/<conversationId>/<attachmentId>` (fuori dal DB business, stesso pattern dei template NS2); metadati in una nuova entità JPA `AssistantAttachment` (`id`, `conversationId`, `filename`, `contentType`, `size`, `createdAt`).
+- **API** (tutti i ruoli autenticati, ownership → 404, stesso pattern di AG6):
+  - `POST /api/assistant/conversations/{id}/attachments` — upload multipart (max 5 MB; immagini PNG/JPEG/WebP/GIF, documenti PDF/TXT/CSV/MD) → 201 con i metadati
+  - `GET /api/assistant/conversations/{id}/attachments` — elenco
+  - `DELETE /api/assistant/conversations/{id}/attachments/{attachmentId}` — 204
+  - `DELETE /api/assistant/conversations/{id}` elimina anche i file e le righe (cascata)
+- **Integrazione LLM**: immagini → inviate al provider OpenAI-compatible come `image_url` (data URL base64) nel messaggio utente (vision); documenti → estrazione del testo lato server (TXT/CSV/MD letti direttamente; PDF/DOCX con libreria — da decidere in TAG8.2) iniettato nel messaggio utente con cap di dimensione (es. 20k caratteri); `ChatMessage` esteso con parti di contenuto (testo + immagine).
+- **Frontend**: bottone paperclip accanto all'input, file picker con i tipi ammessi, chip degli allegati (miniatura immagine / nome documento + dimensione) con rimozione per singolo allegato; gli allegati viaggiano col messaggio e sono mostrati nella bolla utente; persistiti per conversazione (visibili al resume).
+
+- [ ] **TAG8.1** (backend): entità `AssistantAttachment` + repository, endpoint upload/list/delete, cascata alla delete della conversazione, validazione tipo/dimensione, test
+- [ ] **TAG8.2** (backend): integrazione LLM — vision per le immagini (`image_url` nel provider), estrazione testo per i documenti, `ChatMessage` con parti, test
+- [ ] **TAG8.3** (frontend): UI upload (paperclip + chip + anteprime), display nelle bolle, i18n ×10, test
+
+**Acceptance criteria**
+- [ ] Upload di un'immagine/documento in una conversazione → l'assistente lo analizza nella risposta
+- [ ] Delete della conversazione → file e metadati eliminati
+- [ ] Conversazione o allegato ignoto/altrui → 404
+- [ ] `mvn verify` + `npm test` + green build
+
+**Dependencies**: AG6. **Estimate**: 3 sessions (1 per TAG).
+
+**Total: ~5 sessions (UX5: 1, UX6: 1, AG8: 3).**
+
+---
+
 ## Operational plan
 
 | Milestone | Defects resolved | Estimate | Gate (DoD) |
@@ -1181,6 +1251,9 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 | AG6 Persistent chat history | — | 2 sessions | conversations persisted (JPA `AssistantConversation`) + list/resume/delete in the SPA |
 | AG7 Markdown rendering (assistant) | — | 1 session | ChatGPT-style tables/code/emojis rendered in the Assistant page |
 | v2.4.0 release | — | 0.5-1 session | pom/Dockerfile/compose aligned + tag `v2.4.0` on `develop` ✅ (S98) |
+| UX5 Mobile assistant (history toggle + button) | — | 1 session | history panel in mobile (< 721px) from an icon next to "Nuova conversazione" + button restyled |
+| UX6 Mobile bottom bar ("Altro") | — | 1 session | user-zone nav items behind an "Altro" tab in `MobileNav` |
+| AG8 Assistant attachments | — | 3 sessions | upload/analyze images+documents per conversation, cascade delete with the conversation |
 
 **Total: 6-9 sessions (M0–M5, closed) + 5 sessions for the Frontend phase (S13–S17, completed) + ~8-9 sessions for the v1.1 phase (FE6–FE10, planned in S18) → closure with the `v1.1.0` tag.**
 
@@ -1209,6 +1282,8 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 **v2.3 phase "Notifications & Streaming" (planned in S82): COMPLETED (S92)** — NS1 SMTP settings + mail service **CLOSED (S83–S84)**, NS2 email templates + send/preview **CLOSED (S85–S86)**, NS3 notifications page in the SPA **CLOSED (S87–S88, merged into `develop` in S89)**, ST1 assistant streaming (backend SSE) **CLOSED (S89–S90, branch `features/implementazione_st1` merged into `develop`)**, ST2 assistant streaming (frontend typewriter) **CLOSED (S91, branch `features/implementazione_st2` merged into `develop`)** → **release `v2.3.0` (S92: pom `2.3.0`, Dockerfile/compose aligned, docs aligned, tag `v2.3.0` on `develop`)**.
 
 **v2.4 phase "Assistant v2" (planned in S93): COMPLETED (S98)** — AG5 agent email tool **CLOSED (S94, branch `features/implementazione_ag5`)** (the assistant composes and sends free-form notification emails on request, `send_email` tool ADMIN only, reuses `MailService`), AG6 persistent chat history **CLOSED (S95–S96, branch `features/implementazione_ag6`)** (JPA `AssistantConversation` — messages as JSON TEXT, `AssistantConversationRepository`, `AssistantService` DB-persisted history with last-40 LLM window, 4 conversation endpoints, TAG6.3 SPA history sidebar with resume/delete), AG7 markdown rendering in the assistant **CLOSED (S97, branch `features/implementazione_ag7`)** (ChatGPT-style tables, code blocks, emojis; `react-markdown` + `remark-gfm`) → **release `v2.4.0` (S98: pom `2.4.0`, Dockerfile/compose aligned, docs aligned, tag `v2.4.0` on `develop`)**. ~4 sessions.
+
+**v2.5 phase "Mobile & Assistant attachments" (planned in S101): PLANNED** — UX5 mobile assistant (history toggle icon next to "Nuova conversazione" + button restyled), UX6 mobile bottom bar with the "Altro" tab for the user-zone items, AG8 assistant attachments (TAG8.1 storage+API, TAG8.2 LLM vision/extraction, TAG8.3 frontend). ~5 sessions.
 
 ### Operating rules
 - One session = a maximum of 2 tasks; never skip a milestone (the dependencies are real: the M3 tests presuppose the M1 enums).
