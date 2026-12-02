@@ -236,7 +236,7 @@ export function AssistantPage() {
       </div>
 
       {/* Sidebar: cronologia delle conversazioni (AG6 TAG6.3) — a destra della chat */}
-      <aside className="hidden w-60 shrink-0 flex-col border-l border-line sm:flex">
+      <aside className="hidden w-60 shrink-0 flex-col border-l border-line mob:flex">
         <div className="border-b border-line px-3 py-2.5">
           <h3 className="text-[12.5px] font-semibold text-muted">{t('assistant.history')}</h3>
         </div>
