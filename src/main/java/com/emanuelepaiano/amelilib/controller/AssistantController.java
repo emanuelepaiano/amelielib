@@ -2,11 +2,14 @@ package com.emanuelepaiano.amelielib.controller;
 
 import com.emanuelepaiano.amelielib.agent.AssistantService;
 import com.emanuelepaiano.amelielib.agent.AssistantStreamListener;
+import com.emanuelepaiano.amelielib.config.AuthFilter;
 import com.emanuelepaiano.amelielib.dto.AssistantRequest;
 import com.emanuelepaiano.amelielib.dto.AssistantResponse;
+import com.emanuelepaiano.amelielib.service.AuthService.AuthenticatedUser;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -25,6 +28,8 @@ import java.util.Map;
  * 502 errore del provider, 504 timeout (60 s).
  * ST1 (TST1.2): {@code POST /chat/stream} restituisce un flusso SSE con gli
  * eventi {@code token}, {@code action}, {@code done} e {@code error}.
+ * AG5 (TAG5.2): il chiamante autenticato viene passato al servizio — il tool
+ * {@code send_email} è esposto ed eseguito solo per il ruolo ADMIN.
  */
 @RestController
 @RequestMapping("/api/assistant")
@@ -49,9 +54,9 @@ public class AssistantController {
                     + "(ciclo limitato: max 5 iterazioni, timeout 60 s). "
                     + "Risposta: reply (testo del modello), actions (tool eseguiti), conversationId. "
                     + "503 se nessun provider LLM è configurato (Impostazioni → Avanzate), 502 su errore del provider, 504 su timeout. "
-                    + "Tutti i ruoli autenticati.")
-    public AssistantResponse chat(@Valid @RequestBody AssistantRequest request) {
-        return assistantService.chat(request);
+                    + "Tutti i ruoli autenticati; il tool send_email (AG5) è disponibile solo per il ruolo ADMIN.")
+    public AssistantResponse chat(@Valid @RequestBody AssistantRequest request, HttpServletRequest httpRequest) {
+        return assistantService.chat(request, currentUser(httpRequest));
     }
 
     @PostMapping(value = "/chat/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
@@ -63,8 +68,8 @@ public class AssistantController {
                     + "`done` ({\"conversationId\": \"…\", \"actions\": […]}) a fine turno, "
                     + "`error` ({\"status\": 503|502|504, \"message\": \"…\"}) in caso di errore a metà flusso. "
                     + "503 (JSON, prima dell'inizio dello stream) se nessun provider LLM è configurato. "
-                    + "Tutti i ruoli autenticati.")
-    public SseEmitter chatStream(@Valid @RequestBody AssistantRequest request) {
+                    + "Tutti i ruoli autenticati; il tool send_email (AG5) è disponibile solo per il ruolo ADMIN.")
+    public SseEmitter chatStream(@Valid @RequestBody AssistantRequest request, HttpServletRequest httpRequest) {
         SseEmitter emitter = new SseEmitter(STREAM_TIMEOUT_MS);
         emitter.onTimeout(emitter::complete);
         AssistantStreamListener listener = new AssistantStreamListener() {
@@ -90,8 +95,13 @@ public class AssistantController {
                 emitter.complete();
             }
         };
-        assistantService.streamChat(request, listener);
+        assistantService.streamChat(request, currentUser(httpRequest), listener);
         return emitter;
+    }
+
+    /** AG5 (TAG5.2): utente autenticato impostato da {@link AuthFilter} (FE9/AM2). */
+    private static AuthenticatedUser currentUser(HttpServletRequest request) {
+        return (AuthenticatedUser) request.getAttribute(AuthFilter.CURRENT_USER_ATTR);
     }
 
     /** Invia un evento SSE con payload JSON; client disconnesso → chiude l'emitter. */

@@ -1080,14 +1080,14 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 
 **Goal**: an ADMIN user can ask the assistant to send a notification email with free-form content ("send a reminder to Marco about the overdue books") and the email is actually sent.
 
-- [ ] **TAG5.1**: `send_email` tool in `LibraryToolRegistry` — args `to` (valid email, required), `subject` (required, max 200), `body` (required, free-form, max 4000); reuses `MailService.send`; 503/502 mapped to tool error text — **S94**
-- [ ] **TAG5.2**: role guard — the caller's `AuthenticatedUser` is passed from `AssistantController` to `AssistantService` (blocking + streaming); `send_email` is exposed/executed only for ADMIN — **S94**
-- [ ] **TAG5.3**: tests — GreenMail fake SMTP (send OK, not configured → tool error, transport failure → tool error, non-ADMIN blocked), springdoc/README/AGENTS aligned — **S94**
+- [x] **TAG5.1**: `send_email` tool in `LibraryToolRegistry` — args `to` (valid email, required), `subject` (required, max 200), `body` (required, free-form, max 4000); reuses `MailService.send`; 503/502 mapped to tool error text — **S94**
+- [x] **TAG5.2**: role guard — the caller's `AuthenticatedUser` is passed from `AssistantController` to `AssistantService` (blocking + streaming); `send_email` is exposed/executed only for ADMIN — **S94**
+- [x] **TAG5.3**: tests — GreenMail fake SMTP (send OK, not configured → tool error, transport failure → tool error, non-ADMIN blocked), springdoc/README/AGENTS aligned — **S94**
 
 **Acceptance criteria**
-- [ ] An ADMIN user asks the assistant to send an email → the email is actually sent (verified against the fake SMTP server), the reply confirms it and the `send_email` action badge is shown
-- [ ] A non-ADMIN user cannot trigger an email send via the assistant
-- [ ] `mvn verify` green (JaCoCo gate OK)
+- [x] An ADMIN user asks the assistant to send an email → the email is actually sent (verified against the fake SMTP server), the reply confirms it and the `send_email` action badge is shown
+- [x] A non-ADMIN user cannot trigger an email send via the assistant
+- [x] `mvn verify` green (JaCoCo gate OK)
 
 **Dependencies**: NS1 (`MailService`). **Estimate**: 1 session.
 
