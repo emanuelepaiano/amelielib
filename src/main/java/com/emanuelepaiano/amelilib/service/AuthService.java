@@ -44,7 +44,8 @@ public class AuthService {
         this.userRepository = userRepository;
     }
 
-    public record AuthenticatedUser(String username, Role role) {}
+    // AG6 (TAG6.1): l'id dell'utente identifica il proprietario delle conversazioni
+    public record AuthenticatedUser(Long id, String username, Role role) {}
 
     public record LoginResult(String token, String username, Role role, LocalDateTime expiresAt) {}
 
@@ -66,7 +67,7 @@ public class AuthService {
         Instant now = Instant.now();
         Instant expiry = now.plus(TOKEN_TTL);
         String token = UUID.randomUUID().toString();
-        tokens.put(token, new TokenRecord(user.getUsername(), user.getRole(), expiry));
+        tokens.put(token, new TokenRecord(user.getId(), user.getUsername(), user.getRole(), expiry));
         return new LoginResult(token, user.getUsername(), user.getRole(),
                 expiry.atZone(ZoneId.systemDefault()).toLocalDateTime());
     }
@@ -181,7 +182,7 @@ public class AuthService {
             tokens.remove(token);
             return Optional.empty();
         }
-        return Optional.of(new AuthenticatedUser(record.username(), record.role()));
+        return Optional.of(new AuthenticatedUser(record.userId(), record.username(), record.role()));
     }
 
     private void evictExpired() {
@@ -189,5 +190,5 @@ public class AuthService {
         tokens.entrySet().removeIf(e -> now.isAfter(e.getValue().expiresAt()));
     }
 
-    private record TokenRecord(String username, Role role, Instant expiresAt) {}
+    private record TokenRecord(Long userId, String username, Role role, Instant expiresAt) {}
 }

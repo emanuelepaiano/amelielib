@@ -181,6 +181,19 @@ execute, and the input is disabled while the stream is open; a missing
 provider (503 before the stream) shows the "not configured" banner, a
 mid-stream failure (502/504 `error` event) an error toast.
 
+**Persistent conversations (AG6)**: the chat history is persisted in the
+database (JPA entity `AssistantConversation`, one row per conversation with
+the full message list as a JSON column), so a conversation survives a
+restart and can be resumed from the conversation list. Each conversation
+belongs to the user who started it: the list/detail/delete endpoints and
+`POST /api/assistant/chat` with a `conversationId` return **404** for an
+unknown or foreign conversation (never 403). The LLM window is the last 40
+messages of the history (the database keeps the full history). A
+conversation is created automatically on the first message (blank
+`conversationId` → new conversation with a server-generated UUID id), or
+explicitly with `POST /api/assistant/conversations` (optional `title`).
+The title defaults to the first user message, truncated to 100 characters.
+
 **Email tool (AG5)**: the assistant can also send free-form notification
 emails through the `send_email` tool (arguments `to`, `subject` max 200
 chars, `body` max 4000 chars), reusing the NS1 `MailService` (SMTP
@@ -197,8 +210,12 @@ in `GET /api/admin/advanced` (never exposed to the SPA).
 
 | Method | Path | Notes |
 |---|---|---|
-| POST | `/api/assistant/chat` | all authenticated roles (the role guard applies to the tools the model can call — the `send_email` tool, AG5, is available only to ADMIN). Body `message` (required) + `conversationId` (optional, to continue a conversation). Response `reply` (the assistant's answer), `actions` (list of executed tool calls, for transparency), `conversationId` (echoed / new). **503** no provider configured; **502** provider error; **504** LLM call timeout (60 s) |
-| POST | `/api/assistant/chat/stream` | ST1 (all authenticated roles; the `send_email` tool, AG5, is available only to ADMIN): streaming version of the assistant — same body (`message` + optional `conversationId`), response `text/event-stream` (SSE). Events: `token` `{"text":"…"}` (reply chunks, in order), `action` `{"tool":"…"}` (one per executed tool call, before the reply that uses its result), `done` `{"conversationId":"…","actions":[…]}` (final, closes the stream), `error` `{"status":502|504,"message":"…"}` (mid-stream failure, closes the stream). Failures **before** the stream starts (no provider configured) return the usual JSON error (**503**) instead of an SSE event. The blocking `POST /api/assistant/chat` is unchanged |
+| POST | `/api/assistant/chat` | all authenticated roles (the role guard applies to the tools the model can call — the `send_email` tool, AG5, is available only to ADMIN). Body `message` (required) + `conversationId` (optional, to continue a conversation — AG6: blank creates a new persisted conversation with a server-generated UUID; unknown or foreign id → **404**). Response `reply` (the assistant's answer), `actions` (list of executed tool calls, for transparency), `conversationId` (echoed / new). **503** no provider configured; **502** provider error; **504** LLM call timeout (60 s) |
+| POST | `/api/assistant/chat/stream` | ST1 (all authenticated roles; the `send_email` tool, AG5, is available only to ADMIN): streaming version of the assistant — same body (`message` + optional `conversationId`, AG6 semantics as above), response `text/event-stream` (SSE). Events: `token` `{"text":"…"}` (reply chunks, in order), `action` `{"tool":"…"}` (one per executed tool call, before the reply that uses its result), `done` `{"conversationId":"…","actions":[…]}` (final, closes the stream), `error` `{"status":502|504,"message":"…"}` (mid-stream failure, closes the stream). Failures **before** the stream starts (no provider configured, unknown/foreign conversation) return the usual JSON error (**503**/**404**) instead of an SSE event. The blocking `POST /api/assistant/chat` is unchanged |
+| GET | `/api/assistant/conversations?page=&size=` | AG6 (all authenticated roles): paginated list of the **caller's** conversations, `updatedAt` descending — `id`, `title`, `createdAt`, `updatedAt` |
+| GET | `/api/assistant/conversations/{id}` | AG6 (all authenticated roles): conversation detail — `id`, `title`, `createdAt`, `updatedAt`, `messages` (full history, `role`/`content`); **404** if the conversation is unknown or belongs to another user |
+| POST | `/api/assistant/conversations` | AG6 (all authenticated roles): creates an empty conversation — body `title` (optional, max 200 chars, absent → set from the first message) → 201 with `id`, `title`, `createdAt`, `updatedAt` |
+| DELETE | `/api/assistant/conversations/{id}` | AG6 (all authenticated roles): deletes the caller's conversation → 204; **404** if unknown or belonging to another user |
 
 ### Authentication (FE9)
 

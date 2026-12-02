@@ -1095,8 +1095,8 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 
 **Goal**: assistant conversations survive app restarts; the SPA lists them, resumes them and deletes them.
 
-- [ ] **TAG6.1**: JPA entity `AssistantConversation` + repository; `AssistantService` persists history per turn (replaces the in-memory map; LLM window = last 40 messages, the DB keeps the full history) — **S95**
-- [ ] **TAG6.2**: endpoints — `GET /api/assistant/conversations` (own only, paginated, `updatedAt` desc), `GET /api/assistant/conversations/{id}` (messages), `DELETE /api/assistant/conversations/{id}` (own only; 404 unknown/foreign), `POST /api/assistant/conversations` (create, optional title; auto-created on first message) + springdoc — **S95**
+- [x] **TAG6.1**: JPA entity `AssistantConversation` + repository; `AssistantService` persists history per turn (replaces the in-memory map; LLM window = last 40 messages, the DB keeps the full history) — **S95**
+- [x] **TAG6.2**: endpoints — `GET /api/assistant/conversations` (own only, paginated, `updatedAt` desc), `GET /api/assistant/conversations/{id}` (messages), `DELETE /api/assistant/conversations/{id}` (own only; 404 unknown/foreign), `POST /api/assistant/conversations` (create, optional title; auto-created on first message) + springdoc — **S95**
 - [ ] **TAG6.3**: frontend — history sidebar in the Assistant page (title + date), click to resume (loads messages, sets `conversationId`), delete button with confirmation, "Nuova conversazione" resets; i18n ×10; tests — **S96**
 
 **Acceptance criteria**
@@ -1207,7 +1207,7 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 
 **v2.3 phase "Notifications & Streaming" (planned in S82): COMPLETED (S92)** — NS1 SMTP settings + mail service **CLOSED (S83–S84)**, NS2 email templates + send/preview **CLOSED (S85–S86)**, NS3 notifications page in the SPA **CLOSED (S87–S88, merged into `develop` in S89)**, ST1 assistant streaming (backend SSE) **CLOSED (S89–S90, branch `features/implementazione_st1` merged into `develop`)**, ST2 assistant streaming (frontend typewriter) **CLOSED (S91, branch `features/implementazione_st2` merged into `develop`)** → **release `v2.3.0` (S92: pom `2.3.0`, Dockerfile/compose aligned, docs aligned, tag `v2.3.0` on `develop`)**.
 
-**v2.4 phase "Assistant v2" (planned in S93): NOT STARTED** — AG5 agent email tool (the assistant composes and sends free-form notification emails on request, `send_email` tool ADMIN only, reuses `MailService`), AG6 persistent chat history (JPA `AssistantConversation`, list/resume/delete from the SPA), AG7 markdown rendering in the assistant (ChatGPT-style tables, code blocks, emojis). ~4 sessions.
+**v2.4 phase "Assistant v2" (planned in S93): IN PROGRESS** — AG5 agent email tool **CLOSED (S94, branch `features/implementazione_ag5`)** (the assistant composes and sends free-form notification emails on request, `send_email` tool ADMIN only, reuses `MailService`), AG6 persistent chat history **TAG6.1+TAG6.2 CLOSED (S95, branch `features/implementazione_ag6`)** (JPA `AssistantConversation` — messages as JSON TEXT, `AssistantConversationRepository`, `AssistantService` DB-persisted history with last-40 LLM window, 4 conversation endpoints, TAG6.3 frontend pending), AG7 markdown rendering in the assistant (ChatGPT-style tables, code blocks, emojis) — not started. ~4 sessions.
 
 ### Operating rules
 - One session = a maximum of 2 tasks; never skip a milestone (the dependencies are real: the M3 tests presuppose the M1 enums).

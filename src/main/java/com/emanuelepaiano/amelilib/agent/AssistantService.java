@@ -2,40 +2,54 @@ package com.emanuelepaiano.amelielib.agent;
 
 import com.emanuelepaiano.amelielib.dto.AssistantRequest;
 import com.emanuelepaiano.amelielib.dto.AssistantResponse;
+import com.emanuelepaiano.amelielib.dto.ConversationDetailResponse;
+import com.emanuelepaiano.amelielib.dto.ConversationMessageResponse;
+import com.emanuelepaiano.amelielib.dto.ConversationResponse;
 import com.emanuelepaiano.amelielib.exception.AssistantNotConfiguredException;
 import com.emanuelepaiano.amelielib.exception.AssistantTimeoutException;
 import com.emanuelepaiano.amelielib.exception.LlmProviderException;
+import com.emanuelepaiano.amelielib.exception.ResourceNotFoundException;
+import com.emanuelepaiano.amelielib.model.AssistantConversation;
+import com.emanuelepaiano.amelielib.repository.AssistantConversationRepository;
 import com.emanuelepaiano.amelielib.service.AdvancedSettingsService;
 import com.emanuelepaiano.amelielib.service.AuthService.AuthenticatedUser;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
-import java.util.ArrayDeque;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.Deque;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
  * AG3 (TAG3.1): assistente AI in-app.
  * Ciclo limitato: massimo 5 iterazioni (LLM ↔ tool) e timeout complessivo
- * di 60 s → 504. La storia della conversazione è conservata in memoria,
- * indicizzata per {@code conversationId} (limiti: 40 messaggi per
- * conversazione, 500 conversazioni). La chiave API non è mai esposta:
- * il provider è configurato dalle impostazioni avanzate (solo ADMIN).
+ * di 60 s → 504.
+ * AG6 (TAG6.1): la storia della conversazione è persistita in database
+ * ({@link AssistantConversation}, una riga per conversazione, messaggi in
+ * colonna JSON TEXT): il DB conserva lo storico completo, la finestra LLM
+ * è gli ultimi 40 messaggi. La conversazione è creata al primo messaggio
+ * (o esplicitamente via {@code POST /api/assistant/conversations}) e
+ * appartiene all'utente chiamante: id sconosciuto o di un altro utente → 404.
+ * La chiave API non è mai esposta: il provider è configurato dalle
+ * impostazioni avanzate (solo ADMIN).
  */
 @Service
 public class AssistantService {
 
     private static final int MAX_ITERATIONS = 5;
     private static final Duration TIMEOUT = Duration.ofSeconds(60);
+    // AG6: finestra LLM — il DB tiene lo storico completo, il modello vede gli ultimi 40 messaggi
     private static final int MAX_MESSAGES_PER_CONVERSATION = 40;
-    private static final int MAX_CONVERSATIONS = 500;
+    // AG6: titolo = primo messaggio utente troncato (nessuna chiamata LLM aggiuntiva)
+    private static final int TITLE_MAX_LENGTH = 100;
 
     private static final String SYSTEM_PROMPT =
             "Sei l'assistente di Amelielib, la libreria di Amelie. "
@@ -48,7 +62,7 @@ public class AssistantService {
     private final LibraryToolRegistry toolRegistry;
     private final AdvancedSettingsService settings;
     private final ObjectMapper objectMapper;
-    private final Map<String, Deque<ChatMessage>> conversations = new ConcurrentHashMap<>();
+    private final AssistantConversationRepository conversationRepository;
     // ST1 (TST1.2): i turni in streaming girano su un thread dedicato, così il
     // controller può restituire l'SseEmitter subito e i chunk arrivano man mano
     private final ExecutorService streamExecutor = Executors.newCachedThreadPool(r -> {
@@ -60,11 +74,13 @@ public class AssistantService {
     public AssistantService(LlmProvider provider,
                            LibraryToolRegistry toolRegistry,
                            AdvancedSettingsService settings,
-                           ObjectMapper objectMapper) {
+                           ObjectMapper objectMapper,
+                           AssistantConversationRepository conversationRepository) {
         this.provider = provider;
         this.toolRegistry = toolRegistry;
         this.settings = settings;
         this.objectMapper = objectMapper;
+        this.conversationRepository = conversationRepository;
     }
 
     /**
@@ -72,9 +88,13 @@ public class AssistantService {
      * libreria (function calling) fino a produrre la risposta finale.
      * AG5 (TAG5.2): {@code user} è il chiamante autenticato — il registro
      * espone ed esegue il tool {@code send_email} solo per il ruolo ADMIN.
+     * AG6 (TAG6.1): la conversazione è persistita in DB; {@code conversationId}
+     * assente → nuova conversazione, altrimenti deve essere una conversazione
+     * del chiamante (404 se sconosciuta o di un altro utente).
      *
      * @throws AssistantNotConfiguredException 503 se il provider non è configurato
      * @throws AssistantTimeoutException       504 se il limite di 60 s è superato
+     * @throws ResourceNotFoundException       404 se la conversazione non è del chiamante
      */
     public AssistantResponse chat(AssistantRequest request, AuthenticatedUser user) {
         LlmConfig config = settings.llmConfig();
@@ -83,16 +103,11 @@ public class AssistantService {
                     "Nessun provider LLM configurato: imposta baseUrl, apiKey e model in Impostazioni → Avanzate.");
         }
 
-        String conversationId = request.conversationId() == null || request.conversationId().isBlank()
-                ? UUID.randomUUID().toString()
-                : request.conversationId();
-        Deque<ChatMessage> history = conversations.computeIfAbsent(conversationId, k -> new ArrayDeque<>());
+        AssistantConversation conversation = resolveConversation(request.conversationId(), user);
 
         List<ChatMessage> messages = new ArrayList<>();
         messages.add(ChatMessage.system(SYSTEM_PROMPT));
-        synchronized (history) {
-            messages.addAll(history);
-        }
+        messages.addAll(lastMessages(conversation.getMessages(), MAX_MESSAGES_PER_CONVERSATION));
         messages.add(ChatMessage.user(request.message()));
 
         List<String> actions = new ArrayList<>();
@@ -123,16 +138,9 @@ public class AssistantService {
             reply = "Ho raggiunto il limite di operazioni: riprova con una richiesta più semplice.";
         }
 
-        synchronized (history) {
-            history.addLast(ChatMessage.user(request.message()));
-            history.addLast(ChatMessage.assistant(reply, null));
-            while (history.size() > MAX_MESSAGES_PER_CONVERSATION) {
-                history.removeFirst();
-            }
-            evictIfNeeded();
-        }
+        persistTurn(conversation, request.message(), reply);
 
-        return new AssistantResponse(reply, actions, conversationId);
+        return new AssistantResponse(reply, actions, conversation.getId());
     }
 
     /**
@@ -142,8 +150,12 @@ public class AssistantService {
      * consegna i chunk via {@code listener}.
      * AG5 (TAG5.2): {@code user} è il chiamante autenticato — il tool
      * {@code send_email} è esposto ed eseguito solo per il ruolo ADMIN.
+     * AG6 (TAG6.1): la conversazione è risolta sul thread del controller
+     * (404 JSON prima dell'inizio dello stream) e il turno è persistito
+     * come per la chat bloccante.
      *
      * @throws AssistantNotConfiguredException 503 se il provider non è configurato
+     * @throws ResourceNotFoundException       404 se la conversazione non è del chiamante
      */
     public void streamChat(AssistantRequest request, AuthenticatedUser user, AssistantStreamListener listener) {
         LlmConfig config = settings.llmConfig();
@@ -152,19 +164,123 @@ public class AssistantService {
                     "Nessun provider LLM configurato: imposta baseUrl, apiKey e model in Impostazioni → Avanzate.");
         }
 
-        String conversationId = request.conversationId() == null || request.conversationId().isBlank()
-                ? UUID.randomUUID().toString()
-                : request.conversationId();
-        Deque<ChatMessage> history = conversations.computeIfAbsent(conversationId, k -> new ArrayDeque<>());
+        AssistantConversation conversation = resolveConversation(request.conversationId(), user);
 
         List<ChatMessage> messages = new ArrayList<>();
         messages.add(ChatMessage.system(SYSTEM_PROMPT));
-        synchronized (history) {
-            messages.addAll(history);
-        }
+        messages.addAll(lastMessages(conversation.getMessages(), MAX_MESSAGES_PER_CONVERSATION));
         messages.add(ChatMessage.user(request.message()));
 
-        streamExecutor.execute(() -> runStream(config, conversationId, history, request.message(), messages, user, listener));
+        streamExecutor.execute(() -> runStream(config, conversation, request.message(), messages, user, listener));
+    }
+
+    /**
+     * AG6 (TAG6.2): conversazioni del chiamante, ordinate per updatedAt
+     * decrescente (paginato).
+     */
+    public Page<ConversationResponse> listConversations(AuthenticatedUser user, int page, int size) {
+        return conversationRepository
+                .findByUserIdOrderByUpdatedAtDesc(user.id(), PageRequest.of(page, size))
+                .map(this::toSummary);
+    }
+
+    /**
+     * AG6 (TAG6.2): conversazione del chiamante con i messaggi.
+     *
+     * @throws ResourceNotFoundException 404 se l'id è sconosciuto o la conversazione non è del chiamante
+     */
+    public ConversationDetailResponse getConversation(String id, AuthenticatedUser user) {
+        AssistantConversation conversation = conversationRepository.findByIdAndUserId(id, user.id())
+                .orElseThrow(() -> new ResourceNotFoundException("Conversazione non trovata"));
+        return toDetail(conversation);
+    }
+
+    /**
+     * AG6 (TAG6.2): elimina la conversazione del chiamante.
+     *
+     * @throws ResourceNotFoundException 404 se l'id è sconosciuto o la conversazione non è del chiamante
+     */
+    @Transactional
+    public void deleteConversation(String id, AuthenticatedUser user) {
+        AssistantConversation conversation = conversationRepository.findByIdAndUserId(id, user.id())
+                .orElseThrow(() -> new ResourceNotFoundException("Conversazione non trovata"));
+        conversationRepository.delete(conversation);
+    }
+
+    /**
+     * AG6 (TAG6.2): crea una nuova conversazione del chiamante.
+     * Il titolo è opzionale: se assente viene impostato dal primo messaggio.
+     */
+    @Transactional
+    public ConversationResponse createConversation(String title, AuthenticatedUser user) {
+        AssistantConversation conversation = newConversation(user);
+        if (title != null && !title.isBlank()) {
+            conversation.setTitle(truncateTitle(title));
+        }
+        conversationRepository.save(conversation);
+        return toSummary(conversation);
+    }
+
+    /**
+     * AG6 (TAG6.1): risolve la conversazione del turno — nuova se l'id è
+     * assente, altrimenti la conversazione del chiamante (404 se sconosciuta
+     * o di un altro utente).
+     */
+    private AssistantConversation resolveConversation(String conversationId, AuthenticatedUser user) {
+        if (conversationId == null || conversationId.isBlank()) {
+            return newConversation(user);
+        }
+        return conversationRepository.findByIdAndUserId(conversationId, user.id())
+                .orElseThrow(() -> new ResourceNotFoundException("Conversazione non trovata"));
+    }
+
+    private AssistantConversation newConversation(AuthenticatedUser user) {
+        return new AssistantConversation(UUID.randomUUID().toString(), user.id(), LocalDateTime.now());
+    }
+
+    /**
+     * AG6 (TAG6.1): finestra LLM — gli ultimi {@code limit} messaggi dello
+     * storico completo (il DB conserva tutto).
+     */
+    private static List<ChatMessage> lastMessages(List<ChatMessage> history, int limit) {
+        if (history.size() <= limit) {
+            return new ArrayList<>(history);
+        }
+        return new ArrayList<>(history.subList(history.size() - limit, history.size()));
+    }
+
+    /**
+     * AG6 (TAG6.1): persiste il turno completato — il DB conserva lo storico
+     * completo (coppie user/assistant; i messaggi tool restano effimeri).
+     * Il titolo è il primo messaggio utente troncato (nessuna chiamata LLM).
+     */
+    private void persistTurn(AssistantConversation conversation, String userMessage, String reply) {
+        conversation.getMessages().add(ChatMessage.user(userMessage));
+        conversation.getMessages().add(ChatMessage.assistant(reply, null));
+        if (conversation.getTitle() == null) {
+            conversation.setTitle(truncateTitle(userMessage));
+        }
+        conversation.setUpdatedAt(LocalDateTime.now());
+        conversationRepository.save(conversation);
+    }
+
+    /** AG6 (TAG6.1): titolo = messaggio troncato a {@link #TITLE_MAX_LENGTH} caratteri. */
+    private static String truncateTitle(String text) {
+        String trimmed = text.trim();
+        return trimmed.length() <= TITLE_MAX_LENGTH ? trimmed : trimmed.substring(0, TITLE_MAX_LENGTH);
+    }
+
+    private ConversationResponse toSummary(AssistantConversation conversation) {
+        return new ConversationResponse(conversation.getId(), conversation.getTitle(),
+                conversation.getCreatedAt(), conversation.getUpdatedAt());
+    }
+
+    private ConversationDetailResponse toDetail(AssistantConversation conversation) {
+        List<ConversationMessageResponse> messages = conversation.getMessages().stream()
+                .map(m -> new ConversationMessageResponse(m.role(), m.content()))
+                .toList();
+        return new ConversationDetailResponse(conversation.getId(), conversation.getTitle(),
+                conversation.getCreatedAt(), conversation.getUpdatedAt(), messages);
     }
 
     /**
@@ -173,8 +289,9 @@ public class AssistantService {
      * di testo vanno a {@code listener.onToken}, i tool eseguiti a
      * {@code listener.onAction}; a fine turno {@code listener.onDone}
      * (successo) oppure {@code listener.onError} (504/502/500).
+     * AG6 (TAG6.1): al termine il turno è persistito come per la chat bloccante.
      */
-    private void runStream(LlmConfig config, String conversationId, Deque<ChatMessage> history,
+    private void runStream(LlmConfig config, AssistantConversation conversation,
                           String userMessage, List<ChatMessage> messages,
                           AuthenticatedUser user, AssistantStreamListener listener) {
         StringBuilder reply = new StringBuilder();
@@ -218,15 +335,8 @@ public class AssistantService {
                 listener.onToken(fallback);
             }
             String finalReply = reply.toString();
-            synchronized (history) {
-                history.addLast(ChatMessage.user(userMessage));
-                history.addLast(ChatMessage.assistant(finalReply, null));
-                while (history.size() > MAX_MESSAGES_PER_CONVERSATION) {
-                    history.removeFirst();
-                }
-                evictIfNeeded();
-            }
-            listener.onDone(conversationId, actions);
+            persistTurn(conversation, userMessage, finalReply);
+            listener.onDone(conversation.getId(), actions);
         } catch (AssistantTimeoutException e) {
             listener.onError(504, e.getMessage());
         } catch (LlmProviderException e) {
@@ -248,19 +358,6 @@ public class AssistantService {
             return map;
         } catch (Exception e) {
             return Map.of();
-        }
-    }
-
-    /** Evita la crescita illimitata delle conversazioni in memoria. */
-    private void evictIfNeeded() {
-        int toRemove = conversations.size() - MAX_CONVERSATIONS;
-        if (toRemove <= 0) {
-            return;
-        }
-        var it = conversations.keySet().iterator();
-        while (toRemove-- > 0 && it.hasNext()) {
-            it.next();
-            it.remove();
         }
     }
 }

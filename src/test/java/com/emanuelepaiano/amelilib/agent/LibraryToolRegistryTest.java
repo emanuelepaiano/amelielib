@@ -34,8 +34,8 @@ class LibraryToolRegistryTest {
     private LibraryToolRegistry registry;
     private FakeMailService mail;
 
-    private static final AuthenticatedUser ADMIN = new AuthenticatedUser("admin", Role.ADMIN);
-    private static final AuthenticatedUser OPERATOR = new AuthenticatedUser("operatore", Role.OPERATOR);
+    private static final AuthenticatedUser ADMIN = new AuthenticatedUser(1L, "admin", Role.ADMIN);
+    private static final AuthenticatedUser OPERATOR = new AuthenticatedUser(2L, "operatore", Role.OPERATOR);
 
     @BeforeEach
     void setUp() {
