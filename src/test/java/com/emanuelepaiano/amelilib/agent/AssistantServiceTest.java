@@ -3,10 +3,15 @@ package com.emanuelepaiano.amelielib.agent;
 import com.emanuelepaiano.amelielib.dto.AdvancedSettingsRequest;
 import com.emanuelepaiano.amelielib.dto.AssistantRequest;
 import com.emanuelepaiano.amelielib.dto.AssistantResponse;
+import com.emanuelepaiano.amelielib.dto.ConversationDetailResponse;
+import com.emanuelepaiano.amelielib.dto.ConversationResponse;
 import com.emanuelepaiano.amelielib.exception.AssistantNotConfiguredException;
 import com.emanuelepaiano.amelielib.exception.AssistantTimeoutException;
 import com.emanuelepaiano.amelielib.exception.LlmProviderException;
+import com.emanuelepaiano.amelielib.exception.ResourceNotFoundException;
+import com.emanuelepaiano.amelielib.model.AssistantConversation;
 import com.emanuelepaiano.amelielib.model.Role;
+import com.emanuelepaiano.amelielib.repository.AssistantConversationRepository;
 import com.emanuelepaiano.amelielib.service.AdvancedSettingsService;
 import com.emanuelepaiano.amelielib.service.AuthService.AuthenticatedUser;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -14,29 +19,45 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.core.env.StandardEnvironment;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.PageImpl;
 
 import java.nio.file.Path;
+import java.time.LocalDateTime;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 /**
  * AG3 (TAG3.3): unit test di {@link AssistantService} con fakes a mano
  * (nessuna libreria di mock): 503 senza provider configurato, round-trip
  * tool call, limite di 5 iterazioni, propagazione degli errori del provider
  * (502/504), storico multi-turno, argomenti tool non JSON → argomenti vuoti.
+ * AG6 (TAG6.1/TAG6.2): persistenza della conversazione in DB (repository
+ * mockato con store in memoria), finestra LLM degli ultimi 40 messaggi,
+ * guard di proprietà (404), CRUD conversazioni.
  */
 class AssistantServiceTest {
 
     /** AG5 (TAG5.2): chiamante di test con ruolo ADMIN. */
-    private static final AuthenticatedUser ADMIN = new AuthenticatedUser("admin", Role.ADMIN);
+    private static final AuthenticatedUser ADMIN = new AuthenticatedUser(1L, "admin", Role.ADMIN);
 
     @TempDir
     Path tempDir;
@@ -45,6 +66,9 @@ class AssistantServiceTest {
     private AssistantService service;
     private ScriptedProvider provider;
     private FakeToolRegistry toolRegistry;
+    private AssistantConversationRepository conversationRepository;
+    /** AG6: store in memoria dietro il repository mockato. */
+    private final Map<String, AssistantConversation> store = new HashMap<>();
 
     @BeforeEach
     void setUp() {
@@ -52,7 +76,40 @@ class AssistantServiceTest {
                 tempDir.resolve("amelilib-advanced.json").toString(), new StandardEnvironment());
         provider = new ScriptedProvider();
         toolRegistry = new FakeToolRegistry();
-        service = new AssistantService(provider, toolRegistry, settings, new ObjectMapper());
+        store.clear();
+        conversationRepository = mock(AssistantConversationRepository.class);
+        when(conversationRepository.findByIdAndUserId(anyString(), anyLong()))
+                .thenAnswer(inv -> {
+                    AssistantConversation c = store.get(inv.getArgument(0));
+                    return (c != null && c.getUserId().equals(inv.getArgument(1)))
+                            ? Optional.of(c) : Optional.empty();
+                });
+        when(conversationRepository.save(any(AssistantConversation.class)))
+                .thenAnswer(inv -> {
+                    AssistantConversation c = inv.getArgument(0);
+                    store.put(c.getId(), c);
+                    return c;
+                });
+        doAnswer(inv -> {
+                    AssistantConversation c = inv.getArgument(0);
+                    store.remove(c.getId());
+                    return null;
+                }).when(conversationRepository).delete(any(AssistantConversation.class));
+        when(conversationRepository.findByUserIdOrderByUpdatedAtDesc(anyLong(), any(Pageable.class)))
+                .thenAnswer(inv -> {
+                    Long userId = inv.getArgument(0);
+                    Pageable pageable = inv.getArgument(1);
+                    List<AssistantConversation> all = store.values().stream()
+                            .filter(c -> c.getUserId().equals(userId))
+                            .sorted(Comparator.comparing(AssistantConversation::getUpdatedAt).reversed())
+                            .toList();
+                    int from = (int) (pageable.getPageNumber() * pageable.getPageSize());
+                    List<AssistantConversation> content = from < all.size()
+                            ? all.subList(from, Math.min(all.size(), from + pageable.getPageSize()))
+                            : List.of();
+                    return new PageImpl<>(content, pageable, all.size());
+                });
+        service = new AssistantService(provider, toolRegistry, settings, new ObjectMapper(), conversationRepository);
     }
 
     private void configureProvider() {
@@ -135,18 +192,18 @@ class AssistantServiceTest {
                 .isInstanceOf(AssistantTimeoutException.class);
     }
 
-    // TAG3.3: multi-turno — la storia della conversazione è passata al provider
+    // AG6 (TAG6.1): multi-turno — la storia persistita in DB è passata al provider
     @Test
     void chatMultiTurno_mantieneLoStorico() {
         configureProvider();
         provider.enqueue(new LlmResponse("Prima risposta", null),
                 new LlmResponse("Seconda risposta", null));
 
-        AssistantResponse first = service.chat(new AssistantRequest("Prima domanda", "conv-1"), ADMIN);
-        AssistantResponse second = service.chat(new AssistantRequest("Seconda domanda", "conv-1"), ADMIN);
+        AssistantResponse first = service.chat(new AssistantRequest("Prima domanda", null), ADMIN);
+        AssistantResponse second = service.chat(new AssistantRequest("Seconda domanda", first.conversationId()), ADMIN);
 
-        assertThat(first.conversationId()).isEqualTo("conv-1");
-        assertThat(second.conversationId()).isEqualTo("conv-1");
+        assertThat(first.conversationId()).isNotBlank();
+        assertThat(second.conversationId()).isEqualTo(first.conversationId());
 
         // seconda chiamata al provider: system + user(1) + assistant(1) + user(2)
         List<ChatMessage> secondCall = provider.calls.get(1);
@@ -155,6 +212,162 @@ class AssistantServiceTest {
         assertThat(secondCall.get(1).content()).isEqualTo("Prima domanda");
         assertThat(secondCall.get(2).content()).isEqualTo("Prima risposta");
         assertThat(secondCall.get(3).content()).isEqualTo("Seconda domanda");
+    }
+
+    // AG6 (TAG6.1): il turno è persistito in DB — storico completo + titolo dal primo messaggio
+    @Test
+    void chatPersisteIlTurnoNelDB() {
+        configureProvider();
+        provider.enqueue(new LlmResponse("Ciao!", null));
+
+        AssistantResponse response = service.chat(new AssistantRequest("Ciao assistente", null), ADMIN);
+
+        AssistantConversation saved = store.get(response.conversationId());
+        assertThat(saved).isNotNull();
+        assertThat(saved.getUserId()).isEqualTo(1L);
+        assertThat(saved.getTitle()).isEqualTo("Ciao assistente");
+        assertThat(saved.getMessages()).extracting(ChatMessage::role)
+                .containsExactly("user", "assistant");
+        assertThat(saved.getMessages().get(0).content()).isEqualTo("Ciao assistente");
+        assertThat(saved.getMessages().get(1).content()).isEqualTo("Ciao!");
+    }
+
+    // AG6 (TAG6.1): titolo = primo messaggio utente troncato a 100 caratteri
+    @Test
+    void chatTitolo_troncaIlPrimoMessaggio() {
+        configureProvider();
+        provider.enqueue(new LlmResponse("Ok", null));
+
+        AssistantResponse response = service.chat(new AssistantRequest("a".repeat(150), null), ADMIN);
+
+        assertThat(store.get(response.conversationId()).getTitle()).hasSize(100);
+    }
+
+    // AG6 (TAG6.1): finestra LLM = ultimi 40 messaggi dello storico completo
+    @Test
+    void chatFinestraLlm_usaGliUltimi40Messaggi() {
+        configureProvider();
+        // Storico pre-popolato con 42 messaggi (21 coppie user/assistant)
+        AssistantConversation conversation = new AssistantConversation("conv-window", 1L, LocalDateTime.now());
+        for (int i = 1; i <= 21; i++) {
+            conversation.getMessages().add(ChatMessage.user("domanda " + i));
+            conversation.getMessages().add(ChatMessage.assistant("risposta " + i, null));
+        }
+        store.put("conv-window", conversation);
+        provider.enqueue(new LlmResponse("Ok", null));
+
+        service.chat(new AssistantRequest("domanda 22", "conv-window"), ADMIN);
+
+        List<ChatMessage> firstCall = provider.calls.get(0);
+        // system + 40 (ultimi dei 42) + messaggio corrente
+        assertThat(firstCall).hasSize(42);
+        assertThat(firstCall.get(0).role()).isEqualTo("system");
+        assertThat(firstCall.get(1).content()).isEqualTo("domanda 2");
+        assertThat(firstCall.get(39).content()).isEqualTo("domanda 21");
+        assertThat(firstCall.get(40).content()).isEqualTo("risposta 21");
+        assertThat(firstCall.get(41).content()).isEqualTo("domanda 22");
+    }
+
+    // AG6 (TAG6.1): conversationId sconosciuto → 404
+    @Test
+    void chatConversazioneSconosciuta_lanciaResourceNotFoundException() {
+        configureProvider();
+
+        assertThatThrownBy(() -> service.chat(new AssistantRequest("Ciao", "sconosciuta"), ADMIN))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    // AG6 (TAG6.1): conversazione di un altro utente → 404
+    @Test
+    void chatConversazioneAltrui_lanciaResourceNotFoundException() {
+        configureProvider();
+        store.put("conv-altrui", new AssistantConversation("conv-altrui", 2L, LocalDateTime.now()));
+
+        assertThatThrownBy(() -> service.chat(new AssistantRequest("Ciao", "conv-altrui"), ADMIN))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    // AG6 (TAG6.2): crea una conversazione con titolo opzionale
+    @Test
+    void createConversation_creaLaConversazione() {
+        ConversationResponse created = service.createConversation("La mia chat", ADMIN);
+
+        assertThat(created.id()).isNotBlank();
+        assertThat(created.title()).isEqualTo("La mia chat");
+        assertThat(store.get(created.id())).isNotNull();
+    }
+
+    // AG6 (TAG6.2): titolo assente → titolo null (impostato dal primo messaggio)
+    @Test
+    void createConversationTitoloAssente_titoloNull() {
+        ConversationResponse created = service.createConversation(null, ADMIN);
+
+        assertThat(created.title()).isNull();
+    }
+
+    // AG6 (TAG6.2): elenco — solo le conversazioni del chiamante, updatedAt decrescente
+    @Test
+    void listConversations_restituisceSoloLeProprie() {
+        AssistantConversation own1 = new AssistantConversation("own-1", 1L, LocalDateTime.now().minusMinutes(5));
+        own1.setUpdatedAt(LocalDateTime.now().minusMinutes(5));
+        AssistantConversation own2 = new AssistantConversation("own-2", 1L, LocalDateTime.now());
+        own2.setUpdatedAt(LocalDateTime.now());
+        AssistantConversation foreign = new AssistantConversation("foreign-1", 2L, LocalDateTime.now());
+        store.put("own-1", own1);
+        store.put("own-2", own2);
+        store.put("foreign-1", foreign);
+
+        Page<ConversationResponse> page = service.listConversations(ADMIN, 0, 10);
+
+        assertThat(page.getTotalElements()).isEqualTo(2);
+        assertThat(page.getContent()).extracting(ConversationResponse::id)
+                .containsExactly("own-2", "own-1");
+    }
+
+    // AG6 (TAG6.2): dettaglio con i messaggi
+    @Test
+    void getConversation_restituisceIMessaggi() {
+        AssistantConversation conversation = new AssistantConversation("conv-1", 1L, LocalDateTime.now());
+        conversation.setTitle("Test");
+        conversation.getMessages().add(ChatMessage.user("Ciao"));
+        conversation.getMessages().add(ChatMessage.assistant("Ciao!", null));
+        store.put("conv-1", conversation);
+
+        ConversationDetailResponse detail = service.getConversation("conv-1", ADMIN);
+
+        assertThat(detail.id()).isEqualTo("conv-1");
+        assertThat(detail.title()).isEqualTo("Test");
+        assertThat(detail.messages()).hasSize(2);
+        assertThat(detail.messages().get(0).role()).isEqualTo("user");
+        assertThat(detail.messages().get(1).content()).isEqualTo("Ciao!");
+    }
+
+    // AG6 (TAG6.2): dettaglio di una conversazione altrui → 404
+    @Test
+    void getConversationAltrui_lanciaResourceNotFoundException() {
+        store.put("conv-altrui", new AssistantConversation("conv-altrui", 2L, LocalDateTime.now()));
+
+        assertThatThrownBy(() -> service.getConversation("conv-altrui", ADMIN))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    // AG6 (TAG6.2): elimina la conversazione del chiamante
+    @Test
+    void deleteConversation_eliminaLaConversazione() {
+        store.put("conv-1", new AssistantConversation("conv-1", 1L, LocalDateTime.now()));
+
+        service.deleteConversation("conv-1", ADMIN);
+
+        assertThat(store).doesNotContainKey("conv-1");
+    }
+
+    // AG6 (TAG6.2): eliminazione di una conversazione altrui → 404
+    @Test
+    void deleteConversationAltrui_lanciaResourceNotFoundException() {
+        store.put("conv-altrui", new AssistantConversation("conv-altrui", 2L, LocalDateTime.now()));
+
+        assertThatThrownBy(() -> service.deleteConversation("conv-altrui", ADMIN))
+                .isInstanceOf(ResourceNotFoundException.class);
     }
 
     // TAG3.3: argomenti tool non JSON → il tool riceve argomenti vuoti

@@ -465,6 +465,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/assistant/conversations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Elenco delle conversazioni dell'assistente (AG6)
+         * @description Conversazioni del chiamante, ordinate per updatedAt decrescente (paginato: page/size). Ogni elemento: id, title (primo messaggio utente troncato), createdAt, updatedAt. Tutti i ruoli autenticati; sono visibili solo le conversazioni del chiamante.
+         */
+        get: operations["listConversations"];
+        put?: never;
+        /**
+         * Crea una nuova conversazione dell'assistente (AG6)
+         * @description Crea una conversazione del chiamante (id UUID generato dal server). body opzionale: title (max 200 caratteri; se assente viene impostato dal primo messaggio). 201 con la conversazione creata. Tutti i ruoli autenticati.
+         */
+        post: operations["createConversation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/assistant/chat": {
         parameters: {
             query?: never;
@@ -476,9 +500,29 @@ export interface paths {
         put?: never;
         /**
          * Chat con l'assistente AI
-         * @description body: message (obbligatorio) + conversationId (opzionale, per continuare una conversazione esistente). L'assistente usa i tool della libreria (libri/iscritti/prestiti/posizioni) via function calling (ciclo limitato: max 5 iterazioni, timeout 60 s). Risposta: reply (testo del modello), actions (tool eseguiti), conversationId. 503 se nessun provider LLM è configurato (Impostazioni → Avanzate), 502 su errore del provider, 504 su timeout. Tutti i ruoli autenticati.
+         * @description body: message (obbligatorio) + conversationId (opzionale, per continuare una conversazione esistente). L'assistente usa i tool della libreria (libri/iscritti/prestiti/posizioni) via function calling (ciclo limitato: max 5 iterazioni, timeout 60 s). Risposta: reply (testo del modello), actions (tool eseguiti), conversationId. AG6: la storia della conversazione è persistita in database — conversationId assente crea una nuova conversazione (id UUID generato dal server), altrimenti deve essere una conversazione del chiamante (404 se sconosciuta o di un altro utente). 503 se nessun provider LLM è configurato (Impostazioni → Avanzate), 502 su errore del provider, 504 su timeout. Tutti i ruoli autenticati; il tool send_email (AG5) è disponibile solo per il ruolo ADMIN.
          */
         post: operations["chat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assistant/chat/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Chat con l'assistente AI in streaming (SSE)
+         * @description body: message (obbligatorio) + conversationId (opzionale, per continuare una conversazione esistente). Risposta: flusso Server-Sent Events (text/event-stream) con gli eventi: `token` ({"text": "…"}) per ogni chunk di testo, `action` ({"tool": "…"}) per ogni tool eseguito, `done` ({"conversationId": "…", "actions": […]}) a fine turno, `error` ({"status": 503|502|504, "message": "…"}) in caso di errore a metà flusso. 503 (JSON, prima dell'inizio dello stream) se nessun provider LLM è configurato. AG6: la storia della conversazione è persistita in database — conversationId assente crea una nuova conversazione, altrimenti deve essere una conversazione del chiamante (404 JSON, prima dell'inizio dello stream). Tutti i ruoli autenticati; il tool send_email (AG5) è disponibile solo per il ruolo ADMIN.
+         */
+        post: operations["chatStream"];
         delete?: never;
         options?: never;
         head?: never;
@@ -724,6 +768,30 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assistant/conversations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dettaglio di una conversazione dell'assistente (AG6)
+         * @description Conversazione del chiamante con i messaggi (role: user/assistant). 404 se l'id è sconosciuto o la conversazione non è del chiamante. Tutti i ruoli autenticati.
+         */
+        get: operations["getConversation"];
+        put?: never;
+        post?: never;
+        /**
+         * Elimina una conversazione dell'assistente (AG6)
+         * @description Elimina la conversazione del chiamante (204). 404 se l'id è sconosciuto o la conversazione non è del chiamante. Tutti i ruoli autenticati.
+         */
+        delete: operations["deleteConversation"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1028,6 +1096,17 @@ export interface components {
             /** Format: date-time */
             expiresAt?: string;
         };
+        ConversationCreateRequest: {
+            title?: string;
+        };
+        ConversationResponse: {
+            id?: string;
+            title?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
         AssistantRequest: {
             message: string;
             conversationId?: string;
@@ -1036,6 +1115,10 @@ export interface components {
             reply: string;
             actions: string[];
             conversationId: string;
+        };
+        SseEmitter: {
+            /** Format: int64 */
+            timeout?: number;
         };
         UserCreateRequest: {
             username: string;
@@ -1127,29 +1210,29 @@ export interface components {
             totalPages?: number;
             /** Format: int64 */
             totalElements?: number;
-            pageable?: components["schemas"]["PageableObject"];
-            /** Format: int32 */
-            numberOfElements?: number;
             /** Format: int32 */
             size?: number;
             content?: components["schemas"]["MemberResponse"][];
             /** Format: int32 */
             number?: number;
-            sort?: components["schemas"]["SortObject"][];
+            /** Format: int32 */
+            numberOfElements?: number;
             first?: boolean;
             last?: boolean;
+            sort?: components["schemas"]["SortObject"][];
+            pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
         PageableObject: {
-            paged?: boolean;
-            unpaged?: boolean;
+            /** Format: int64 */
+            offset?: number;
+            sort?: components["schemas"]["SortObject"][];
             /** Format: int32 */
             pageNumber?: number;
             /** Format: int32 */
             pageSize?: number;
-            /** Format: int64 */
-            offset?: number;
-            sort?: components["schemas"]["SortObject"][];
+            paged?: boolean;
+            unpaged?: boolean;
         };
         SortObject: {
             direction?: string;
@@ -1163,17 +1246,17 @@ export interface components {
             totalPages?: number;
             /** Format: int64 */
             totalElements?: number;
-            pageable?: components["schemas"]["PageableObject"];
-            /** Format: int32 */
-            numberOfElements?: number;
             /** Format: int32 */
             size?: number;
             content?: components["schemas"]["LocationResponse"][];
             /** Format: int32 */
             number?: number;
-            sort?: components["schemas"]["SortObject"][];
+            /** Format: int32 */
+            numberOfElements?: number;
             first?: boolean;
             last?: boolean;
+            sort?: components["schemas"]["SortObject"][];
+            pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
         PageLoanResponse: {
@@ -1181,17 +1264,17 @@ export interface components {
             totalPages?: number;
             /** Format: int64 */
             totalElements?: number;
-            pageable?: components["schemas"]["PageableObject"];
-            /** Format: int32 */
-            numberOfElements?: number;
             /** Format: int32 */
             size?: number;
             content?: components["schemas"]["LoanResponse"][];
             /** Format: int32 */
             number?: number;
-            sort?: components["schemas"]["SortObject"][];
+            /** Format: int32 */
+            numberOfElements?: number;
             first?: boolean;
             last?: boolean;
+            sort?: components["schemas"]["SortObject"][];
+            pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
         BrandResponse: {
@@ -1204,17 +1287,17 @@ export interface components {
             totalPages?: number;
             /** Format: int64 */
             totalElements?: number;
-            pageable?: components["schemas"]["PageableObject"];
-            /** Format: int32 */
-            numberOfElements?: number;
             /** Format: int32 */
             size?: number;
             content?: components["schemas"]["BookResponse"][];
             /** Format: int32 */
             number?: number;
-            sort?: components["schemas"]["SortObject"][];
+            /** Format: int32 */
+            numberOfElements?: number;
             first?: boolean;
             last?: boolean;
+            sort?: components["schemas"]["SortObject"][];
+            pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
         MeResponse: {
@@ -1223,22 +1306,53 @@ export interface components {
             role?: "ADMIN" | "OPERATOR";
             avatar?: string;
         };
+        PageConversationResponse: {
+            /** Format: int32 */
+            totalPages?: number;
+            /** Format: int64 */
+            totalElements?: number;
+            /** Format: int32 */
+            size?: number;
+            content?: components["schemas"]["ConversationResponse"][];
+            /** Format: int32 */
+            number?: number;
+            /** Format: int32 */
+            numberOfElements?: number;
+            first?: boolean;
+            last?: boolean;
+            sort?: components["schemas"]["SortObject"][];
+            pageable?: components["schemas"]["PageableObject"];
+            empty?: boolean;
+        };
+        ConversationDetailResponse: {
+            id?: string;
+            title?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            messages?: components["schemas"]["ConversationMessageResponse"][];
+        };
+        ConversationMessageResponse: {
+            role?: string;
+            content?: string;
+        };
         PageUserResponse: {
             /** Format: int32 */
             totalPages?: number;
             /** Format: int64 */
             totalElements?: number;
-            pageable?: components["schemas"]["PageableObject"];
-            /** Format: int32 */
-            numberOfElements?: number;
             /** Format: int32 */
             size?: number;
             content?: components["schemas"]["UserResponse"][];
             /** Format: int32 */
             number?: number;
-            sort?: components["schemas"]["SortObject"][];
+            /** Format: int32 */
+            numberOfElements?: number;
             first?: boolean;
             last?: boolean;
+            sort?: components["schemas"]["SortObject"][];
+            pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
         BackupExportResponse: {
@@ -2148,6 +2262,53 @@ export interface operations {
             };
         };
     };
+    listConversations: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageConversationResponse"];
+                };
+            };
+        };
+    };
+    createConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ConversationCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ConversationResponse"];
+                };
+            };
+        };
+    };
     chat: {
         parameters: {
             query?: never;
@@ -2168,6 +2329,30 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["AssistantResponse"];
+                };
+            };
+        };
+    };
+    chatStream: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["SseEmitter"];
                 };
             };
         };
@@ -2453,6 +2638,48 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["MeResponse"];
                 };
+            };
+        };
+    };
+    getConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ConversationDetailResponse"];
+                };
+            };
+        };
+    };
+    deleteConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { AssistantPage } from './AssistantPage'
-import { renderWithProviders } from '../test/test-utils'
+import { renderWithProviders, page } from '../test/test-utils'
 import { clearSession, setSession } from '../lib/auth'
 
 type FetchCall = { url: string; init?: RequestInit }
@@ -181,5 +181,114 @@ describe('AssistantPage (AG3 + ST2: assistente AI in streaming)', () => {
         "Fai una domanda sui libri, sugli iscritti o sui prestiti: l'assistente può anche eseguire operazioni sulla libreria."
       )
     ).toBeInTheDocument()
+  })
+})
+
+describe('AssistantPage (AG6 TAG6.3: cronologia conversazioni)', () => {
+  const CONV1 = {
+    id: 'conv-1',
+    title: 'Quanti libri ci sono?',
+    createdAt: '2026-12-01T10:00:00',
+    updatedAt: '2026-12-01T10:05:00'
+  }
+  const CONV2 = {
+    id: 'conv-2',
+    title: 'Prestiti in scadenza',
+    createdAt: '2026-12-02T09:00:00',
+    updatedAt: '2026-12-02T09:01:00'
+  }
+
+  /** Mock API conversazioni: lista, dettaglio, delete (stato mutabile) + stream. */
+  function mockConversations() {
+    const items = [CONV1, CONV2]
+    const messages: Record<string, Array<{ role: string; content: string }>> = {
+      'conv-2': [
+        { role: 'user', content: 'Ci sono prestiti in scadenza?' },
+        { role: 'assistant', content: 'Sì, 2 prestiti sono in scadenza.' }
+      ]
+    }
+    const calls: FetchCall[] = []
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      calls.push({ url, init })
+      if (url === '/api/assistant/conversations?page=0&size=50') {
+        return { ok: true, status: 200, json: async () => page(items.length, [...items], 50) } as unknown as Response
+      }
+      const m = url.match(/^\/api\/assistant\/conversations\/([^/]+)$/)
+      if (m) {
+        const id = m[1]
+        if (init?.method === 'DELETE') {
+          const i = items.findIndex(c => c.id === id)
+          if (i >= 0) items.splice(i, 1)
+          return { ok: true, status: 204, json: async () => undefined } as unknown as Response
+        }
+        const c = items.find(x => x.id === id)
+        if (!c) return { ok: false, status: 404, json: async () => ({ message: 'Risorsa non trovata' }) } as unknown as Response
+        return { ok: true, status: 200, json: async () => ({ ...c, messages: messages[id] ?? [] }) } as unknown as Response
+      }
+      if (url === '/api/assistant/chat/stream') {
+        return {
+          ok: true,
+          status: 200,
+          body: sseBody([
+            { event: 'token', data: { text: 'RISPOSTA' } },
+            { event: 'done', data: { conversationId: 'conv-2', actions: [] } }
+          ])
+        } as unknown as Response
+      }
+      return { ok: true, status: 200, json: async () => ({}) } as unknown as Response
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    return { calls }
+  }
+
+  it('RENDER la cronologia con titolo e data di ogni conversazione', async () => {
+    mockConversations()
+    renderAssistant()
+
+    expect(await screen.findByText('Quanti libri ci sono?')).toBeInTheDocument()
+    expect(screen.getByText('Prestiti in scadenza')).toBeInTheDocument()
+    // date formattate nella locale UI (it: gg/mm/aaaa)
+    expect(screen.getByText('01/12/2026')).toBeInTheDocument()
+    expect(screen.getByText('02/12/2026')).toBeInTheDocument()
+  })
+
+  it('RIPRENDE una conversazione: carica i messaggi e usa il suo conversationId nel prossimo invio', async () => {
+    const { calls } = mockConversations()
+    renderAssistant()
+
+    fireEvent.click(await screen.findByText('Prestiti in scadenza'))
+
+    expect(await screen.findByText('Sì, 2 prestiti sono in scadenza.')).toBeInTheDocument()
+    expect(screen.getByText('Ci sono prestiti in scadenza?')).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText('Scrivi un messaggio…'), { target: { value: 'Grazie' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Invia' }))
+    expect(await screen.findByText('RISPOSTA')).toBeInTheDocument()
+
+    const call = calls.find(c => c.url === '/api/assistant/chat/stream')
+    expect(JSON.parse(call!.init!.body as string)).toEqual({ message: 'Grazie', conversationId: 'conv-2' })
+  })
+
+  it('ELIMINA una conversazione dopo la conferma: DELETE 204 e scompare dalla cronologia', async () => {
+    const { calls } = mockConversations()
+    renderAssistant()
+    await screen.findByText('Prestiti in scadenza')
+
+    // un tasto cestino per conversazione: il secondo è quello di conv-2
+    fireEvent.click(screen.getAllByRole('button', { name: 'Elimina conversazione' })[1])
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+    expect(
+      screen.getByText("Vuoi eliminare la conversazione «Prestiti in scadenza»? L'operazione non può essere annullata.")
+    ).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Elimina' }))
+
+    await waitFor(() => {
+      expect(calls.some(c => c.init?.method === 'DELETE' && c.url === '/api/assistant/conversations/conv-2')).toBe(true)
+    })
+    // dopo l'invalidazione la lista viene ricaricata: la conversazione scompare
+    await waitFor(() => {
+      expect(screen.queryByText('Prestiti in scadenza')).not.toBeInTheDocument()
+    })
   })
 })

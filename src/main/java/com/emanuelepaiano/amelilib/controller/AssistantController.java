@@ -5,16 +5,26 @@ import com.emanuelepaiano.amelielib.agent.AssistantStreamListener;
 import com.emanuelepaiano.amelielib.config.AuthFilter;
 import com.emanuelepaiano.amelielib.dto.AssistantRequest;
 import com.emanuelepaiano.amelielib.dto.AssistantResponse;
+import com.emanuelepaiano.amelielib.dto.ConversationCreateRequest;
+import com.emanuelepaiano.amelielib.dto.ConversationDetailResponse;
+import com.emanuelepaiano.amelielib.dto.ConversationResponse;
 import com.emanuelepaiano.amelielib.service.AuthService.AuthenticatedUser;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import org.springframework.data.domain.Page;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
@@ -30,6 +40,10 @@ import java.util.Map;
  * eventi {@code token}, {@code action}, {@code done} e {@code error}.
  * AG5 (TAG5.2): il chiamante autenticato viene passato al servizio — il tool
  * {@code send_email} è esposto ed eseguito solo per il ruolo ADMIN.
+ * AG6 (TAG6.1/TAG6.2): la storia della conversazione è persistita in database
+ * e appartiene all'utente chiamante — {@code conversationId} sconosciuto o di
+ * un altro utente → 404; {@code GET/POST/DELETE /conversations} gestisce le
+ * conversazioni del chiamante.
  */
 @RestController
 @RequestMapping("/api/assistant")
@@ -53,6 +67,9 @@ public class AssistantController {
                     + "L'assistente usa i tool della libreria (libri/iscritti/prestiti/posizioni) via function calling "
                     + "(ciclo limitato: max 5 iterazioni, timeout 60 s). "
                     + "Risposta: reply (testo del modello), actions (tool eseguiti), conversationId. "
+                    + "AG6: la storia della conversazione è persistita in database — conversationId assente crea una nuova "
+                    + "conversazione (id UUID generato dal server), altrimenti deve essere una conversazione del chiamante "
+                    + "(404 se sconosciuta o di un altro utente). "
                     + "503 se nessun provider LLM è configurato (Impostazioni → Avanzate), 502 su errore del provider, 504 su timeout. "
                     + "Tutti i ruoli autenticati; il tool send_email (AG5) è disponibile solo per il ruolo ADMIN.")
     public AssistantResponse chat(@Valid @RequestBody AssistantRequest request, HttpServletRequest httpRequest) {
@@ -68,6 +85,8 @@ public class AssistantController {
                     + "`done` ({\"conversationId\": \"…\", \"actions\": […]}) a fine turno, "
                     + "`error` ({\"status\": 503|502|504, \"message\": \"…\"}) in caso di errore a metà flusso. "
                     + "503 (JSON, prima dell'inizio dello stream) se nessun provider LLM è configurato. "
+                    + "AG6: la storia della conversazione è persistita in database — conversationId assente crea una nuova "
+                    + "conversazione, altrimenti deve essere una conversazione del chiamante (404 JSON, prima dell'inizio dello stream). "
                     + "Tutti i ruoli autenticati; il tool send_email (AG5) è disponibile solo per il ruolo ADMIN.")
     public SseEmitter chatStream(@Valid @RequestBody AssistantRequest request, HttpServletRequest httpRequest) {
         SseEmitter emitter = new SseEmitter(STREAM_TIMEOUT_MS);
@@ -97,6 +116,52 @@ public class AssistantController {
         };
         assistantService.streamChat(request, currentUser(httpRequest), listener);
         return emitter;
+    }
+
+    @GetMapping("/conversations")
+    @Operation(summary = "Elenco delle conversazioni dell'assistente (AG6)",
+            description = "Conversazioni del chiamante, ordinate per updatedAt decrescente (paginato: page/size). "
+                    + "Ogni elemento: id, title (primo messaggio utente troncato), createdAt, updatedAt. "
+                    + "Tutti i ruoli autenticati; sono visibili solo le conversazioni del chiamante.")
+    public ResponseEntity<Page<ConversationResponse>> listConversations(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            HttpServletRequest httpRequest) {
+        return ResponseEntity.ok(assistantService.listConversations(currentUser(httpRequest), page, size));
+    }
+
+    @GetMapping("/conversations/{id}")
+    @Operation(summary = "Dettaglio di una conversazione dell'assistente (AG6)",
+            description = "Conversazione del chiamante con i messaggi (role: user/assistant). "
+                    + "404 se l'id è sconosciuto o la conversazione non è del chiamante. "
+                    + "Tutti i ruoli autenticati.")
+    public ResponseEntity<ConversationDetailResponse> getConversation(
+            @PathVariable String id, HttpServletRequest httpRequest) {
+        return ResponseEntity.ok(assistantService.getConversation(id, currentUser(httpRequest)));
+    }
+
+    @PostMapping("/conversations")
+    @Operation(summary = "Crea una nuova conversazione dell'assistente (AG6)",
+            description = "Crea una conversazione del chiamante (id UUID generato dal server). "
+                    + "body opzionale: title (max 200 caratteri; se assente viene impostato dal primo messaggio). "
+                    + "201 con la conversazione creata. Tutti i ruoli autenticati.")
+    public ResponseEntity<ConversationResponse> createConversation(
+            @Valid @RequestBody(required = false) ConversationCreateRequest request,
+            HttpServletRequest httpRequest) {
+        String title = request == null ? null : request.title();
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(assistantService.createConversation(title, currentUser(httpRequest)));
+    }
+
+    @DeleteMapping("/conversations/{id}")
+    @Operation(summary = "Elimina una conversazione dell'assistente (AG6)",
+            description = "Elimina la conversazione del chiamante (204). "
+                    + "404 se l'id è sconosciuto o la conversazione non è del chiamante. "
+                    + "Tutti i ruoli autenticati.")
+    public ResponseEntity<Void> deleteConversation(
+            @PathVariable String id, HttpServletRequest httpRequest) {
+        assistantService.deleteConversation(id, currentUser(httpRequest));
+        return ResponseEntity.noContent().build();
     }
 
     /** AG5 (TAG5.2): utente autenticato impostato da {@link AuthFilter} (FE9/AM2). */

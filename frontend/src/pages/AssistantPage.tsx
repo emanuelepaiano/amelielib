@@ -3,11 +3,20 @@ import { useNavigate } from 'react-router-dom'
 import { useI18n } from '../i18n'
 import { useToast } from '../lib/toast'
 import { getSession } from '../lib/auth'
+import { fmtDate } from '../lib/format'
+import { cn } from '../lib/cn'
 import { useAssistantStream } from '../hooks/use-assistant-stream'
+import {
+  useAssistantConversations,
+  useAssistantConversation,
+  useAssistantConversationMutations,
+  type Conversation
+} from '../hooks/use-assistant-conversations'
 import { Badge } from '../components/ui/badge'
 import { Button } from '../components/ui/button'
 import { Textarea } from '../components/ui/textarea'
-import { IconChat } from '../components/icons'
+import { Dialog, DialogBody, DialogFoot, DialogHead } from '../components/ui/dialog'
+import { IconChat, IconTrash } from '../components/icons'
 
 /** Messaggio della conversazione: `actions` = nomi dei tool eseguiti dall'assistente. */
 interface ChatMsg {
@@ -29,7 +38,7 @@ interface ChatMsg {
  * impostazioni per gli Administrator).
  */
 export function AssistantPage() {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   const { toast } = useToast()
   const stream = useAssistantStream()
   const session = getSession()
@@ -39,8 +48,14 @@ export function AssistantPage() {
   const [input, setInput] = useState('')
   const [conversationId, setConversationId] = useState<string | null>(null)
   const [notConfigured, setNotConfigured] = useState(false)
+  const [deleteTarget, setDeleteTarget] = useState<Conversation | null>(null)
   const nextId = useRef(1)
   const bottomRef = useRef<HTMLDivElement>(null)
+
+  // AG6 (TAG6.3): cronologia — elenco delle conversazioni + dettaglio della selezionata
+  const conversations = useAssistantConversations()
+  const detail = useAssistantConversation(conversationId)
+  const { remove } = useAssistantConversationMutations()
 
   const busy = stream.streaming
   const last = messages[messages.length - 1]
@@ -51,6 +66,15 @@ export function AssistantPage() {
   useEffect(() => {
     bottomRef.current?.scrollIntoView?.({ behavior: 'smooth' })
   }, [messages, busy])
+
+  // AG6 (TAG6.3): al resume carica i messaggi della conversazione selezionata
+  useEffect(() => {
+    const msgs = conversationId ? detail.data?.messages : undefined
+    if (msgs) {
+      setMessages(msgs.map((m, i) => ({ id: i + 1, role: m.role as 'user' | 'assistant', content: m.content ?? '' })))
+      nextId.current = msgs.length + 1
+    }
+  }, [conversationId, detail.data])
 
   function send() {
     const text = input.trim()
@@ -97,8 +121,68 @@ export function AssistantPage() {
     setNotConfigured(false)
   }
 
+  // AG6 (TAG6.3): riprende una conversazione dalla cronologia
+  function resume(id: string) {
+    if (busy || id === conversationId) return
+    setConversationId(id)
+    setNotConfigured(false)
+  }
+
+  // AG6 (TAG6.3): elimina la conversazione confermata nel dialog
+  function confirmDelete() {
+    if (!deleteTarget?.id) return
+    const id = deleteTarget.id
+    remove.mutate(id, {
+      onSuccess: () => {
+        if (id === conversationId) newChat()
+        setDeleteTarget(null)
+      }
+    })
+  }
+
   return (
-    <div className="flex h-full flex-col overflow-hidden rounded-card border border-line bg-card shadow-card">
+    <div className="flex h-full overflow-hidden rounded-card border border-line bg-card shadow-card">
+      {/* Sidebar: cronologia delle conversazioni (AG6 TAG6.3) */}
+      <aside className="hidden w-60 shrink-0 flex-col border-r border-line sm:flex">
+        <div className="border-b border-line px-3 py-2.5">
+          <h3 className="text-[12.5px] font-semibold text-muted">{t('assistant.history')}</h3>
+        </div>
+        <div className="flex-1 overflow-y-auto p-2">
+          {(conversations.data?.content ?? []).length === 0 ? (
+            <p className="px-1.5 py-2 text-[12.5px] text-muted">{t('assistant.historyEmpty')}</p>
+          ) : (
+            (conversations.data?.content ?? []).map(c => (
+              <div
+                key={c.id}
+                className={cn(
+                  'mb-1 flex items-center gap-1 rounded-lg px-2 py-1.5',
+                  c.id === conversationId ? 'bg-hover' : 'hover:bg-hover'
+                )}
+              >
+                <button
+                  type="button"
+                  onClick={() => c.id && resume(c.id)}
+                  className="min-w-0 flex-1 cursor-pointer text-left"
+                >
+                  <span className="block truncate text-[13px] font-medium">{c.title}</span>
+                  <span className="block text-[11px] text-muted">{fmtDate(c.updatedAt?.slice(0, 10), lang)}</span>
+                </button>
+                <button
+                  type="button"
+                  aria-label={t('assistant.delete')}
+                  onClick={() => setDeleteTarget(c)}
+                  className="shrink-0 cursor-pointer rounded p-1 text-muted hover:bg-danger-soft hover:text-danger"
+                >
+                  <IconTrash size={13} />
+                </button>
+              </div>
+            ))
+          )}
+        </div>
+      </aside>
+
+      {/* Colonna chat */}
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
       {/* Header: titolo + nuova conversazione */}
       <div className="flex items-center justify-between border-b border-line px-4 py-2.5">
         <div className="flex items-center gap-2">
@@ -180,6 +264,23 @@ export function AssistantPage() {
           </Button>
         </div>
       </div>
+      </div>
+
+      {/* Dialog: conferma eliminazione conversazione (AG6 TAG6.3) */}
+      <Dialog open={deleteTarget !== null} onClose={() => setDeleteTarget(null)} danger>
+        <DialogHead title={t('assistant.deleteTitle')} danger onClose={() => setDeleteTarget(null)} />
+        <DialogBody>
+          <p className="text-[13px] text-muted">{t('assistant.deleteBody', { title: deleteTarget?.title ?? '' })}</p>
+        </DialogBody>
+        <DialogFoot>
+          <Button variant="outline" size="sm" onClick={() => setDeleteTarget(null)}>
+            {t('common.cancel')}
+          </Button>
+          <Button variant="danger" size="sm" disabled={remove.isPending} onClick={confirmDelete}>
+            {t('assistant.deleteConfirm')}
+          </Button>
+        </DialogFoot>
+      </Dialog>
     </div>
   )
 }
