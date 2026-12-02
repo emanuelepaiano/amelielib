@@ -1097,12 +1097,12 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 
 - [x] **TAG6.1**: JPA entity `AssistantConversation` + repository; `AssistantService` persists history per turn (replaces the in-memory map; LLM window = last 40 messages, the DB keeps the full history) — **S95**
 - [x] **TAG6.2**: endpoints — `GET /api/assistant/conversations` (own only, paginated, `updatedAt` desc), `GET /api/assistant/conversations/{id}` (messages), `DELETE /api/assistant/conversations/{id}` (own only; 404 unknown/foreign), `POST /api/assistant/conversations` (create, optional title; auto-created on first message) + springdoc — **S95**
-- [ ] **TAG6.3**: frontend — history sidebar in the Assistant page (title + date), click to resume (loads messages, sets `conversationId`), delete button with confirmation, "Nuova conversazione" resets; i18n ×10; tests — **S96**
+- [x] **TAG6.3**: frontend — history sidebar in the Assistant page (title + date), click to resume (loads messages, sets `conversationId`), delete button with confirmation, "Nuova conversazione" resets; i18n ×10; tests — **S96**
 
 **Acceptance criteria**
-- [ ] A conversation survives an app restart and can be resumed from the list
-- [ ] A user sees only their own conversations; delete removes them (204) and they disappear from the list
-- [ ] `mvn verify` green + `npm test` green + `tsc && vite build` green
+- [x] A conversation survives an app restart and can be resumed from the list
+- [x] A user sees only their own conversations; delete removes them (204) and they disappear from the list
+- [x] `mvn verify` green + `npm test` green + `tsc && vite build` green
 
 **Dependencies**: AG3/ST1/ST2. **Estimate**: 2 sessions (backend, frontend).
 
