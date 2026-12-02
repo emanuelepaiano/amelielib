@@ -6,6 +6,7 @@ import com.emanuelepaiano.amelielib.exception.AssistantNotConfiguredException;
 import com.emanuelepaiano.amelielib.exception.AssistantTimeoutException;
 import com.emanuelepaiano.amelielib.exception.LlmProviderException;
 import com.emanuelepaiano.amelielib.service.AdvancedSettingsService;
+import com.emanuelepaiano.amelielib.service.AuthService.AuthenticatedUser;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Service;
 
@@ -69,11 +70,13 @@ public class AssistantService {
     /**
      * Esegue un turno di chat: il modello può richiamare i tool della
      * libreria (function calling) fino a produrre la risposta finale.
+     * AG5 (TAG5.2): {@code user} è il chiamante autenticato — il registro
+     * espone ed esegue il tool {@code send_email} solo per il ruolo ADMIN.
      *
      * @throws AssistantNotConfiguredException 503 se il provider non è configurato
      * @throws AssistantTimeoutException       504 se il limite di 60 s è superato
      */
-    public AssistantResponse chat(AssistantRequest request) {
+    public AssistantResponse chat(AssistantRequest request, AuthenticatedUser user) {
         LlmConfig config = settings.llmConfig();
         if (!config.configured()) {
             throw new AssistantNotConfiguredException(
@@ -100,12 +103,12 @@ public class AssistantService {
             if (System.currentTimeMillis() - start > TIMEOUT.toMillis()) {
                 throw new AssistantTimeoutException("Timeout della conversazione (limite 60 s).");
             }
-            LlmResponse response = provider.chat(config, messages, toolRegistry.specs());
+            LlmResponse response = provider.chat(config, messages, toolRegistry.specs(user));
             if (response.toolCalls() != null && !response.toolCalls().isEmpty()) {
                 messages.add(ChatMessage.assistant(response.content(), response.toolCalls()));
                 for (ChatMessage.ToolCall call : response.toolCalls()) {
                     Map<String, Object> args = parseArguments(call.arguments());
-                    String result = toolRegistry.execute(call.name(), args);
+                    String result = toolRegistry.execute(call.name(), args, user);
                     messages.add(ChatMessage.tool(call.id(), result));
                     actions.add(call.name());
                 }
@@ -137,10 +140,12 @@ public class AssistantService {
      * provider è validata in modo sincrono (503 prima dell'inizio dello
      * stream); il ciclo LLM ↔ tool gira su un thread di background e
      * consegna i chunk via {@code listener}.
+     * AG5 (TAG5.2): {@code user} è il chiamante autenticato — il tool
+     * {@code send_email} è esposto ed eseguito solo per il ruolo ADMIN.
      *
      * @throws AssistantNotConfiguredException 503 se il provider non è configurato
      */
-    public void streamChat(AssistantRequest request, AssistantStreamListener listener) {
+    public void streamChat(AssistantRequest request, AuthenticatedUser user, AssistantStreamListener listener) {
         LlmConfig config = settings.llmConfig();
         if (!config.configured()) {
             throw new AssistantNotConfiguredException(
@@ -159,7 +164,7 @@ public class AssistantService {
         }
         messages.add(ChatMessage.user(request.message()));
 
-        streamExecutor.execute(() -> runStream(config, conversationId, history, request.message(), messages, listener));
+        streamExecutor.execute(() -> runStream(config, conversationId, history, request.message(), messages, user, listener));
     }
 
     /**
@@ -170,7 +175,8 @@ public class AssistantService {
      * (successo) oppure {@code listener.onError} (504/502/500).
      */
     private void runStream(LlmConfig config, String conversationId, Deque<ChatMessage> history,
-                          String userMessage, List<ChatMessage> messages, AssistantStreamListener listener) {
+                          String userMessage, List<ChatMessage> messages,
+                          AuthenticatedUser user, AssistantStreamListener listener) {
         StringBuilder reply = new StringBuilder();
         List<String> actions = new ArrayList<>();
         long start = System.currentTimeMillis();
@@ -181,7 +187,7 @@ public class AssistantService {
                     throw new AssistantTimeoutException("Timeout della conversazione (limite 60 s).");
                 }
                 int actionsBefore = actions.size();
-                provider.stream(config, messages, toolRegistry.specs(), new LlmStreamHandler() {
+                provider.stream(config, messages, toolRegistry.specs(user), new LlmStreamHandler() {
                     @Override
                     public void onToken(String text) {
                         reply.append(text);
@@ -193,7 +199,7 @@ public class AssistantService {
                         messages.add(ChatMessage.assistant(null, toolCalls));
                         for (ChatMessage.ToolCall call : toolCalls) {
                             Map<String, Object> args = parseArguments(call.arguments());
-                            String result = toolRegistry.execute(call.name(), args);
+                            String result = toolRegistry.execute(call.name(), args, user);
                             messages.add(ChatMessage.tool(call.id(), result));
                             actions.add(call.name());
                             listener.onAction(call.name());
