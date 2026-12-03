@@ -43,13 +43,15 @@ export function useAssistantStream() {
   const abortRef = useRef<AbortController | null>(null)
 
   const send = useCallback(
-    (message: string, conversationId: string | null, cb: AssistantStreamCallbacks) => {
+    (message: string, conversationId: string | null, cb: AssistantStreamCallbacks, attachmentIds?: string[]) => {
       const controller = new AbortController()
       abortRef.current = controller
       setStreaming(true)
 
-      const body: Record<string, string> = { message }
+      const body: Record<string, unknown> = { message }
       if (conversationId) body.conversationId = conversationId
+      // AG8 (TAG8.3): allegati del turno (id già caricati nella conversazione)
+      if (attachmentIds && attachmentIds.length > 0) body.attachmentIds = attachmentIds
 
       void (async () => {
         let res: Response
