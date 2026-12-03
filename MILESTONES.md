@@ -1197,6 +1197,41 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 
 ---
 
+### AM15 — Tags per i libri (pianificata in S108)
+
+**Goal**: ogni libro può avere uno o più tag (keyword) che migliorano ricerca e identificazione; tabella dedicata con relazione many-to-many.
+
+**Design decisions (proposte in S108, da confermare in TAG15.1)**:
+- **Modello dati**: nuova entità JPA `Tag` (`id` IDENTITY, `name` VARCHAR max 50, **normalizzata in minuscolo**, `@Column(unique = true)` — unicità case-insensitive portabile su H2/SQLite/PostgreSQL/MySQL); relazione `Book.tags` `@ManyToMany` con join table `book_tag` (`book_id`, `tag_id`); cancellare un libro o un tag rimuove solo le righe di join (nessuna cascata sull'altro lato); schema creato da `ddl-auto=update` (pattern AM7).
+- **API tag** (nuovo `TagController`, entrambi i ruoli, pattern Locations AM7):
+  - `GET /api/tags?q=&page=&size=` — lista paginata, `q` substring case-insensitive, arricchita con `bookCount`
+  - `POST /api/tags` — 201; `name` required (max 50); **400** se esiste già (case-insensitive)
+  - `PUT /api/tags/{id}` — rename; 404 se assente, 400 se nome già usato
+  - `DELETE /api/tags/{id}` — 204; rimuove il tag e le sue associazioni; 404 se assente
+- **Integrazione Books** (retro-compatibile, pattern AM6/AM7):
+  - `BookRequest` (POST/PUT): campo opzionale `tags` (lista di nomi) → **400** se un tag non esiste (pattern `locationId` AM7)
+  - `BookResponse`: campo `tags` (lista di nomi)
+  - `GET /api/books`: nuovo filtro `tag` (case-insensitive, exact sul nome normalizzato) via `JpaSpecificationExecutor`
+  - opzionale: il filtro `title` cerca anche nei tag (pattern fix S48 sulla `description`)
+- **Integrazioni esistenti**: backup AM5 (export/import atomico con remapping dei tag), CSV AM10 (colonna `tags` unita con `;`, separatore fisso distinto dal delimiter configurabile), reset AM11 (`Tag` nella lista di cancellazione, prima dei books); MCP AG1 (follow-up opzionale: tool tag + `tags` nei tool books).
+- **Frontend**: colonna **Tags** (badge) in Books, filtro `tag` nella toolbar (combobox dei tag esistenti), campo **Tags** nel form libro (chip: suggerimenti dai tag esistenti + creazione nuovi); pagina `#/tag` opzionale (CRUD tipo Locations); i18n ×10 (~10–12 chiavi `tags.*`); tipi rigenerati da `/v3/api-docs`.
+
+- [ ] **TAG15.1** (backend): entità `Tag` + join table + `TagService`/`TagRepository` + CRUD API `/api/tags` + test (unit + API integration)
+- [ ] **TAG15.2** (backend): integrazione Books — `tags` in request/response, filtro `GET /api/books?tag=`, ricerca nei tag, test
+- [ ] **TAG15.3** (backend): backup/CSV/reset + test round-trip
+- [ ] **TAG15.4** (frontend): colonna/filtro/form + i18n ×10 + tipi rigenerati + test Vitest
+- [ ] **TAG15.5** (docs): README (endpoint + curl), AGENTS.md (API map + architecture), MILESTONES/PROGRESS, springdoc
+
+**Acceptance criteria**
+- [ ] Un libro può avere più tag; i tag sono riusabili tra libri (tabella dedicata + join table)
+- [ ] `GET /api/books?tag=...` filtra per tag; il form libro crea/assegna tag
+- [ ] Backup/CSV/reset gestiscono i tag (round-trip atomico)
+- [ ] `mvn verify` (JaCoCo ≥ 80% services) + `npm test` + `tsc && vite build` verdi; spec OpenAPI aggiornata nella stessa sessione
+
+**Dependencies**: AM6/AM7 (pattern), AM5/AM10/AM11 (integrazioni). **Estimate**: 3-4 sessions (1 per TAG15.1–TAG15.3, 1 per TAG15.4–TAG15.5).
+
+---
+
 ## Operational plan
 
 | Milestone | Defects resolved | Estimate | Gate (DoD) |
@@ -1256,6 +1291,7 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 | UX5 Mobile assistant (history toggle + button) | — | 1 session | history panel in mobile (< 721px) from an icon next to "Nuova conversazione" + button restyled |
 | UX6 Mobile bottom bar ("Altro") | — | 1 session | user-zone nav items behind an "Altro" tab in `MobileNav` |
 | AG8 Assistant attachments | — | 3 sessions | upload/analyze images+documents per conversation, cascade delete with the conversation |
+| AM15 Book tags | — | 3-4 sessions | `Tag` entity + join table `book_tag` (many-to-many) + `/api/tags` CRUD + `tags` in Books request/response + `GET /api/books?tag=` filter |
 
 **Total: 6-9 sessions (M0–M5, closed) + 5 sessions for the Frontend phase (S13–S17, completed) + ~8-9 sessions for the v1.1 phase (FE6–FE10, planned in S18) → closure with the `v1.1.0` tag.**
 
@@ -1286,6 +1322,8 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 **v2.4 phase "Assistant v2" (planned in S93): COMPLETED (S98)** — AG5 agent email tool **CLOSED (S94, branch `features/implementazione_ag5`)** (the assistant composes and sends free-form notification emails on request, `send_email` tool ADMIN only, reuses `MailService`), AG6 persistent chat history **CLOSED (S95–S96, branch `features/implementazione_ag6`)** (JPA `AssistantConversation` — messages as JSON TEXT, `AssistantConversationRepository`, `AssistantService` DB-persisted history with last-40 LLM window, 4 conversation endpoints, TAG6.3 SPA history sidebar with resume/delete), AG7 markdown rendering in the assistant **CLOSED (S97, branch `features/implementazione_ag7`)** (ChatGPT-style tables, code blocks, emojis; `react-markdown` + `remark-gfm`) → **release `v2.4.0` (S98: pom `2.4.0`, Dockerfile/compose aligned, docs aligned, tag `v2.4.0` on `develop`)**. ~4 sessions.
 
 **v2.5 phase "Mobile & Assistant attachments" (planned in S101): COMPLETED (S106)** — UX5 mobile assistant **CLOSED (S102, branch `features/implementazione_ux5`)** (history toggle icon next to "Nuova conversazione" + button restyled), UX6 mobile bottom bar with the "Altro" tab for the user-zone items **CLOSED (S103, branch `features/implementazione_ux6`)** (bottom bar = 6 main items + "Altro" tab opening a bottom sheet with the role-filtered user-zone items, i18n `nav.more` ×10), AG8 assistant attachments **CLOSED (S104–S105, branch `features/implementazione_ag8` merged into `develop` in S106)** (TAG8.1 storage+API, TAG8.2 LLM vision/extraction, TAG8.3 frontend upload UI) → **release `v2.5.0` (S107: pom `2.5.0`, Dockerfile/compose aligned, docs aligned, tag `v2.5.0` on `develop`)**. ~5 sessions.
+
+**AM15 (outside the phase, requested in S108): PLANNED (S108)** — book tags: dedicated `Tag` entity (`name` max 50, lowercased, unique) + `book_tag` join table (many-to-many), `/api/tags` CRUD (both roles, AM7 pattern), `tags` in Books request/response + `GET /api/books?tag=` filter, backup/CSV/reset integration, frontend (Tags column/filter/chips form + i18n ×10); branch `features/implementazione_am15`. ~3-4 sessions.
 
 ### Operating rules
 - One session = a maximum of 2 tasks; never skip a milestone (the dependencies are real: the M3 tests presuppose the M1 enums).
