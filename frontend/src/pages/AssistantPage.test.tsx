@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { AssistantPage } from './AssistantPage'
 import { renderWithProviders, page } from '../test/test-utils'
 import { clearSession, setSession } from '../lib/auth'
+import type { components } from '../client/types'
 
 type FetchCall = { url: string; init?: RequestInit }
 
@@ -492,5 +493,213 @@ describe('AssistantPage (UX5: cronologia mobile + bottone "Nuova conversazione")
     const btn = screen.getByRole('button', { name: 'Nuova conversazione' })
     expect(btn).toHaveClass('border')
     expect(btn).toHaveClass('border-line-strong')
+  })
+})
+
+describe('AssistantPage (AG8 TAG8.3: allegati)', () => {
+  const CONV2 = {
+    id: 'conv-2',
+    title: 'Prestiti in scadenza',
+    createdAt: '2026-12-02T09:00:00',
+    updatedAt: '2026-12-02T09:01:00'
+  }
+
+  // jsdom non implementa URL.createObjectURL: stub per le anteprime delle immagini.
+  beforeEach(() => {
+    vi.stubGlobal('URL', {
+      ...URL,
+      createObjectURL: () => 'blob:mock',
+      revokeObjectURL: () => {}
+    })
+  })
+
+  /**
+   * Mock API: elenco/dettaglio conversazioni, allegati (upload/list/delete) e stream.
+   * `attachments` = allegati già persistiti in conv-2; `slowUpload` lascia l'upload
+   * in sospeso finché non viene chiamato `resolveUpload`.
+   */
+  function mockAttachmentsApi(opts?: {
+    attachments?: components['schemas']['AttachmentResponse'][]
+    slowUpload?: boolean
+  }): { calls: FetchCall[]; resolveUpload: (att: unknown) => void } {
+    const attachments: components['schemas']['AttachmentResponse'][] = opts?.attachments ?? []
+    let resolveUpload: ((att: unknown) => void) | null = null
+    const { calls } = mockFetch((url, init) => {
+      if (url === '/api/assistant/conversations?page=0&size=50') {
+        return { status: 200, body: page(1, [CONV2], 50) }
+      }
+      if (url === '/api/assistant/conversations/conv-2' && init?.method === 'GET') {
+        return { status: 200, body: { ...CONV2, messages: [] } }
+      }
+      if (url === '/api/assistant/conversations/conv-2/attachments') {
+        if (init?.method === 'POST') {
+          const att: components['schemas']['AttachmentResponse'] = {
+            id: `att-${attachments.length + 1}`,
+            conversationId: 'conv-2',
+            filename: ((init?.body as FormData).get('file') as File | null)?.name ?? 'file',
+            contentType: 'application/pdf',
+            size: 2048,
+            createdAt: '2026-12-02T09:02:00'
+          }
+          if (opts?.slowUpload) {
+            return { status: 201, body: new Promise<unknown>(r => { resolveUpload = r }) }
+          }
+          attachments.push(att)
+          return { status: 201, body: att }
+        }
+        return { status: 200, body: [...attachments] }
+      }
+      const del = url.match(/^\/api\/assistant\/conversations\/conv-2\/attachments\/(att-\d+)$/)
+      if (del && init?.method === 'DELETE') {
+        const i = attachments.findIndex(a => a.id === del[1])
+        if (i >= 0) attachments.splice(i, 1)
+        return { status: 204 }
+      }
+      if (url === '/api/assistant/chat/stream') {
+        return {
+          status: 200,
+          stream: sseBody([
+            { event: 'token', data: { text: 'RISPOSTA' } },
+            { event: 'done', data: { conversationId: 'conv-2', actions: [] } }
+          ])
+        }
+      }
+      return { status: 200, body: {} }
+    })
+    return { calls, resolveUpload: att => resolveUpload?.(att) }
+  }
+
+  function selectFile(filename: string, type: string) {
+    const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement
+    fireEvent.change(fileInput, { target: { files: [new File(['content'], filename, { type })] } })
+  }
+
+  it('GRAFFETTA: disabilitata senza conversazione attiva', () => {
+    mockAttachmentsApi()
+    renderAssistant()
+    expect(screen.getByRole('button', { name: 'Allega un file' })).toBeDisabled()
+  })
+
+  it('CARICA un file: POST multipart, chip con dimensione, invio include attachmentIds', async () => {
+    const { calls } = mockAttachmentsApi()
+    renderAssistant()
+    fireEvent.click(await screen.findByText('Prestiti in scadenza'))
+
+    selectFile('report.pdf', 'application/pdf')
+
+    await waitFor(() => {
+      expect(calls.some(c => c.url === '/api/assistant/conversations/conv-2/attachments' && c.init?.method === 'POST')).toBe(true)
+    })
+    const uploadCall = calls.find(c => c.url === '/api/assistant/conversations/conv-2/attachments' && c.init?.method === 'POST')!
+    expect(uploadCall.init?.body).toBeInstanceOf(FormData)
+    expect((uploadCall.init!.body as FormData).get('file')).toBeInstanceOf(File)
+
+    // chip: nome file + dimensione (2 KB)
+    expect(screen.getAllByText('report.pdf').length).toBeGreaterThanOrEqual(1)
+    expect(screen.getAllByText('2 KB').length).toBeGreaterThanOrEqual(1)
+
+    // invio: attachmentIds nel body e chip nella bolla utente
+    fireEvent.change(screen.getByLabelText('Scrivi un messaggio…'), { target: { value: 'Analizza il report' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Invia' }))
+    expect(await screen.findByText('RISPOSTA')).toBeInTheDocument()
+
+    const streamCall = calls.find(c => c.url === '/api/assistant/chat/stream')!
+    expect(JSON.parse(streamCall.init!.body as string)).toEqual({
+      message: 'Analizza il report',
+      conversationId: 'conv-2',
+      attachmentIds: ['att-1']
+    })
+    expect(screen.getAllByText('report.pdf').length).toBeGreaterThanOrEqual(1)
+  })
+
+  it('CARICA un\'immagine: chip con anteprima', async () => {
+    mockAttachmentsApi()
+    renderAssistant()
+    fireEvent.click(await screen.findByText('Prestiti in scadenza'))
+
+    selectFile('foto.png', 'image/png')
+
+    const img = await screen.findByRole('img', { name: 'foto.png' })
+    expect(img).toHaveAttribute('src', 'blob:mock')
+  })
+
+  it('RIMUOVE un allegato caricato: DELETE e il chip scompare', async () => {
+    const { calls } = mockAttachmentsApi()
+    renderAssistant()
+    fireEvent.click(await screen.findByText('Prestiti in scadenza'))
+
+    selectFile('note.txt', 'text/plain')
+    await waitFor(() => {
+      expect(calls.some(c => c.url === '/api/assistant/conversations/conv-2/attachments' && c.init?.method === 'POST')).toBe(true)
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Rimuovi allegato' }))
+
+    await waitFor(() => {
+      expect(calls.some(c => c.init?.method === 'DELETE' && c.url === '/api/assistant/conversations/conv-2/attachments/att-1')).toBe(true)
+    })
+    await waitFor(() => {
+      expect(screen.queryAllByText('note.txt').length).toBe(0)
+    })
+  })
+
+  it('TIPO non ammesso: toast di errore, nessun upload', async () => {
+    const { calls } = mockAttachmentsApi()
+    renderAssistant()
+    fireEvent.click(await screen.findByText('Prestiti in scadenza'))
+
+    selectFile('script.exe', 'application/x-msdownload')
+
+    expect(await screen.findByText("Impossibile caricare l'allegato")).toBeInTheDocument()
+    expect(calls.some(c => c.url === '/api/assistant/conversations/conv-2/attachments' && c.init?.method === 'POST')).toBe(false)
+  })
+
+  it('RESUME mostra gli allegati persistiti con i metadati', async () => {
+    mockAttachmentsApi({
+      attachments: [
+        {
+          id: 'att-9',
+          conversationId: 'conv-2',
+          filename: 'note.txt',
+          contentType: 'text/plain',
+          size: 512,
+          createdAt: '2026-12-02T09:02:00'
+        }
+      ]
+    })
+    renderAssistant()
+    fireEvent.click(await screen.findByText('Prestiti in scadenza'))
+
+    expect(await screen.findByText('Allegati')).toBeInTheDocument()
+    expect(screen.getByText('note.txt')).toBeInTheDocument()
+    expect(screen.getByText('512 B')).toBeInTheDocument()
+  })
+
+  it('INVIO bloccato durante il caricamento di un allegato', async () => {
+    const { calls, resolveUpload } = mockAttachmentsApi({ slowUpload: true })
+    renderAssistant()
+    fireEvent.click(await screen.findByText('Prestiti in scadenza'))
+
+    selectFile('report.pdf', 'application/pdf')
+    fireEvent.change(screen.getByLabelText('Scrivi un messaggio…'), { target: { value: 'Ciao' } })
+
+    // upload in corso → invio disabilitato
+    expect(screen.getByRole('button', { name: 'Invia' })).toBeDisabled()
+
+    // attende che la richiesta di upload sia inviata (il mock la tiene in sospeso)
+    await waitFor(() => {
+      expect(calls.some(c => c.url === '/api/assistant/conversations/conv-2/attachments' && c.init?.method === 'POST')).toBe(true)
+    })
+
+    // upload completato → invio abilitato
+    resolveUpload({
+      id: 'att-1',
+      conversationId: 'conv-2',
+      filename: 'report.pdf',
+      contentType: 'application/pdf',
+      size: 2048,
+      createdAt: '2026-12-02T09:02:00'
+    })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Invia' })).toBeEnabled())
   })
 })

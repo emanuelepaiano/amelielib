@@ -210,11 +210,27 @@ public class OpenAiCompatibleProvider implements LlmProvider {
         String arguments = "";
     }
 
-    /** Messaggio nel formato OpenAI chat-completions. */
+    /**
+     * Messaggio nel formato OpenAI chat-completions.
+     * AG8 (TAG8.2): se il messaggio ha parti di contenuto (allegati),
+     * {@code content} è serializzato come array di parti multimodali
+     * ({@code {"type":"text",...}} / {@code {"type":"image_url","image_url":{"url":...}}}).
+     */
     private Map<String, Object> toMessage(ChatMessage m) {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("role", m.role());
-        if (m.content() != null) {
+        if (m.parts() != null && !m.parts().isEmpty()) {
+            out.put("content", m.parts().stream().map(p -> {
+                Map<String, Object> part = new LinkedHashMap<>();
+                part.put("type", p.type());
+                if ("image_url".equals(p.type())) {
+                    part.put("image_url", Map.of("url", p.url()));
+                } else {
+                    part.put("text", p.text());
+                }
+                return part;
+            }).toList());
+        } else if (m.content() != null) {
             out.put("content", m.content());
         }
         if (m.toolCallId() != null) {

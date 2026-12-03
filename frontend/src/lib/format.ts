@@ -42,6 +42,13 @@ const LOCALES: Record<Lang, string> = {
  * `it`/`en`/`fr`/`es`/`ar` → gg/mm/aaaa, `de`/`ru` → gg.mm.aaaa, `zh`/`ja`/`fa` → aaaa/mm/gg
  * (en-GB/en day-first per coerenza; fa: calendario gregoriano, numerazione latina). Null/undef → "—".
  */
+/** AG8 (TAG8.3): formatta una dimensione in byte (es. 512 B, 340 KB, 1.2 MB). */
+export function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
 export function fmtDate(iso: string | null | undefined, locale: Lang = 'it'): string {
   if (!iso) return '—'
   const [y, m, d] = iso.split('-').map(Number)

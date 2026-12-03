@@ -242,3 +242,18 @@ export const IconMore = ({ className }: P) => (
     <circle cx="5" cy="12" r="1" />
   </Svg>
 )
+
+// AG8 (TAG8.3): graffetta per allegare un file alla conversazione
+export const IconPaperclip = ({ className, size = 15 }: P & { size?: number }) => (
+  <Svg size={size} className={className}>
+    <path d="M21.44 11.05l-8.49 8.49a6 6 0 0 1-8.49-8.49l8.49-8.49a4 4 0 0 1 5.66 5.66l-8.49 8.48a2 2 0 0 1-2.83-2.83l7.67-7.67" />
+  </Svg>
+)
+
+// AG8 (TAG8.3): documento generico (chip degli allegati non immagine)
+export const IconFile = ({ className, size = 14 }: P & { size?: number }) => (
+  <Svg size={size} className={className}>
+    <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z" />
+    <path d="M14 2v4a2 2 0 0 0 2 2h4" />
+  </Svg>
+)

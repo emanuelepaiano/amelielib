@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useI18n } from '../i18n'
 import { useToast } from '../lib/toast'
 import { getSession } from '../lib/auth'
-import { fmtDate } from '../lib/format'
+import { fmtDate, formatBytes } from '../lib/format'
 import { cn } from '../lib/cn'
 import { useAssistantStream } from '../hooks/use-assistant-stream'
 import {
@@ -12,12 +12,37 @@ import {
   useAssistantConversationMutations,
   type Conversation
 } from '../hooks/use-assistant-conversations'
+import { useAssistantAttachments, useAssistantAttachmentMutations } from '../hooks/use-assistant-attachments'
 import { Markdown } from '../components/markdown'
 import { Badge } from '../components/ui/badge'
 import { Button } from '../components/ui/button'
 import { Textarea } from '../components/ui/textarea'
 import { Dialog, DialogBody, DialogFoot, DialogHead } from '../components/ui/dialog'
-import { IconChat, IconClock, IconTrash, IconX } from '../components/icons'
+import { IconChat, IconClock, IconFile, IconPaperclip, IconTrash, IconX } from '../components/icons'
+
+/** AG8 (TAG8.3): estensioni ammesse dall'API (immagini + documenti, max 5 MB). */
+const ALLOWED_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'pdf', 'txt', 'csv', 'md']
+const IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp', 'gif']
+const ACCEPT = '.png,.jpg,.jpeg,.webp,.gif,.pdf,.txt,.csv,.md'
+
+/** AG8 (TAG8.3): allegato mostrato nella bolla utente (solo sessione corrente). */
+interface BubbleAttachment {
+  filename: string
+  contentType: string
+  /** object URL locale per l'anteprima dell'immagine (solo sessione corrente). */
+  previewUrl: string | null
+}
+
+/** AG8 (TAG8.3): allegato caricato ma non ancora inviato (chip vicino all'input). */
+interface PendingAttachment {
+  uid: number
+  /** id dell'allegato sul server (null mentre è in caricamento). */
+  id: string | null
+  filename: string
+  contentType: string
+  size: number
+  previewUrl: string | null
+}
 
 /** Messaggio della conversazione: `actions` = nomi dei tool eseguiti dall'assistente. */
 interface ChatMsg {
@@ -25,6 +50,8 @@ interface ChatMsg {
   role: 'user' | 'assistant'
   content: string
   actions?: string[]
+  /** AG8 (TAG8.3): allegati inviati con questo messaggio (sessione corrente). */
+  attachments?: BubbleAttachment[]
 }
 
 /**
@@ -52,15 +79,24 @@ export function AssistantPage() {
   const [deleteTarget, setDeleteTarget] = useState<Conversation | null>(null)
   // UX5 (TAG5.1): pannello cronologia mobile (slide-over dal lato destro, < 721px)
   const [historyOpen, setHistoryOpen] = useState(false)
+  // AG8 (TAG8.3): allegati caricati ma non ancora inviati
+  const [pending, setPending] = useState<PendingAttachment[]>([])
   const nextId = useRef(1)
+  const uidRef = useRef(0)
   const bottomRef = useRef<HTMLDivElement>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
   // AG6 (TAG6.3): cronologia — elenco delle conversazioni + dettaglio della selezionata
   const conversations = useAssistantConversations()
   const detail = useAssistantConversation(conversationId)
   const { remove } = useAssistantConversationMutations()
+  // AG8 (TAG8.3): allegati persistiti della conversazione corrente + upload/eliminazione
+  const attachments = useAssistantAttachments(conversationId)
+  const { upload, remove: removeAttachment } = useAssistantAttachmentMutations(conversationId)
 
   const busy = stream.streaming
+  // AG8 (TAG8.3): invio bloccato finché un allegato non ha ancora l'id del server
+  const uploading = pending.some(p => p.id === null)
   const last = messages[messages.length - 1]
   // "Sto pensando…" finché il flusso è aperto e non è ancora arrivato testo
   const thinking = busy && last?.role === 'assistant' && last.content === ''
@@ -89,19 +125,82 @@ export function AssistantPage() {
     return () => document.removeEventListener('keydown', onKey)
   }, [historyOpen])
 
+  // AG8 (TAG8.3): selezione file → verifica estensione + upload per ciascun file
+  function onFilesSelected(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files ?? [])
+    for (const file of files) {
+      const ext = file.name.split('.').pop()?.toLowerCase() ?? ''
+      if (!ALLOWED_EXTENSIONS.includes(ext)) {
+        toast(t('common.error'), t('assistant.uploadError'), 'error')
+        continue
+      }
+      const uid = uidRef.current++
+      setPending(prev => [
+        ...prev,
+        {
+          uid,
+          id: null,
+          filename: file.name,
+          contentType: '',
+          size: file.size,
+          previewUrl: IMAGE_EXTENSIONS.includes(ext) ? URL.createObjectURL(file) : null
+        }
+      ])
+      upload.mutate(file, {
+        onSuccess: att =>
+          setPending(prev => prev.map(p => (p.uid === uid ? { ...p, id: att.id ?? null, contentType: att.contentType ?? p.contentType } : p))),
+        onError: () => {
+          setPending(prev => prev.filter(p => p.uid !== uid))
+          toast(t('common.error'), t('assistant.uploadError'), 'error')
+        }
+      })
+    }
+    // consente di ri-selezionare lo stesso file
+    e.target.value = ''
+  }
+
+  // AG8 (TAG8.3): rimuove un allegato (dal server se già caricato)
+  function removePending(p: PendingAttachment) {
+    if (p.id !== null) {
+      removeAttachment.mutate(p.id, {
+        onSuccess: () => setPending(prev => prev.filter(x => x.uid !== p.uid)),
+        onError: () => toast(t('common.error'), t('assistant.uploadError'), 'error')
+      })
+    } else {
+      setPending(prev => prev.filter(x => x.uid !== p.uid))
+    }
+  }
+
   function send() {
     const text = input.trim()
-    if (!text || busy) return
+    if (!text || busy || uploading) return
     setInput('')
     const userId = nextId.current++
     const assistantId = nextId.current++
+    // AG8 (TAG8.3): gli allegati già caricati viaggiano con il messaggio
+    const sent = pending.filter(p => p.id !== null)
+    const attachmentIds = sent.map(p => p.id as string)
+    const bubbleAttachments = sent.map(p => ({
+      filename: p.filename,
+      contentType: p.contentType,
+      previewUrl: p.previewUrl
+    }))
     // Il messaggio assistente nasce vuoto e cresce con gli eventi `token`
     setMessages(prev => [
       ...prev,
-      { id: userId, role: 'user', content: text },
+      {
+        id: userId,
+        role: 'user',
+        content: text,
+        attachments: bubbleAttachments.length > 0 ? bubbleAttachments : undefined
+      },
       { id: assistantId, role: 'assistant', content: '' }
     ])
-    stream.send(text, conversationId, {
+    setPending([])
+    stream.send(
+      text,
+      conversationId,
+      {
       onToken: chunk =>
         setMessages(prev => prev.map(m => (m.id === assistantId ? { ...m, content: m.content + chunk } : m))),
       onAction: tool =>
@@ -125,13 +224,17 @@ export function AssistantPage() {
           setMessages(prev => prev.filter(m => m.id !== assistantId || m.content !== ''))
         }
       }
-    })
+      },
+      attachmentIds.length > 0 ? attachmentIds : undefined
+    )
   }
 
   function newChat() {
     setMessages([])
     setConversationId(null)
     setNotConfigured(false)
+    // AG8 (TAG8.3): gli allegati in attesa non passano alla nuova conversazione
+    setPending([])
   }
 
   /**
@@ -181,6 +284,8 @@ export function AssistantPage() {
     if (busy || id === conversationId) return
     setConversationId(id)
     setNotConfigured(false)
+    // AG8 (TAG8.3): gli allegati in attesa non passano alla conversazione ripresa
+    setPending([])
   }
 
   // AG6 (TAG6.3): elimina la conversazione confermata nel dialog
@@ -247,6 +352,24 @@ export function AssistantPage() {
                   : 'max-w-[85%] rounded-xl rounded-bl-sm border border-line bg-background px-3.5 py-2 text-[13.5px]'
               }
             >
+              {/* AG8 (TAG8.3): allegati inviati con il messaggio (sessione corrente) */}
+              {m.attachments && m.attachments.length > 0 && (
+                <div className="mb-1.5 flex flex-wrap gap-1.5">
+                  {m.attachments.map((a, i) => (
+                    <span
+                      key={i}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-white/25 bg-white/10 px-2 py-1"
+                    >
+                      {a.previewUrl ? (
+                        <img src={a.previewUrl} alt={a.filename} className="h-8 w-8 rounded object-cover" />
+                      ) : (
+                        <IconFile className="text-white/80" />
+                      )}
+                      <span className="max-w-40 truncate text-[12px]">{a.filename}</span>
+                    </span>
+                  ))}
+                </div>
+              )}
               {m.content !== '' &&
                 (m.role === 'assistant' ? (
                   // AG7 (TAG7.1): le risposte dell'assistente sono markdown (GFM);
@@ -279,7 +402,73 @@ export function AssistantPage() {
 
       {/* Input: Enter invia, Shift+Enter a capo; disabilitato durante lo streaming */}
       <div className="border-t border-line p-3">
+        {/* AG8 (TAG8.3): allegati persistiti della conversazione (visibili al resume) */}
+        {conversationId && (attachments.data?.length ?? 0) > 0 && (
+          <div className="mb-2">
+            <p className="mb-1 text-[11px] font-medium text-muted">{t('assistant.attachments')}</p>
+            <div className="flex flex-wrap gap-1.5">
+              {attachments.data!.map(a => (
+                <span
+                  key={a.id}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-background px-2 py-1"
+                >
+                  <IconFile className="text-muted" />
+                  <span className="max-w-40 truncate text-[12px]">{a.filename}</span>
+                  <span className="text-[11px] text-muted">{formatBytes(a.size ?? 0)}</span>
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+        {/* AG8 (TAG8.3): allegati caricati ma non ancora inviati (chip con rimozione) */}
+        {pending.length > 0 && (
+          <div className="mb-2 flex flex-wrap gap-1.5">
+            {pending.map(p => (
+              <span
+                key={p.uid}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-background px-2 py-1"
+              >
+                {p.previewUrl ? (
+                  <img src={p.previewUrl} alt={p.filename} className="h-8 w-8 rounded object-cover" />
+                ) : (
+                  <IconFile className="text-muted" />
+                )}
+                <span className="max-w-40 truncate text-[12px]">{p.filename}</span>
+                <span className="text-[11px] text-muted">
+                  {p.id === null ? t('assistant.uploading') : formatBytes(p.size)}
+                </span>
+                <button
+                  type="button"
+                  aria-label={t('assistant.attachmentRemove')}
+                  onClick={() => removePending(p)}
+                  className="cursor-pointer rounded p-0.5 text-muted hover:text-danger"
+                >
+                  <IconX size={12} />
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
         <div className="flex items-end gap-2">
+          {/* AG8 (TAG8.3): graffetta — selettore file con i tipi ammessi dall'API */}
+          <input
+            ref={fileInputRef}
+            type="file"
+            multiple
+            accept={ACCEPT}
+            className="hidden"
+            onChange={onFilesSelected}
+          />
+          <button
+            type="button"
+            aria-label={t('assistant.attach')}
+            title={!conversationId ? t('assistant.attachHint') : undefined}
+            disabled={busy || !conversationId}
+            onClick={() => fileInputRef.current?.click()}
+            className="cursor-pointer rounded-lg p-2 text-muted hover:bg-hover hover:text-fg disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <IconPaperclip />
+          </button>
           <Textarea
             rows={2}
             value={input}
@@ -294,7 +483,7 @@ export function AssistantPage() {
               }
             }}
           />
-          <Button disabled={!input.trim() || busy} onClick={send}>
+          <Button disabled={!input.trim() || busy || uploading} onClick={send}>
             {t('assistant.send')}
           </Button>
         </div>

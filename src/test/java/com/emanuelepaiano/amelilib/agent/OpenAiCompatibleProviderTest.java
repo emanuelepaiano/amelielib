@@ -2,6 +2,7 @@ package com.emanuelepaiano.amelielib.agent;
 
 import com.emanuelepaiano.amelielib.exception.AssistantTimeoutException;
 import com.emanuelepaiano.amelielib.exception.LlmProviderException;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
@@ -97,6 +98,36 @@ class OpenAiCompatibleProviderTest {
         assertThat(tool.path("function").path("name").asText()).isEqualTo("list_books");
         assertThat(tool.path("function").path("description").asText()).isEqualTo("Elenco libri");
         assertThat(lastAuth).isEqualTo("Bearer sk-test");
+    }
+
+    // AG8 (TAG8.2): messaggio con parti di contenuto → content come array multimodale
+    @Test
+    void chatConAllegati_serializzaLePartiComeArrayOpenAi() throws JsonProcessingException {
+        ChatMessage userMessage = ChatMessage.userWithParts(List.of(
+                ChatMessage.ContentPart.text("Che c'è?"),
+                ChatMessage.ContentPart.image("data:image/png;base64,abc"),
+                ChatMessage.ContentPart.text("Allegato: note.txt\nciao")));
+        provider.chat(config(), List.of(userMessage), List.of());
+
+        JsonNode body = objectMapper.readTree(lastBody);
+        JsonNode content = body.path("messages").get(0).path("content");
+        assertThat(content.isArray()).isTrue();
+        assertThat(content.size()).isEqualTo(3);
+        assertThat(content.get(0).path("type").asText()).isEqualTo("text");
+        assertThat(content.get(0).path("text").asText()).isEqualTo("Che c'è?");
+        assertThat(content.get(1).path("type").asText()).isEqualTo("image_url");
+        assertThat(content.get(1).path("image_url").path("url").asText()).isEqualTo("data:image/png;base64,abc");
+        assertThat(content.get(2).path("type").asText()).isEqualTo("text");
+        assertThat(content.get(2).path("text").asText()).isEqualTo("Allegato: note.txt\nciao");
+    }
+
+    // AG8 (TAG8.2): messaggio senza parti → content resta una stringa (comportamento invariato)
+    @Test
+    void chatSenzaAllegati_ilContentRestaStringa() throws JsonProcessingException {
+        provider.chat(config(), List.of(ChatMessage.user("Ciao?")), List.of());
+
+        JsonNode body = objectMapper.readTree(lastBody);
+        assertThat(body.path("messages").get(0).path("content").isTextual()).isTrue();
     }
 
     // TAG3.3: round-trip tool call — il provider parsia id/name/arguments
