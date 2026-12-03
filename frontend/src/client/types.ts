@@ -4,6 +4,26 @@
  */
 
 export interface paths {
+    "/api/notifications/templates/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Personalizza un template
+         * @description body: subject (obbligatorio, max 200 caratteri) + body (obbligatorio, max 4000 caratteri). Personalizza subject e body del template con l'id indicato (l'id è immutabile). 404 se l'id è sconosciuto. Solo ADMIN.
+         */
+        put: operations["updateTemplate"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/members/{id}": {
         parameters: {
             query?: never;
@@ -154,15 +174,55 @@ export interface paths {
         };
         /**
          * Impostazioni avanzate correnti
-         * @description Durata predefinita del prestito in giorni (default 14), separatore di colonne CSV (default `,`) e identità dell'app: appName (default "Amelielib"), appTagline (default "la libreria di amelie"), logo (data URL PNG o null). Solo Administrator.
+         * @description Durata predefinita del prestito in giorni (default 14), separatore di colonne CSV (default `,`), identità dell'app: appName (default "Amelielib"), appTagline (default "la libreria di amelie"), logo (data URL PNG o null) e agentEnabled (AG2: abilitazione EFFETTIVA del modulo agent/MCP, priorità env AMELIB_AGENT_ENABLED > file > proprietà amelilib.agent.enabled, default false). AG3: configurazione provider LLM per l'assistente in-app — llmBaseUrl, llmModel e llmApiKey (MASCHERATA, mai in chiaro); se manca anche uno dei tre campi l'assistente è disabilitato (POST /api/assistant/chat risponde 503). NS1: configurazione SMTP per le notifiche email — smtpHost, smtpPort (default 587), smtpUsername, smtpPassword (MASCHERATA, mai in chiaro), smtpFrom, smtpFromName (opzionale), smtpUseTls (default true); se manca host o from il servizio email è disabilitato (POST /api/admin/notifications/test risponde 503). Solo Administrator.
          */
         get: operations["get_1"];
         /**
          * Aggiorna le impostazioni avanzate
-         * @description body: loanDays (≥ 1), csvDelimiter opzionale (carattere singolo, diverso da " e dai spazi/a capo; assente → invariato), appName/appTagline opzionali (non vuoti, max 100/200 caratteri; assenti → invariati) e logo opzionale (data URL PNG, max 256 KB; assente → invariato). Solo Administrator; i nuovi valori sono attivi per i check-out senza scadenza esplicita, per l'export/import CSV e per la sidebar (GET /api/brand).
+         * @description body: loanDays (≥ 1), csvDelimiter opzionale (carattere singolo, diverso da " e dai spazi/a capo; assente → invariato), appName/appTagline opzionali (non vuoti, max 100/200 caratteri; assenti → invariati), logo opzionale (data URL PNG, max 256 KB; assente → invariato) e agentEnabled opzionale (AG2: abilita/disabilita il modulo agent/MCP a runtime, senza restart; assente → invariato; la variabile d'ambiente AMELIB_AGENT_ENABLED ha priorità su questo valore). AG3: llmBaseUrl/llmApiKey/llmModel opzionali (configurazione provider LLM per l'assistente in-app, OpenAI-compatibile: OpenAI, Ollama, LM Studio, vLLM, Groq, OpenRouter; assenti → invariati; llmBaseUrl/llmModel vuoti → cancellati, llmApiKey vuota → invariata; la chiave non è mai restituita in chiaro). NS1: smtpHost/smtpPort/smtpUsername/smtpPassword/smtpFrom/smtpFromName/smtpUseTls opzionali (configurazione SMTP per le notifiche email; assenti → invariati; smtpHost/smtpFrom vuoti → cancellati; smtpPassword vuota → invariata, mai restituita in chiaro; smtpFrom deve essere un indirizzo email valido, 400 se non lo è). Solo Administrator; i nuovi valori sono attivi per i check-out senza scadenza esplicita, per l'export/import CSV, per la sidebar (GET /api/brand), per l'endpoint MCP (POST /mcp), per l'assistente (POST /api/assistant/chat) e per le notifiche email (POST /api/admin/notifications/test).
          */
         put: operations["put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notifications/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Invia una notifica email
+         * @description body: templateId (obbligatorio) + recipients {kind: OVERDUE|MEMBERS, memberIds: [...]} (obbligatorio) + subject/body opzionali (override del template, renderizzati con i {{placeholder}} per iscritto). kind=OVERDUE → tutti gli iscritti con almeno un prestito PENDING scaduto; kind=MEMBERS → gli iscritti indicati (404 se sconosciuti, 400 se la lista è vuota). Iscritti senza email → skipped (NO_EMAIL); un errore di trasporto per iscritto → FAILED senza interrompere il batch. Risposta: {sent, failed, skipped, details: [{memberId, email, status: SENT|FAILED|NO_EMAIL, error?}]}. 503 se il servizio email non è configurato. Solo ADMIN.
+         */
+        post: operations["send"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notifications/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Anteprima di una notifica
+         * @description body: templateId (obbligatorio) + memberId (obbligatorio). Rende il template per l'iscritto indicato (sostituzione dei {{placeholder}}) senza inviare nulla. 404 se il template o l'iscritto sono sconosciuti. Solo ADMIN.
+         */
+        post: operations["preview"];
         delete?: never;
         options?: never;
         head?: never;
@@ -405,6 +465,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/assistant/conversations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Elenco delle conversazioni dell'assistente (AG6)
+         * @description Conversazioni del chiamante, ordinate per updatedAt decrescente (paginato: page/size). Ogni elemento: id, title (primo messaggio utente troncato), createdAt, updatedAt. Tutti i ruoli autenticati; sono visibili solo le conversazioni del chiamante.
+         */
+        get: operations["listConversations"];
+        put?: never;
+        /**
+         * Crea una nuova conversazione dell'assistente (AG6)
+         * @description Crea una conversazione del chiamante (id UUID generato dal server). body opzionale: title (max 200 caratteri; se assente viene impostato dal primo messaggio). 201 con la conversazione creata. Tutti i ruoli autenticati.
+         */
+        post: operations["createConversation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assistant/conversations/{id}/attachments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Elenco degli allegati di una conversazione dell'assistente (AG8)
+         * @description Allegati di una conversazione del chiamante, in ordine cronologico. Ogni elemento: id, conversationId, filename, contentType, size, createdAt. 404 se la conversazione è sconosciuta o non è del chiamante. Tutti i ruoli autenticati.
+         */
+        get: operations["listAttachments"];
+        put?: never;
+        /**
+         * Carica un allegato in una conversazione dell'assistente (AG8)
+         * @description Upload multipart (parte `file`) in una conversazione del chiamante. Tipi ammessi: immagini PNG/JPEG/WebP/GIF, documenti PDF/TXT/CSV/MD; max 5 MB. 201 con i metadati dell'allegato (id, conversationId, filename, contentType, size, createdAt). 400 se il file è vuoto, oversize o di tipo non supportato; 404 se la conversazione è sconosciuta o non è del chiamante. Tutti i ruoli autenticati.
+         */
+        post: operations["uploadAttachment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assistant/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Chat con l'assistente AI
+         * @description body: message (obbligatorio) + conversationId (opzionale, per continuare una conversazione esistente) + attachmentIds (opzionale, AG8: id degli allegati della conversazione da analizzare in questo turno). L'assistente usa i tool della libreria (libri/iscritti/prestiti/posizioni) via function calling (ciclo limitato: max 5 iterazioni, timeout 60 s). Risposta: reply (testo del modello), actions (tool eseguiti), conversationId. AG6: la storia della conversazione è persistita in database — conversationId assente crea una nuova conversazione (id UUID generato dal server), altrimenti deve essere una conversazione del chiamante (404 se sconosciuta o di un altro utente). AG8: gli allegati (caricati via POST /api/assistant/conversations/{id}/attachments) vanno al modello — le immagini come image_url (vision), i documenti come testo estratto (PDF/TXT/CSV/MD, max 20k caratteri); attachmentIds senza conversationId → 400, allegato sconosciuto o altrui → 404. 503 se nessun provider LLM è configurato (Impostazioni → Avanzate), 502 su errore del provider, 504 su timeout. Tutti i ruoli autenticati; il tool send_email (AG5) è disponibile solo per il ruolo ADMIN.
+         */
+        post: operations["chat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assistant/chat/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Chat con l'assistente AI in streaming (SSE)
+         * @description body: message (obbligatorio) + conversationId (opzionale, per continuare una conversazione esistente) + attachmentIds (opzionale, AG8: id degli allegati della conversazione da analizzare in questo turno). Risposta: flusso Server-Sent Events (text/event-stream) con gli eventi: `token` ({"text": "…"}) per ogni chunk di testo, `action` ({"tool": "…"}) per ogni tool eseguito, `done` ({"conversationId": "…", "actions": […]}) a fine turno, `error` ({"status": 503|502|504, "message": "…"}) in caso di errore a metà flusso. 503 (JSON, prima dell'inizio dello stream) se nessun provider LLM è configurato. AG6: la storia della conversazione è persistita in database — conversationId assente crea una nuova conversazione, altrimenti deve essere una conversazione del chiamante (404 JSON, prima dell'inizio dello stream). AG8: gli allegati vanno al modello come per /api/assistant/chat — immagini come image_url (vision), documenti come testo estratto; attachmentIds senza conversationId → 400, allegato sconosciuto o altrui → 404. Tutti i ruoli autenticati; il tool send_email (AG5) è disponibile solo per il ruolo ADMIN.
+         */
+        post: operations["chatStream"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/users": {
         parameters: {
             query?: never;
@@ -449,6 +597,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/notifications/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Invia un'email di test
+         * @description body: to (indirizzo email del destinatario, obbligatorio). Invia un'email di test per verificare la configurazione SMTP. 503 se il servizio email non è configurato (Impostazioni → Avanzate), 502 su errore di trasporto SMTP. Solo ADMIN.
+         */
+        post: operations["sendTestEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/backup/import": {
         parameters: {
             query?: never;
@@ -463,6 +631,26 @@ export interface paths {
          * @description Atomico: se anche una sola riga è invalida → 400 con il dettaglio per riga e nessun dato viene importato. Le entità vengono create con gli ID assegnati dal database; i riferimenti dei prestiti (bookId/memberId) sono rimappati sugli ID importati, quindi l'import può avvenire anche su un database non vuoto (i libri/iscritti/prestiti vengono aggiunti, mai sovrascritti). Gli utenti sono identificati dall'username: se esiste già nel database viene aggiornato (salt/hash/ruolo/attivo/avatar/createdAt) — necessario per la migrazione tra engine.
          */
         post: operations["importData"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notifications/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Elenca i template email
+         * @description Restituisce i template email (id, subject, body). Al primo accesso il file viene seminato con i due default `overdue` e `generic`. Solo ADMIN.
+         */
+        get: operations["listTemplates"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -609,6 +797,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/assistant/conversations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dettaglio di una conversazione dell'assistente (AG6)
+         * @description Conversazione del chiamante con i messaggi (role: user/assistant). 404 se l'id è sconosciuto o la conversazione non è del chiamante. Tutti i ruoli autenticati.
+         */
+        get: operations["getConversation"];
+        put?: never;
+        post?: never;
+        /**
+         * Elimina una conversazione dell'assistente (AG6)
+         * @description Elimina la conversazione del chiamante (204). AG8: elimina anche i file e le riga degli allegati della conversazione (cascata). 404 se l'id è sconosciuto o la conversazione non è del chiamante. Tutti i ruoli autenticati.
+         */
+        delete: operations["deleteConversation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/backup/export": {
         parameters: {
             query?: never;
@@ -624,6 +836,26 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assistant/conversations/{id}/attachments/{attachmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Elimina un allegato di una conversazione dell'assistente (AG8)
+         * @description Elimina l'allegato (riga + file su disco) da una conversazione del chiamante (204). 404 se la conversazione o l'allegato è sconosciuto o non è del chiamante. Tutti i ruoli autenticati.
+         */
+        delete: operations["deleteAttachment"];
         options?: never;
         head?: never;
         patch?: never;
@@ -653,6 +885,15 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        TemplateUpdateRequest: {
+            subject: string;
+            body: string;
+        };
+        TemplateResponse: {
+            id?: string;
+            subject?: string;
+            body?: string;
+        };
         MemberRequest: {
             firstName: string;
             lastName: string;
@@ -775,6 +1016,18 @@ export interface components {
             appName?: string;
             appTagline?: string;
             logo?: string;
+            agentEnabled?: boolean;
+            llmBaseUrl?: string;
+            llmApiKey?: string;
+            llmModel?: string;
+            smtpHost?: string;
+            /** Format: int32 */
+            smtpPort?: number;
+            smtpUsername?: string;
+            smtpPassword?: string;
+            smtpFrom?: string;
+            smtpFromName?: string;
+            smtpUseTls?: boolean;
         };
         AdvancedSettingsResponse: {
             /** Format: int32 */
@@ -783,6 +1036,55 @@ export interface components {
             appName?: string;
             appTagline?: string;
             logo?: string;
+            agentEnabled?: boolean;
+            llmBaseUrl?: string;
+            llmModel?: string;
+            llmApiKey?: string;
+            smtpHost?: string;
+            /** Format: int32 */
+            smtpPort?: number;
+            smtpUsername?: string;
+            smtpFrom?: string;
+            smtpFromName?: string;
+            smtpUseTls?: boolean;
+            smtpPassword?: string;
+        };
+        Recipients: {
+            /** @enum {string} */
+            kind: "OVERDUE" | "MEMBERS";
+            memberIds?: number[];
+        };
+        SendNotificationRequest: {
+            templateId: string;
+            recipients: components["schemas"]["Recipients"];
+            subject?: string;
+            body?: string;
+        };
+        SendDetail: {
+            /** Format: int64 */
+            memberId?: number;
+            email?: string;
+            /** @enum {string} */
+            status?: "SENT" | "FAILED" | "NO_EMAIL";
+            error?: string;
+        };
+        SendNotificationResponse: {
+            /** Format: int32 */
+            sent?: number;
+            /** Format: int32 */
+            failed?: number;
+            /** Format: int32 */
+            skipped?: number;
+            details?: components["schemas"]["SendDetail"][];
+        };
+        PreviewRequest: {
+            templateId: string;
+            /** Format: int64 */
+            memberId: number;
+        };
+        PreviewResponse: {
+            subject?: string;
+            body?: string;
         };
         LoanRequest: {
             /** Format: int64 */
@@ -838,6 +1140,41 @@ export interface components {
             /** Format: date-time */
             expiresAt?: string;
         };
+        ConversationCreateRequest: {
+            title?: string;
+        };
+        ConversationResponse: {
+            id?: string;
+            title?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        AttachmentResponse: {
+            id?: string;
+            conversationId?: string;
+            filename?: string;
+            contentType?: string;
+            /** Format: int64 */
+            size?: number;
+            /** Format: date-time */
+            createdAt?: string;
+        };
+        AssistantRequest: {
+            message: string;
+            conversationId?: string;
+            attachmentIds?: string[];
+        };
+        AssistantResponse: {
+            reply: string;
+            actions: string[];
+            conversationId: string;
+        };
+        SseEmitter: {
+            /** Format: int64 */
+            timeout?: number;
+        };
         UserCreateRequest: {
             username: string;
             password: string;
@@ -853,6 +1190,9 @@ export interface components {
             members?: number;
             /** Format: int64 */
             users?: number;
+        };
+        NotificationTestRequest: {
+            to: string;
         };
         BackupImportRequest: {
             books?: components["schemas"]["BookImport"][];
@@ -926,22 +1266,22 @@ export interface components {
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
-            size?: number;
-            content?: components["schemas"]["MemberResponse"][];
-            /** Format: int32 */
             number?: number;
-            /** Format: int32 */
-            numberOfElements?: number;
             first?: boolean;
             last?: boolean;
+            /** Format: int32 */
+            numberOfElements?: number;
             sort?: components["schemas"]["SortObject"][];
+            /** Format: int32 */
+            size?: number;
+            content?: components["schemas"]["MemberResponse"][];
             pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
         PageableObject: {
+            sort?: components["schemas"]["SortObject"][];
             /** Format: int64 */
             offset?: number;
-            sort?: components["schemas"]["SortObject"][];
             /** Format: int32 */
             pageNumber?: number;
             /** Format: int32 */
@@ -962,15 +1302,15 @@ export interface components {
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
-            size?: number;
-            content?: components["schemas"]["LocationResponse"][];
-            /** Format: int32 */
             number?: number;
-            /** Format: int32 */
-            numberOfElements?: number;
             first?: boolean;
             last?: boolean;
+            /** Format: int32 */
+            numberOfElements?: number;
             sort?: components["schemas"]["SortObject"][];
+            /** Format: int32 */
+            size?: number;
+            content?: components["schemas"]["LocationResponse"][];
             pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
@@ -980,15 +1320,15 @@ export interface components {
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
-            size?: number;
-            content?: components["schemas"]["LoanResponse"][];
-            /** Format: int32 */
             number?: number;
-            /** Format: int32 */
-            numberOfElements?: number;
             first?: boolean;
             last?: boolean;
+            /** Format: int32 */
+            numberOfElements?: number;
             sort?: components["schemas"]["SortObject"][];
+            /** Format: int32 */
+            size?: number;
+            content?: components["schemas"]["LoanResponse"][];
             pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
@@ -1003,15 +1343,15 @@ export interface components {
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
-            size?: number;
-            content?: components["schemas"]["BookResponse"][];
-            /** Format: int32 */
             number?: number;
-            /** Format: int32 */
-            numberOfElements?: number;
             first?: boolean;
             last?: boolean;
+            /** Format: int32 */
+            numberOfElements?: number;
             sort?: components["schemas"]["SortObject"][];
+            /** Format: int32 */
+            size?: number;
+            content?: components["schemas"]["BookResponse"][];
             pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
@@ -1021,21 +1361,52 @@ export interface components {
             role?: "ADMIN" | "OPERATOR";
             avatar?: string;
         };
+        PageConversationResponse: {
+            /** Format: int32 */
+            totalPages?: number;
+            /** Format: int64 */
+            totalElements?: number;
+            /** Format: int32 */
+            number?: number;
+            first?: boolean;
+            last?: boolean;
+            /** Format: int32 */
+            numberOfElements?: number;
+            sort?: components["schemas"]["SortObject"][];
+            /** Format: int32 */
+            size?: number;
+            content?: components["schemas"]["ConversationResponse"][];
+            pageable?: components["schemas"]["PageableObject"];
+            empty?: boolean;
+        };
+        ConversationDetailResponse: {
+            id?: string;
+            title?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            messages?: components["schemas"]["ConversationMessageResponse"][];
+        };
+        ConversationMessageResponse: {
+            role?: string;
+            content?: string;
+        };
         PageUserResponse: {
             /** Format: int32 */
             totalPages?: number;
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
-            size?: number;
-            content?: components["schemas"]["UserResponse"][];
-            /** Format: int32 */
             number?: number;
-            /** Format: int32 */
-            numberOfElements?: number;
             first?: boolean;
             last?: boolean;
+            /** Format: int32 */
+            numberOfElements?: number;
             sort?: components["schemas"]["SortObject"][];
+            /** Format: int32 */
+            size?: number;
+            content?: components["schemas"]["UserResponse"][];
             pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
@@ -1117,6 +1488,32 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    updateTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemplateUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TemplateResponse"];
+                };
+            };
+        };
+    };
     getMemberById: {
         parameters: {
             query?: never;
@@ -1499,6 +1896,54 @@ export interface operations {
             };
         };
     };
+    send: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendNotificationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SendNotificationResponse"];
+                };
+            };
+        };
+    };
+    preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PreviewResponse"];
+                };
+            };
+        };
+    };
     getAllMembers: {
         parameters: {
             query?: {
@@ -1872,6 +2317,152 @@ export interface operations {
             };
         };
     };
+    listConversations: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageConversationResponse"];
+                };
+            };
+        };
+    };
+    createConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ConversationCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ConversationResponse"];
+                };
+            };
+        };
+    };
+    listAttachments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AttachmentResponse"][];
+                };
+            };
+        };
+    };
+    uploadAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AttachmentResponse"];
+                };
+            };
+        };
+    };
+    chat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AssistantResponse"];
+                };
+            };
+        };
+    };
+    chatStream: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["SseEmitter"];
+                };
+            };
+        };
+    };
     findAll: {
         parameters: {
             query?: {
@@ -1940,6 +2531,32 @@ export interface operations {
             };
         };
     };
+    sendTestEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationTestRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        [key: string]: string;
+                    };
+                };
+            };
+        };
+    };
     importData: {
         parameters: {
             query?: never;
@@ -1960,6 +2577,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["BackupImportResponse"];
+                };
+            };
+        };
+    };
+    listTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TemplateResponse"][];
                 };
             };
         };
@@ -2110,6 +2747,48 @@ export interface operations {
             };
         };
     };
+    getConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ConversationDetailResponse"];
+                };
+            };
+        };
+    };
+    deleteConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     export: {
         parameters: {
             query?: never;
@@ -2127,6 +2806,27 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["BackupExportResponse"];
                 };
+            };
+        };
+    };
+    deleteAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                attachmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

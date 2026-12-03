@@ -18,6 +18,18 @@ AM1 rename ──► AM2 roles/authz ──► AM3 multi-DB ──► AM4 settin
 
 v2.1 phase (planned in S42):
 AM6 description+genre ──► AM7 locations ──► AM8 location notification ──► AM9 dashboard ──► AM10 CSV ──► AM11 reset ──► AM12 CSV delimiter
+
+v2.2 phase "Agent-ready" (planned in S71):
+AG1 MCP server ──► AG2 agent toggle ──► AG3 chat assistant ──► AG4 CLI (optional)
+
+v2.3 phase "Notifications & Streaming" (planned in S82):
+NS1 SMTP+mail service ──► NS2 templates+send ──► NS3 notifications page ──► ST1 assistant streaming (backend) ──► ST2 assistant streaming (frontend) ──► tag v2.3.0
+
+v2.4 phase "Assistant v2" (planned in S93):
+AG5 agent email tool ──► AG6 persistent chat history ──► AG7 markdown rendering ──► tag v2.4.0
+
+v2.5 phase "Mobile & Assistant attachments" (planned in S101):
+UX5 mobile assistant (history toggle + button) ──► UX6 mobile bottom bar ("Altro") ──► AG8 assistant attachments (3 sessions)
 ```
 
 ---
@@ -843,6 +855,348 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 
 ---
 
+## v2.2 phase — "Agent-ready" (planned in S71, 2026-11-29)
+
+**Phase goal**: make Amelielib **agent-ready** — external AI agents can operate the app through **MCP tools** (AG1), the module is **optional and can be disabled from Settings → Advanced** (AG2), and the app itself offers an **in-app AI chat assistant** backed by a configurable **OpenAI-compatible LLM provider** (local: Ollama/LM Studio/vLLM; cloud: OpenAI, etc.) (AG3). A thin **CLI** is an optional complement (AG4). Everything is disabled by default; the REST API v1.0.0 is not modified.
+
+**Cross-phase design decisions (S71)**:
+- **MCP, not CLI, is the primary agent interface**: MCP exposes structured tools (JSON schema, discovery, input validation) to any MCP-compatible client; the CLI (AG4) is a secondary convenience for humans and shell automation.
+- **The inference engine is a client-side concern**: the MCP server is model-agnostic — agents can use local engines (Ollama, LM Studio, vLLM — all OpenAI-compatible) or cloud providers without any change to the app.
+- **Dependency**: the official **MCP Java SDK** (`io.modelcontextprotocol:mcp`) — not Spring AI (its MCP starter requires Boot 3.4+; the app stays on 3.2.5).
+- **Transport**: **Streamable HTTP** on the same port, endpoint `POST /mcp` (same origin, zero CORS, single Docker service).
+- **Feature flag**: `amelilib.agent.enabled` (default `false`) — property + field in `data/amelilib-advanced.json` (AM3/AM4 pattern); when disabled, `/mcp` returns **404** at runtime (no restart needed).
+- **Auth/roles**: MCP requests require the same `Authorization: Bearer <token>` (FE9); the role guard (AM2) applies to tools. v1 toolset = business tools (books/members/loans/locations) for both roles; admin tools (users/settings/backup/reset) are not exposed in v1.
+- **Tools call the service layer directly** (constructor injection) — no new REST endpoints, no spec changes; responses reuse existing DTOs.
+- **LLM provider abstraction (AG3)**: `LlmProvider` interface with a single `OpenAiCompatibleProvider` implementation (`baseUrl` + `apiKey` + `model` from advanced settings — covers OpenAI cloud, Ollama, LM Studio, vLLM, Groq, OpenRouter). The API key is stored server-side only and **masked** in `GET /api/admin/advanced` (AM3 pattern).
+- **PII note**: when a cloud provider is configured, member data (email, phone, address) is sent to the provider; the default is "no provider configured" (assistant disabled). Documented in the README.
+
+### AG1 — MCP server core (embedded, optional)
+
+**Goal**: embed an MCP server in the Spring Boot app that exposes the app's business operations as MCP tools; disabled by default, enabled via `amelilib.agent.enabled`.
+
+- [x] **TAG1.1** (S72): MCP server core — `pom.xml` (`io.modelcontextprotocol.sdk:mcp` 2.2.0 + `jackson-annotations` 2.22); `AgentEnabledProvider` + `AgentEnabledPropertyProvider` (`amelilib.agent.enabled`, default off); `McpAccessFilter` (404 when disabled, 401 without a valid token); `McpServerConfig` (Streamable HTTP servlet on `POST /mcp`); business tools for books/members/loans (15 tools: `list_books`/`get_book`/`create_book`/`update_book`/`delete_book`, `list_members`/`get_member`/`create_member`/`update_member`/`delete_member`, `list_loans`/`get_loan`/`checkout_book`/`return_loan`/`extend_loan`); integration tests (`initialize`/`tools/list`/`tools/call`, checkout via tools, 404 when disabled, 401 without token).
+- [x] **TAG1.2** (S73): locations tools (`list_locations`/`get_location`/`create_location`/`update_location`/`delete_location`); MCP **resource** `openapi://amelilib/v3/api-docs` exposing the OpenAPI spec (same content as `GET /v3/api-docs`, via `OpenApiSpecProvider`) so agents can self-document; server info (name from brand settings AM13, version from `amelilib.version`); full checkout→return cycle via tools; docs polish (README/AGENTS aligned).
+
+**Acceptance criteria**
+- [x] With `amelilib.agent.enabled=true`: `POST /mcp` answers `initialize`, `tools/list` returns the business tools, `tools/call` executes them (checkout verified)
+- [x] When disabled (default): `POST /mcp` → **404**
+- [x] REST API v1.0.0 unchanged (springdoc spec identical); full checkout→return E2E via tools; `mvn verify` green (JaCoCo gate ≥ 80% on services)
+
+> **Milestone AG1: CLOSED** (S72–S73, merged into `develop` in S74 — commit `d016b15`: 20 MCP tools, OpenAPI MCP resource, server info from brand settings; `mvn verify` green — 325 tests, JaCoCo gate OK).
+
+**Dependencies**: none (uses existing services/auth). **Estimate**: 2 sessions.
+
+### AG2 — Agent toggle in Settings → Advanced + docs
+
+**Goal**: enable/disable the agent module from Settings → Advanced (ADMIN only), with i18n (10 languages) and documentation.
+
+**Design decisions (S71)**:
+- New field **`agentEnabled`** (boolean, default `false`) in `data/amelilib-advanced.json` — `GET/PUT /api/admin/advanced` (optional field, absent → unchanged, AM4 pattern); springdoc updated.
+- **Runtime toggle**: the MCP filter reads the flag from `AdvancedSettingsService` (in memory) → 404 when off, no restart needed.
+- **Priority (S74, confirmed with the user)**: **env > file > property** (consistent with the AM3 pattern) — the environment variable `AMELIB_AGENT_ENABLED` (e.g. in `docker-compose.yml`) overrides the UI toggle; the default in `application.properties` is `false`. The UI toggle is the normal user-facing mechanism; the env var is a deployment-level override.
+- Frontend: new **Agent** section in the Advanced tab: toggle switch + hint with the endpoint (`http://<host>:8080/mcp`) and a short description; ADMIN only.
+- i18n: +N keys × 10 languages.
+
+- [x] **TAG2.1**: backend — `agentEnabled` in the advanced settings (service + DTO + endpoint), runtime check in the MCP filter, springdoc `@Operation` updated.
+- [x] **TAG2.2**: frontend — Agent section in the Advanced tab (toggle + endpoint hint), i18n ×10, tests.
+- [x] **TAG2.3**: docs — README (new "Agent-ready (MCP)" section), AGENTS.md, MILESTONES/PROGRESS aligned.
+
+**Acceptance criteria**
+- [x] Toggle on → `/mcp` reachable; toggle off → **404** (no restart)
+- [x] `mvn verify` + `npm test` + green build
+
+**Dependencies**: AG1. **Estimate**: 1 session.
+
+### AG3 — In-app AI chat assistant (OpenAI-compatible provider)
+
+**Goal**: an optional in-app AI assistant (chat) that answers questions about the library and performs actions (e.g. "check out book X to member Y"), backed by a configurable OpenAI-compatible LLM provider (local or cloud).
+
+**Design decisions (S71)**:
+- **`LlmProvider`** interface in `agent/` + **`OpenAiCompatibleProvider`** implementation (Spring `RestClient`): `baseUrl` + `apiKey` + `model` from the advanced settings (`llmBaseUrl`/`llmApiKey`/`llmModel`, all optional — absent → assistant disabled). Covers OpenAI cloud, Ollama (`http://localhost:11434/v1`), LM Studio (`http://localhost:1234/v1`), vLLM, Groq, OpenRouter.
+- **Assistant = LLM + tools**: reuses the AG1 tool definitions via the OpenAI-compatible `tools` parameter (function calling) — the model picks the tools, the app executes them against the services and feeds the results back (bounded loop, max 5 iterations). No new business endpoints.
+- **Endpoint**: `POST /api/assistant/chat` (all authenticated roles; the role guard applies to the tools the model can call) — body `message` (+ optional `conversationId` for multi-turn); response `reply` + `actions` (list of executed tool calls, for transparency).
+- **Security**: `llmApiKey` server-side only, masked in `GET /api/admin/advanced` (AM3 pattern), never exposed to the SPA; LLM call timeout (60 s) → 504 with a clear message.
+- **PII**: documented in the README — with a cloud provider, data leaves the machine; default = no provider (disabled).
+- Frontend: new **Assistant** page `#/assistente` (chat UI: message list, input, action badges), visible to all roles; when no provider is configured, shows a hint pointing to Settings → Advanced. i18n ×10.
+
+- [x] **TAG3.1** (S76): backend — `LlmProvider` + `OpenAiCompatibleProvider`, `llmBaseUrl`/`llmApiKey`/`llmModel` in the advanced settings (masked key), `AssistantService` (chat loop with tool execution, max iterations, timeout), `AssistantController` (`POST /api/assistant/chat`), springdoc.
+- [x] **TAG3.2** (S76): frontend — Assistant page (chat UI) + `use-assistant.ts` hook, i18n ×10, tests.
+- [x] **TAG3.3** (S77): tests + docs — `OpenAiCompatibleProviderTest` (mocked OpenAI-compatible HTTP server, tool-call round trip, error mapping 502/504), `AssistantServiceTest` (no provider → 503, max iterations, provider error → 502/504, multi-turn history), `AssistantApiIntegrationTest` (401/503/502, full tool round trip, masked key); README/AGENTS aligned.
+
+**Acceptance criteria**
+- [x] With a provider configured: the chat answers questions and executes actions, listing the executed actions (verified against a mocked OpenAI-compatible HTTP server — full tool-call round trip in `AssistantApiIntegrationTest`; no live Ollama in the session)
+- [x] Without a provider: `POST /api/assistant/chat` → **503** "no provider configured"; the UI shows the hint
+- [x] The API key is never exposed (masked in GET, absent from the SPA)
+- [x] `mvn verify` + `npm test` + green build
+
+**Dependencies**: AG1 (tool definitions), AG2 (settings pattern). **Estimate**: 2 sessions.
+
+### AG4 — CLI (optional)
+
+**Goal**: a thin CLI (`amelilib`) wrapping the REST API for humans and shell automation. **Optional milestone — can be skipped without affecting the phase.**
+
+**Design decisions (S71)**: picocli-based Java CLI (separate small module or a second jar), commands mirroring the main endpoints (`books list/add/update/delete`, `members …`, `loans checkout/return/extend`, `locations …`); token from the `AMELIB_TOKEN` env var or a config file; JSON output (machine-readable) + optional table output.
+
+- [x] **TAG4.1** (S78): CLI scaffold (picocli, config/token handling, HTTP client).
+- [x] **TAG4.2** (S78): commands for books/members/loans/locations.
+- [x] **TAG4.3** (S79): packaging (fat jar `amelilib-cli`) + README section.
+
+**Acceptance criteria**
+- [x] The CLI works against a running instance (login token + a full checkout→return cycle)
+- [x] Documented in the README
+
+**Dependencies**: none (REST API). **Estimate**: 1-2 sessions.
+
+---
+
+## v2.3 phase "Notifications & Streaming" (planned in S82)
+
+**Phase goal**: two capability areas on top of the v2.2 base:
+1. **Email notifications** — SMTP settings (host/port/username/password/from/TLS) configurable from Settings → Advanced (ADMIN, password masked, no restart), a `MailService` that sends emails to members, and a **manual notification client** in the SPA with **customizable email templates** (overdue loans, generic message), preview and send with per-member results.
+2. **AI assistant streaming** — the assistant reply is streamed token-by-token (typewriter / ChatGPT style) over Server-Sent Events, while the existing blocking endpoint stays unchanged for backward compatibility (CLI, agents, tests).
+
+**Design decisions (S82)**:
+- **Emails are manual only**: no scheduler/cron in this phase (automatic overdue reminders are a future option). The operator triggers the send from the SPA.
+- **SMTP settings live in the advanced settings** (`data/amelilib-advanced.json`): `smtpHost`, `smtpPort` (default 587), `smtpUsername`, `smtpPassword` (server-side only, masked `••••••` in GET, empty → unchanged — AM3 pattern), `smtpFrom`, `smtpFromName` (optional), `smtpUseTls` (default true). The mail session is built **on demand** from the settings (no restart, AG2 pattern).
+- **Templates are stored in `data/amelilib-templates.json`** (separate from settings — they are content, not configuration), seeded with two defaults on first start: `overdue` (overdue loans) and `generic` (free message). Templates are plain text with `{{placeholders}}`: `{{firstName}}`, `{{lastName}}`, `{{email}}`, `{{appName}}`, `{{appTagline}}`, `{{date}}`, `{{loanCount}}`, `{{overdueBooks}}` (overdue template only). Unknown placeholders are left as-is.
+- **Roles**: all notification endpoints are **ADMIN only** (sending emails is an administrative operation).
+- **Streaming**: new endpoint `POST /api/assistant/chat/stream` → `text/event-stream` (SSE). Events: `token` (text chunk), `action` (tool executed), `done` (conversationId + actions), `error` (503/502/504 mid-stream). Pre-stream failures (no provider) return the usual JSON error before the stream starts. The blocking `POST /api/assistant/chat` is unchanged.
+
+### NS1 — SMTP settings + mail service (backend)
+
+**Goal**: the app can send emails through a configurable SMTP server; the settings are in Advanced settings (ADMIN), the password is masked, no restart required.
+
+- [x] **TNS1.1**: `spring-boot-starter-mail` in `pom.xml`; SMTP fields in `AdvancedSettings`/request/response records (validation: port 1–65535, `smtpFrom` valid email, `smtpPassword` masked in GET, empty → unchanged) — **S83**
+- [x] **TNS1.2**: `MailService` (on-demand `Session` from advanced settings; `send(to, subject, body)`; `MailNotConfiguredException` 503 / `MailSendException` 502 + handlers in `GlobalExceptionHandler`) + `POST /api/admin/notifications/test` (ADMIN, body `to`) + springdoc — **S83**
+- [x] **TNS1.3**: tests — fake SMTP server in test scope (GreenMail 2.1.15, test scope only), `MailServiceTest` (send OK, fromName, SMTP auth, not configured → 503, transport failure → 502, `MailConfig` branches), `NotificationsTestApiIntegrationTest` (401/403/503/502/200 + masked password) — **S84**
+
+**Acceptance criteria**
+- [x] SMTP configured via `PUT /api/admin/advanced` → the test email is actually sent (verified against the fake SMTP server)
+- [x] `smtpPassword` is never exposed (masked in GET, absent from the SPA)
+- [x] `mvn verify` green (JaCoCo gate OK)
+
+**Dependencies**: none (AM4 settings pattern). **Estimate**: 1 session.
+
+### NS2 — Email templates + send/preview endpoints (backend)
+
+**Goal**: customizable email templates with placeholders; preview (render without sending) and send to selected members; a convenience send for members with overdue loans.
+
+- [x] **TNS2.1**: template storage `data/amelilib-templates.json` (seeded with `overdue` + `generic` on first start) + `GET /api/notifications/templates` + `PUT /api/notifications/templates/{id}` (customize subject/body; 404 unknown id; `id` immutable) + springdoc
+- [x] **TNS2.2**: rendering engine (placeholder substitution per member + their overdue loans) + `POST /api/notifications/preview` (body `templateId` + `memberId` → `{subject, body}`, no send)
+- [x] **TNS2.3**: `POST /api/notifications/send` — body `{templateId, recipients: {kind: "OVERDUE" | "MEMBERS", memberIds: [...]}, subject?, body?}` → `{sent, failed, skipped, details: [{memberId, email, status: SENT|FAILED|NO_EMAIL, error?}]}`; `kind=OVERDUE` → all members with at least one overdue PENDING loan; members without email → `skipped`; tests (fake SMTP: sent/failed/no-email; preview does not send)
+
+**Acceptance criteria**
+- [x] The preview renders the placeholders for the selected member without sending anything
+- [x] A send with `kind=OVERDUE` emails exactly the members with overdue loans; per-member results in the response
+- [x] Templates are customizable via PUT; defaults are seeded on first start
+- [x] `mvn verify` green
+
+**Dependencies**: NS1. **Estimate**: 1-2 sessions.
+
+### NS3 — Notifications page in the SPA (frontend)
+
+**Goal**: manual notification client: SMTP status + test email, template editor, recipient selection, preview, send with results.
+
+**Design decisions (S82)**:
+- New page `#/notifiche` (Notifications), **ADMIN only** (route guard + sidebar entry, same pattern as Settings).
+- Page layout: **SMTP status** card (configured host:port/from or "not configured" + "Send test email" button with recipient input) · **Template** section (select overdue/generic, subject + body editor with placeholder hints, save) · **Recipients** section (radio "Members with overdue loans" / "Specific members" multi-select) · **Preview** button → dialog with the rendered subject/body · **Send** button → confirmation → results summary (sent/failed/skipped + per-member table).
+- Settings → Advanced: new **Email (SMTP)** section (host, port, username, password, from, from name, TLS checkbox) — same pattern as the LLM/Agent sections.
+- i18n ×10, types regenerated from `/v3/api-docs`.
+
+- [x] **TNS3.1**: page scaffold + SMTP status card + test email + SMTP section in the Advanced tab (S87)
+- [x] **TNS3.2**: template editor + recipients + preview dialog + send + results summary (S87)
+- [x] **TNS3.3**: i18n ×10 + UI tests (page render, template save, preview, send results with mocked API) + types (S88)
+
+**Acceptance criteria**
+- [x] Full flow in the UI: configure SMTP (Advanced) → test → edit template → preview → send → results
+- [x] `npm test` + green build
+
+> **Milestone NS3: CLOSED** (S89, 2026-12-01: acceptance verified — full flow covered by the 11 UI tests in `NotificationsPage.test.tsx` (mocked API: render configured/not configured, test email, template save, preview, send OVERDUE/MEMBERS with results summary); `npm test` **180/180** + `tsc && vite build` green (re-verified in S89); merged into `develop`, branch deleted.)
+
+**Dependencies**: NS1, NS2. **Estimate**: 1-2 sessions.
+
+### ST1 — Assistant streaming backend (SSE)
+
+**Goal**: stream the assistant reply token-by-token (typewriter style) over Server-Sent Events; the blocking endpoint stays unchanged.
+
+**Design decisions (S82)**:
+- New endpoint `POST /api/assistant/chat/stream` → `text/event-stream` (all authenticated roles, same as chat). SSE events (JSON `data:` lines): `token` `{"text": "…"}` · `action` `{"tool": "list_books"}` · `done` `{"conversationId": "…", "actions": […]}` · `error` `{"status": 503|502|504, "message": "…"}`.
+- Pre-stream failures (no provider configured → 503) return the usual JSON error **before** the stream starts; mid-stream failures (provider error, timeout) are emitted as an `error` event. The `SseEmitter` timeout is set ≥ 60 s to match the assistant timeout.
+- `LlmProvider` gains `stream(config, messages, tools, handler)`; `OpenAiCompatibleProvider` sends `stream: true` and parses the SSE lines (`data: {…}`, `data: [DONE]`).
+- `AssistantService.streamChat`: same bounded loop (max 5 iterations, 60 s timeout, in-memory history) — tool iterations stream no text (content is usually empty), the final answer is streamed.
+- The blocking `POST /api/assistant/chat` is unchanged (CLI/agents/tests keep working).
+
+- [x] **TST1.1**: `LlmProvider.stream` + `OpenAiCompatibleProvider` SSE parsing (mocked streaming server in tests) — done in S89: `stream` sends `stream: true`, reads the SSE body via `RestClient.exchange` (Spring 6.1 has no `BodyExtractor`), parses `data:` lines, accumulates tool-call chunks, `[DONE]` ends the stream
+- [x] **TST1.2**: `AssistantService.streamChat` + `AssistantController` `POST /api/assistant/chat/stream` (`SseEmitter`) + springdoc — done in S89: `AssistantStreamListener` (token/action/done/error), same bounded loop as blocking chat, `SseEmitter` 120 s, pre-stream failures as JSON 503, mid-stream failures as `error` event; smoke-tested end-to-end against a fake OpenAI-compatible SSE server
+- [x] **TST1.3**: tests — streaming round trip with tool calls (token/action/done events), 503 before the stream, mid-stream error event, timeout → error event — done in S90: `AssistantServiceTest` +6 (streamChat: 503 pre-stream, direct answer, tool-call round trip, max iterations, 502/504 error events), `OpenAiCompatibleProviderTest` +5 (SSE chunks in order, fragmented tool-call accumulation, HTTP error, non-JSON chunk, connection refused), new `AssistantStreamApiIntegrationTest` +5 (401, 503 JSON pre-stream, full SSE round trip token/action/done, mid-stream error 502, timeout error 504) against a fake OpenAI-compatible SSE server (JDK `HttpServer`)
+
+**Acceptance criteria**
+- [x] With a (mocked) provider: the stream emits `token` events, `action` events for tool calls, then `done` with the conversationId
+- [x] Without a provider: 503 JSON before the stream starts
+- [x] The blocking endpoint is unchanged
+- [x] `mvn verify` green
+
+> **Milestone ST1: CLOSED** (S90, 2026-12-01: acceptance verified — `AssistantStreamApiIntegrationTest.streamConProvider_emitteTokenActionEDone` covers the full SSE round trip (action event for the tool call, token events for the streamed answer, `done` with conversationId + actions), `streamSenzaProvider_503JsonPrimaDelFlusso` covers the 503 JSON before the stream, the blocking endpoint is covered by the unchanged `AssistantApiIntegrationTest` (5 tests), `mvn verify` green: **446 backend tests** (430 + 16 new), JaCoCo gate OK; merged into `develop`, branch deleted.)
+
+**Dependencies**: AG3. **Estimate**: 1-2 sessions.
+
+### ST2 — Assistant streaming frontend (typewriter UI)
+
+**Goal**: the Assistant page displays the reply token-by-token (ChatGPT style).
+
+**Design decisions (S82)**:
+- New hook `useAssistantStream`: `fetch` POST to `/api/assistant/chat/stream` (EventSource cannot POST), reads `response.body` (ReadableStream), parses SSE lines, callbacks `onToken`/`onAction`/`onDone`/`onError`.
+- `AssistantPage`: the assistant message grows incrementally (typewriter), action badges appear as tools execute, input disabled while streaming, errors mapped to the existing 503/502/504 messages.
+
+- [x] **TST2.1**: `useAssistantStream` hook (SSE parsing)
+- [x] **TST2.2**: AssistantPage typewriter integration + tests (mocked stream)
+
+**Acceptance criteria**
+- [x] The reply appears incrementally; action badges appear during tool execution
+- [x] `npm test` + green build
+
+> **Milestone ST2: CLOSED** (S91, 2026-12-01: `frontend/src/hooks/use-assistant-stream.ts` — `fetch` POST to `/api/assistant/chat/stream` (EventSource cannot POST), `response.body` ReadableStream read chunk-by-chunk, SSE `event:`/`data:` parsing with `\n\n` buffering, callbacks `onToken`/`onAction`/`onDone`/`onError`, pre-stream non-2xx → `onError` with HTTP status + JSON `message` (503 → banner), mid-stream `error` event → `onError(status, message)` (toast), 401 → session clear + redirect (FE9, shared `onUnauthorized` exported from `api.ts`), `streaming` state + `cancel()` (AbortController); `AssistantPage` typewriter — assistant message grows with `token` events, action badges appear as tools execute, input/send/new-chat disabled while streaming, "Sto pensando…" until the first token, final `actions` list from the `done` event; `use-assistant.ts` (blocking hook) removed — the SPA now uses the streaming endpoint; `AssistantPage.test.tsx` rewritten with a mocked SSE `ReadableStream` (6 tests: empty state, streamed reply + action badge + request body, conversationId continuation from `done`, 503 pre-stream JSON → banner, mid-stream `error` 502 → toast, new chat reset); `npm test` green **181 tests**, `tsc && vite build` green; merged into `develop`, branch deleted.)
+
+**Dependencies**: ST1. **Estimate**: 1 session.
+
+### Release v2.3.0
+
+- [x] **TREL1**: pom `2.2.0` → `2.3.0`, Dockerfile/compose aligned, docs aligned, tag `v2.3.0` on `develop` — **CLOSED (S92: pom `2.3.0`, `amelilib.version` `2.3.0`, Dockerfile `amelilib-2.3.0.jar`, compose `amelilib:2.3.0`, README/AGENTS aligned, `mvn -DskipTests package` green, tag `v2.3.0` on `develop`)**.
+
+**Dependencies**: NS1–NS3, ST1–ST2. **Estimate**: 0.5-1 session.
+
+---
+
+## v2.4 phase "Assistant v2" (planned in S93, 2026-12-02)
+
+**Phase goal**: three capability areas on top of the v2.3 base, all around the in-app assistant:
+1. **Agent email tool** — when asked, the assistant can compose and send a free-form notification email (recipient, subject and body written by the LLM), reusing the NS1 `MailService`.
+2. **Persistent chat history** — assistant conversations are persisted (they survive restarts), listed and resumable from the SPA, and deletable from the frontend.
+3. **Markdown rendering** — assistant replies are rendered as markdown (ChatGPT-style tables, code blocks, lists, bold; emojis display naturally).
+
+**Design decisions (S93)**:
+- **AG5 — role guard**: sending emails is an administrative operation (NS2 decision) → the `send_email` tool is **ADMIN only**. The controller passes the caller's `AuthenticatedUser` (from `AuthFilter.CURRENT_USER_ATTR`) to `AssistantService`; the tool registry exposes `send_email` only to ADMIN (for the other roles the tool is not in the spec and execution is rejected).
+- **AG5 — free-form writing**: the LLM composes `subject` (max 200) and `body` (max 4000, plain text); `to` is a validated email address. Errors (503 not configured / 502 transport) are mapped to tool error text so the model can report the failure to the user.
+- **AG6 — storage**: JPA entity `AssistantConversation` (id UUID, `userId`, `title`, `createdAt`, `updatedAt`, `messages` as a JSON TEXT column) — multi-DB compatible (H2/SQLite/PostgreSQL/MySQL). The DB keeps the full history; the LLM window still sends only the last 40 messages (AG3 limit). Title = first user message truncated (no extra LLM call).
+- **AG6 — ownership**: every conversation belongs to the user who created it; list/get/delete are scoped to the caller (404 for unknown or foreign conversations).
+- **AG7 — rendering scope**: markdown rendering applies to the Assistant page only (not the whole SPA). `react-markdown` + `remark-gfm` (GFM tables, strikethrough, task lists); raw HTML is not rendered (safe by default). Tables styled ChatGPT-like (borders, striped rows, header background); code blocks monospace on a subtle background.
+- **AG7 — system prompt**: the assistant is instructed to use markdown tables when presenting tabular data.
+
+### AG5 — Agent email tool (the assistant sends emails on request)
+
+**Goal**: an ADMIN user can ask the assistant to send a notification email with free-form content ("send a reminder to Marco about the overdue books") and the email is actually sent.
+
+- [x] **TAG5.1**: `send_email` tool in `LibraryToolRegistry` — args `to` (valid email, required), `subject` (required, max 200), `body` (required, free-form, max 4000); reuses `MailService.send`; 503/502 mapped to tool error text — **S94**
+- [x] **TAG5.2**: role guard — the caller's `AuthenticatedUser` is passed from `AssistantController` to `AssistantService` (blocking + streaming); `send_email` is exposed/executed only for ADMIN — **S94**
+- [x] **TAG5.3**: tests — GreenMail fake SMTP (send OK, not configured → tool error, transport failure → tool error, non-ADMIN blocked), springdoc/README/AGENTS aligned — **S94**
+
+**Acceptance criteria**
+- [x] An ADMIN user asks the assistant to send an email → the email is actually sent (verified against the fake SMTP server), the reply confirms it and the `send_email` action badge is shown
+- [x] A non-ADMIN user cannot trigger an email send via the assistant
+- [x] `mvn verify` green (JaCoCo gate OK)
+
+**Dependencies**: NS1 (`MailService`). **Estimate**: 1 session.
+
+### AG6 — Persistent chat history (deletable from the frontend)
+
+**Goal**: assistant conversations survive app restarts; the SPA lists them, resumes them and deletes them.
+
+- [x] **TAG6.1**: JPA entity `AssistantConversation` + repository; `AssistantService` persists history per turn (replaces the in-memory map; LLM window = last 40 messages, the DB keeps the full history) — **S95**
+- [x] **TAG6.2**: endpoints — `GET /api/assistant/conversations` (own only, paginated, `updatedAt` desc), `GET /api/assistant/conversations/{id}` (messages), `DELETE /api/assistant/conversations/{id}` (own only; 404 unknown/foreign), `POST /api/assistant/conversations` (create, optional title; auto-created on first message) + springdoc — **S95**
+- [x] **TAG6.3**: frontend — history sidebar in the Assistant page (title + date), click to resume (loads messages, sets `conversationId`), delete button with confirmation, "Nuova conversazione" resets; i18n ×10; tests — **S96**
+
+**Acceptance criteria**
+- [x] A conversation survives an app restart and can be resumed from the list
+- [x] A user sees only their own conversations; delete removes them (204) and they disappear from the list
+- [x] `mvn verify` green + `npm test` green + `tsc && vite build` green
+
+**Dependencies**: AG3/ST1/ST2. **Estimate**: 2 sessions (backend, frontend).
+
+### AG7 — Markdown rendering in the assistant (ChatGPT-style tables)
+
+**Goal**: assistant replies render markdown — GFM tables, code blocks, lists, bold — ChatGPT-style; emojis display naturally.
+
+- [x] **TAG7.1**: `react-markdown` + `remark-gfm` (frontend only, Assistant page); ChatGPT-style table styling (borders, striped rows, header background), code blocks monospace on a subtle background; raw HTML not rendered — **S97**
+- [x] **TAG7.2**: system prompt — instruct the model to use markdown tables for tabular data; streaming: markdown re-renders incrementally per token — **S97**
+- [x] **TAG7.3**: frontend tests (table rendering, code block, plain text unchanged, no raw HTML) — **S97**
+
+**Acceptance criteria**
+- [x] A reply containing a markdown table renders as a styled table (borders/stripes), code blocks are monospace, emojis display
+- [x] No XSS: raw HTML in the reply is not rendered
+- [x] `npm test` green + `tsc && vite build` green
+
+**Dependencies**: ST2. **Estimate**: 1 session.
+
+**Total: ~4 sessions (AG5: 1, AG6: 2, AG7: 1).**
+
+---
+
+## v2.5 phase "Mobile & Assistant attachments" (planned in S101, 2026-12-02)
+
+> Richiesta dall'utente dopo UX4/UX4b (S99–S100): usabilità mobile dell'assistente, bottom bar mobile e allegati. Ogni milestone = sessione/branch dedicata (`features/implementazione_ux5`, `features/implementazione_ux6`, `features/implementazione_ag8`).
+
+### UX5 — Assistente mobile: toggle cronologia + bottone "Nuova conversazione"
+
+**Goal**: rendere accessibile la cronologia conversazioni in mobile (dove l'`<aside>` è nascosto, `< 721px`) e dare al bottone "Nuova conversazione" un aspetto da bottone, non da testo.
+
+- [x] **TAG5.1**: icona toggle (es. orologio/cronologia) **solo in mobile** (`mob`, `< 721px`) accanto a "Nuova conversazione" nell'header della chat — apre/chiude la cronologia come pannello slide-over dal lato destro, riutilizzando l'elenco esistente (titolo + data, resume, delete con conferma); la sidebar desktop `mob:flex` resta invariata — **S102**
+- [x] **TAG5.2**: bottone "Nuova conversazione" da `variant="ghost"` a una variante più "da bottone" (`outline` o default) — stessa etichetta e comportamento — **S102**
+- [x] **TAG5.3**: test frontend (toggle apre/chiude il pannello in mobile, pannello con elenco conversazioni, bottone con la nuova variante) — **S102**
+
+**Acceptance criteria**
+- [x] Sotto 721px: l'icona accanto a "Nuova conversazione" apre/chiude il pannello cronologia; resume e delete funzionano dal pannello
+- [x] Sopra 721px: nessuna icona, sidebar a destra invariata
+- [x] `npm test` green + `tsc && vite build` green
+
+**Dependencies**: UX4/UX4b. **Estimate**: 1 session.
+
+### UX6 — Bottom bar mobile: voci utente dietro la tab "Altro"
+
+**Goal**: in mobile (`< 721px`) la bottom bar (`MobileNav`) mostra oggi **tutte e 10** le voci di nav (main + zona utente: Profilo, Impostazioni, Notifiche, Guida). Le voci della zona utente devono passare in una sezione raggiungibile da una tab **"Altro"** accanto ai bottoni principali.
+
+- [x] **TAG6.1**: `MobileNav` = voci main (Home, Libri, Iscritti, Prestiti, Posizioni, Assistente) + tab "Altro"; "Altro" apre un pannello (bottom sheet) con le voci della zona utente — Profilo, Impostazioni (solo ADMIN), Notifiche (solo ADMIN), Guida — filtrate per ruolo come oggi; Esci resta raggiungibile dal menu avatar in topbar (UX1b), opzionalmente duplicato nel pannello — **S103**
+- [x] **TAG6.2**: i18n — nuova chiave `nav.more` ("Altro") ×10 lingue — **S103**
+- [x] **TAG6.3**: test frontend (7 tab in mobile, pannello "Altro" con voci filtrate per ruolo, navigazione funzionante, chiusura pannello) — **S103**
+
+**Acceptance criteria**
+- [x] Sotto 721px: la bottom bar mostra le 6 voci main + "Altro"; le voci della zona utente sono raggiungibili solo tramite "Altro"
+- [x] Sopra 721px: sidebar invariata (voci utente nel footer sidebar)
+- [x] `npm test` green + `tsc && vite build` green
+
+**Dependencies**: UX1b. **Estimate**: 1 session.
+
+### AG8 — Allegati dell'assistente (foto e documenti da analizzare)
+
+**Goal**: l'assistente accetta allegati (immagini e documenti) per conversazione, li analizza con il modello e li elimina quando la conversazione viene eliminata.
+
+**Design decisions (proposte in S101, da confermare in TAG8.1)**:
+- **Storage**: file su disco in `data/attachments/<conversationId>/<attachmentId>` (fuori dal DB business, stesso pattern dei template NS2); metadati in una nuova entità JPA `AssistantAttachment` (`id`, `conversationId`, `filename`, `contentType`, `size`, `createdAt`).
+- **API** (tutti i ruoli autenticati, ownership → 404, stesso pattern di AG6):
+  - `POST /api/assistant/conversations/{id}/attachments` — upload multipart (max 5 MB; immagini PNG/JPEG/WebP/GIF, documenti PDF/TXT/CSV/MD) → 201 con i metadati
+  - `GET /api/assistant/conversations/{id}/attachments` — elenco
+  - `DELETE /api/assistant/conversations/{id}/attachments/{attachmentId}` — 204
+  - `DELETE /api/assistant/conversations/{id}` elimina anche i file e le righe (cascata)
+- **Integrazione LLM**: immagini → inviate al provider OpenAI-compatible come `image_url` (data URL base64) nel messaggio utente (vision); documenti → estrazione del testo lato server (TXT/CSV/MD letti direttamente; PDF/DOCX con libreria — da decidere in TAG8.2) iniettato nel messaggio utente con cap di dimensione (es. 20k caratteri); `ChatMessage` esteso con parti di contenuto (testo + immagine).
+- **Frontend**: bottone paperclip accanto all'input, file picker con i tipi ammessi, chip degli allegati (miniatura immagine / nome documento + dimensione) con rimozione per singolo allegato; gli allegati viaggiano col messaggio e sono mostrati nella bolla utente; persistiti per conversazione (visibili al resume).
+
+- [x] **TAG8.1** (backend): entità `AssistantAttachment` + repository, endpoint upload/list/delete, cascata alla delete della conversazione, validazione tipo/dimensione, test — chiuso in S104 (branch `features/implementazione_ag8`): `AssistantAttachment` (UUID id, `conversationId`, `filename`, `contentType`, `size`, `createdAt`), `AssistantAttachmentRepository`, `AssistantAttachmentService` (upload/list/delete + `deleteAllForConversation`; file su disco in `data/attachments/<conversationId>/`, tipi ammessi PNG/JPEG/WebP/GIF + PDF/TXT/CSV/MD, max 5 MB, `contentType` derivato dall'estensione), 3 endpoint con ownership → 404, `server.tomcat.max-http-form-post-size=-1` (il `maxPostSize` Tomcat default 2 MB rifiutava i body multipart prima del resolver Spring), test `AssistantAttachmentServiceTest` (20) + `AssistantAttachmentsApiIntegrationTest` (12) — backend 515 tests green
+- [x] **TAG8.2** (backend): integrazione LLM — vision per le immagini (`image_url` nel provider), estrazione testo per i documenti, `ChatMessage` con parti, test — chiuso in S105 (branch `features/implementazione_ag8`): `AssistantRequest.attachmentIds` (opzionale) su `POST /api/assistant/chat` + `/chat/stream`, `AssistantService.buildUserMessage` (risoluzione per-turno: immagini → parti `image_url` data URL base64, documenti → testo estratto cap 20.000 caratteri, `attachmentIds` senza `conversationId` → **400**, ignoto/altrui → **404**), `AssistantAttachmentService.resolveForChat`/`extractText` (TXT/CSV/MD UTF-8, PDF via PDFBox 3.0.5)/`imageDataUrl`, `ChatMessage` con parti (text + image), cronologia persistita resta testo semplice (no base64 nel DB), test `AssistantServiceTest` (+7) + `OpenAiCompatibleProviderTest` (+2) + `AssistantAttachmentServiceTest` (+9) + `AssistantAttachmentsChatApiIntegrationTest` (4, mock OpenAI-compatible) — backend 537 tests green
+- [x] **TAG8.3** (frontend): UI upload (paperclip + chip + anteprime), display nelle bolle, i18n ×10, test — chiuso in S105 (branch `features/implementazione_ag8`): `useAssistantAttachments`/`useAssistantAttachmentMutations` (hook TanStack Query: elenco allegati + upload multipart + delete), pagina Assistente — graffetta (disabilitata senza conversazione attiva) con file input nascosto (tipi ammessi dall'API), chip pending con anteprima immagine (`URL.createObjectURL`) + dimensione + rimozione, chip degli allegati persistiti al resume (solo metadati: nome + dimensione), chip nelle bolle utente, invio con `attachmentIds` (bloccato durante l'upload), i18n ×10 (6 chiavi: `assistant.attach`/`attachHint`/`attachments`/`attachmentRemove`/`uploading`/`uploadError` → 513 chiavi/dizionario), tipi rigenerati da `/v3/api-docs`, 7 test frontend — frontend 208 tests green, `tsc && vite build` green
+
+**Acceptance criteria**
+- [x] Upload di un'immagine/documento in una conversazione → l'assistente lo analizza nella risposta
+- [x] Delete della conversazione → file e metadati eliminati
+- [x] Conversazione o allegato ignoto/altrui → 404
+- [x] `mvn verify` + `npm test` + green build
+
+> **Milestone AG8: CLOSED** (S106, 2026-12-03: acceptance criteria verified — `mvn verify` green (**537 backend tests**, JaCoCo gate OK), `npm test` **208/208** green, `tsc && vite build` green; branch `features/implementazione_ag8` merged into `develop` (commit `e564d02`) and deleted.)
+
+**Dependencies**: AG6. **Estimate**: 3 sessions (1 per TAG).
+
+**Total: ~5 sessions (UX5: 1, UX6: 1, AG8: 3).**
+
+---
+
 ## Operational plan
 
 | Milestone | Defects resolved | Estimate | Gate (DoD) |
@@ -885,8 +1239,27 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 | UX1b User menu in the topbar (mobile logout) ✅ | — | 1 session | avatar in the topbar → Profile/Settings/Exit, visible below the extended sidebar |
 | UX2 Login (language/no hint/author) + Guida (Guide) + embedded Swagger ✅ | — | 1 session | in-app Guida (`/docs`) + Swagger browser in Advanced + language selector on login |
 | UX3 Member/book information popups in Loans ✅ | — | 1 session | click on name/title in Loans → popups with member contacts+address and book information (`memberId` in `LoanResponse`) |
+| AG1 MCP server core ✅ | — | 2 sessions | `POST /mcp` serves the business tools; 404 when disabled — TAG1.1: core + books/members/loans tools + tests; TAG1.2: locations tools + MCP resource + docs |
+| AG2 Agent toggle (Advanced) ✅ | — | 1 session | runtime enable/disable from Settings → Advanced |
+| AG3 In-app chat assistant ✅ | — | 2 sessions | chat with tool execution via a configurable OpenAI-compatible provider |
+| AG4 CLI (optional) ✅ | — | 1-2 sessions | `amelilib` CLI wrapping the REST API |
+| NS1 SMTP settings + mail service | — | 1 session | SMTP config in advanced settings (masked password) + `MailService` + test endpoint |
+| NS2 Email templates + send/preview | — | 1-2 sessions | templates file + GET/PUT templates + preview + send (OVERDUE/MEMBERS) |
+| NS3 Notifications page (SPA) | — | 1-2 sessions | manual notification client: SMTP status/test, template editor, preview, send + results |
+| ST1 Assistant streaming (backend) | — | 1-2 sessions | `POST /api/assistant/chat/stream` SSE (token/action/done/error) |
+| ST2 Assistant streaming (frontend) | — | 1 session | typewriter UI in the Assistant page |
+| v2.3.0 release | — | 0.5-1 session | pom/Dockerfile/compose aligned + tag `v2.3.0` on `develop` ✅ (S92) |
+| AG5 Agent email tool | — | 1 session | `send_email` tool (ADMIN only) reusing `MailService`; free-form subject/body composed by the LLM |
+| AG6 Persistent chat history | — | 2 sessions | conversations persisted (JPA `AssistantConversation`) + list/resume/delete in the SPA |
+| AG7 Markdown rendering (assistant) | — | 1 session | ChatGPT-style tables/code/emojis rendered in the Assistant page |
+| v2.4.0 release | — | 0.5-1 session | pom/Dockerfile/compose aligned + tag `v2.4.0` on `develop` ✅ (S98) |
+| UX5 Mobile assistant (history toggle + button) | — | 1 session | history panel in mobile (< 721px) from an icon next to "Nuova conversazione" + button restyled |
+| UX6 Mobile bottom bar ("Altro") | — | 1 session | user-zone nav items behind an "Altro" tab in `MobileNav` |
+| AG8 Assistant attachments | — | 3 sessions | upload/analyze images+documents per conversation, cascade delete with the conversation |
 
 **Total: 6-9 sessions (M0–M5, closed) + 5 sessions for the Frontend phase (S13–S17, completed) + ~8-9 sessions for the v1.1 phase (FE6–FE10, planned in S18) → closure with the `v1.1.0` tag.**
+
+**v2.3 phase "Notifications & Streaming" (planned in S82): 5-7 sessions (NS1–NS3, ST1–ST2) + release `v2.3.0`.**
 
 **v2.0 phase: COMPLETED (tag `v2.0.0` on `develop`). v2.1 phase (AM6–AM12, planned in S42, AM12 added in S53): COMPLETED — AM6 (S44), AM7 (S45), AM8 (S46), AM9 (S47), AM10 (S50), AM11 (S55–S56) and AM12 (S53) closed → **release `v2.1.0`** (S57: pom `2.1.0`, aligned Dockerfile/compose, tag `v2.1.0` on `develop`, Docker rebuild + health check).**
 
@@ -905,6 +1278,14 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 **UX3 (outside the phase, requested in S67): CLOSED (S67)** — in the Loans table, clicking the member's name opens a popup with the member's personal details and address, and clicking the book's title opens a popup with the book's information; backend: new `memberId` field in `LoanResponse` (backward-compatible) to enable `GET /api/members/{id}`; frontend: `useBookDetail`/`useMemberDetail` hooks (lazy fetching) + clickable title/name in `LoansPage` (2 label/value grid `Dialog`s); 10-language i18n (412 keys/dictionary); backend 315 + frontend 161 green tests, green build; branch `features/implementazione_ux3`.
 
 **UX2 (outside the phase, requested in S65; follow-ups S66/S68): CLOSED (S65)** — login without the default-credentials hint, with the language selector and the author signature (Emanuele Paiano, also cited in README/package.json/pom.xml; **S66: the signature is the name only, as a link to <https://emanuelepaiano.com>** — **S68 (UX2c): the author's name/signature removed from the login screen**); **Guida** (Guide) entry in the topbar user menu and in the sidebar user area (next to Profile/Settings) → `#/guida` page showing the project documentation in an iframe (`docs/` → `frontend/public/docs`, packaged into the jar/Docker image, served on `/docs/index.html`); Advanced tab with a **Documentazione API** (API documentation) section and embedded Swagger UI browser (iframe `/swagger-ui.html`, Vite proxy in dev); 10-language i18n (405 keys/dictionary, `login.defaultHint` removed); no API change; frontend 158 green tests, green build; branch `features/implementazione_ux2`.
+
+**v2.2 phase "Agent-ready" (planned in S71): COMPLETED (S80)** — AG1 MCP server core **CLOSED (S72–S73, merged into `develop` in S74 — commit `d016b15`)** (MCP Java SDK, Streamable HTTP `POST /mcp`, flag `amelilib.agent.enabled` default off), AG2 agent toggle in Settings → Advanced (ADMIN, i18n ×10, runtime enable/disable, priority **env > file > property** — S74), AG3 in-app chat assistant **CLOSED (S76–S77)** (`LlmProvider` OpenAI-compatible — local or cloud provider, `POST /api/assistant/chat`, TAG3.3 tests + docs), AG4 CLI (optional) **CLOSED (S78–S79)**: picocli `amelilib` CLI (second fat jar `amelilib-2.1.0-cli.jar` in the same module, via maven-assembly-plugin), commands mirroring the REST endpoints (`books`/`members`/`loans`/`locations` + `login`/`whoami`), token from `--token`/`AMELIB_TOKEN`/`~/.amelilib/config.json`, JSON output + optional `--table`; TAG4.1+TAG4.2 (S78) + TAG4.3 packaging + README (S79); verified against a running instance (login + full checkout→return cycle). **Phase closed in S80**: all acceptance criteria verified, `develop` green (381 backend tests, `mvn verify` + JaCoCo gate OK), docs aligned (AGENTS.md/PROGRESS.md); release `v2.2.0` (S81: pom `2.2.0`, Dockerfile/compose aligned, tag `v2.2.0` on `develop`).
+
+**v2.3 phase "Notifications & Streaming" (planned in S82): COMPLETED (S92)** — NS1 SMTP settings + mail service **CLOSED (S83–S84)**, NS2 email templates + send/preview **CLOSED (S85–S86)**, NS3 notifications page in the SPA **CLOSED (S87–S88, merged into `develop` in S89)**, ST1 assistant streaming (backend SSE) **CLOSED (S89–S90, branch `features/implementazione_st1` merged into `develop`)**, ST2 assistant streaming (frontend typewriter) **CLOSED (S91, branch `features/implementazione_st2` merged into `develop`)** → **release `v2.3.0` (S92: pom `2.3.0`, Dockerfile/compose aligned, docs aligned, tag `v2.3.0` on `develop`)**.
+
+**v2.4 phase "Assistant v2" (planned in S93): COMPLETED (S98)** — AG5 agent email tool **CLOSED (S94, branch `features/implementazione_ag5`)** (the assistant composes and sends free-form notification emails on request, `send_email` tool ADMIN only, reuses `MailService`), AG6 persistent chat history **CLOSED (S95–S96, branch `features/implementazione_ag6`)** (JPA `AssistantConversation` — messages as JSON TEXT, `AssistantConversationRepository`, `AssistantService` DB-persisted history with last-40 LLM window, 4 conversation endpoints, TAG6.3 SPA history sidebar with resume/delete), AG7 markdown rendering in the assistant **CLOSED (S97, branch `features/implementazione_ag7`)** (ChatGPT-style tables, code blocks, emojis; `react-markdown` + `remark-gfm`) → **release `v2.4.0` (S98: pom `2.4.0`, Dockerfile/compose aligned, docs aligned, tag `v2.4.0` on `develop`)**. ~4 sessions.
+
+**v2.5 phase "Mobile & Assistant attachments" (planned in S101): COMPLETED (S106)** — UX5 mobile assistant **CLOSED (S102, branch `features/implementazione_ux5`)** (history toggle icon next to "Nuova conversazione" + button restyled), UX6 mobile bottom bar with the "Altro" tab for the user-zone items **CLOSED (S103, branch `features/implementazione_ux6`)** (bottom bar = 6 main items + "Altro" tab opening a bottom sheet with the role-filtered user-zone items, i18n `nav.more` ×10), AG8 assistant attachments **CLOSED (S104–S105, branch `features/implementazione_ag8` merged into `develop` in S106)** (TAG8.1 storage+API, TAG8.2 LLM vision/extraction, TAG8.3 frontend upload UI) → **release `v2.5.0` (S107: pom `2.5.0`, Dockerfile/compose aligned, docs aligned, tag `v2.5.0` on `develop`)**. ~5 sessions.
 
 ### Operating rules
 - One session = a maximum of 2 tasks; never skip a milestone (the dependencies are real: the M3 tests presuppose the M1 enums).

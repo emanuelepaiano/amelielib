@@ -10,7 +10,7 @@ import { useLogout } from '../hooks/use-auth'
 import { useMe } from '../hooks/use-me'
 import { useBrand } from '../hooks/use-brand'
 import { Avatar } from './avatar'
-import { IconBook, IconDashboard, IconHelp, IconLibrary, IconLogout, IconMapPin, IconRepeat, IconSettings, IconUser, IconUsers } from './icons'
+import { IconBook, IconChat, IconDashboard, IconHelp, IconLibrary, IconLogout, IconMail, IconMapPin, IconRepeat, IconSettings, IconUser, IconUsers } from './icons'
 
 /**
  * Voci di navigazione: `label` è una chiave i18n (FE10), tradotta al render.
@@ -35,9 +35,13 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/prestiti', label: 'nav.loans', icon: IconRepeat, end: false, section: 'main' },
   // AM7: posizioni dei libri — visibile a entrambi i ruoli (l'OPERATOR piazza i libri in scaffale)
   { to: '/posizioni', label: 'nav.locations', icon: IconMapPin, end: false, section: 'main' },
+  // AG3: assistente AI — visibile a entrambi i ruoli (disabilitato se nessun provider LLM configurato)
+  { to: '/assistente', label: 'nav.assistant', icon: IconChat, end: false, section: 'main' },
   // Zona utente in basso (S36): Profilo visibile a tutti i ruoli (cambio password)
   { to: '/profilo', label: 'nav.profile', icon: IconUser, end: false, section: 'user' },
   { to: '/impostazioni', label: 'nav.settings', icon: IconSettings, end: false, adminOnly: true, section: 'user' },
+  // NS3: notifiche email — client email manuale, solo Administrator
+  { to: '/notifiche', label: 'nav.notifications', icon: IconMail, end: false, adminOnly: true, section: 'user' },
   // UX2: guida — documentazione del progetto (frontend/public/docs), visibile a tutti i ruoli
   { to: '/guida', label: 'nav.guide', icon: IconHelp, end: false, section: 'user' }
 ]
@@ -54,9 +58,11 @@ export const TITLES: Record<string, MessageKey> = {
   '/iscritti': 'nav.members',
   '/prestiti': 'nav.loans',
   '/posizioni': 'nav.locations',
+  '/assistente': 'nav.assistant',
   '/profilo': 'nav.profile',
   '/guida': 'nav.guide',
-  '/impostazioni': 'nav.settings'
+  '/impostazioni': 'nav.settings',
+  '/notifiche': 'nav.notifications'
 }
 
 /** Sidebar con brand, menu (contatori totali) e footer utente (FE9). */

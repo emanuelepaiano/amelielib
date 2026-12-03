@@ -22,9 +22,9 @@ import java.time.LocalDateTime;
  * Token assente/non valido → 401 con il body JSON standard
  * `{timestamp, status, error, message}`.
  * AM2: l'utente autenticato è esposto alla request (attributo
- * {@link #CURRENT_USER_ATTR}) e gli endpoint {@code /api/admin/**} sono
- * riservati al ruolo ADMIN — gli altri ruoli ricevono 403 con lo stesso
- * body JSON standard.
+ * {@link #CURRENT_USER_ATTR}) e gli endpoint {@code /api/admin/**} (e
+ * {@code /api/notifications/**}, NS2) sono riservati al ruolo ADMIN — gli
+ * altri ruoli ricevono 403 con lo stesso body JSON standard.
  * `app.auth.enabled=false` disabilita il filtro (usato dalla suite di test
  * ermetica, che non copre l'autenticazione).
  */
@@ -81,9 +81,13 @@ public class AuthFilter extends OncePerRequestFilter {
         chain.doFilter(request, response);
     }
 
-    /** Solo i ruoli diversi da ADMIN sono bloccati su /api/admin/**. */
+    /**
+     * Solo i ruoli diversi da ADMIN sono bloccati su /api/admin/** e
+     * /api/notifications/** (NS2: le notifiche email sono un'operazione
+     * da amministratore).
+     */
     private static boolean requiresAdmin(String path) {
-        return path.startsWith("/api/admin/");
+        return path.startsWith("/api/admin/") || path.startsWith("/api/notifications/");
     }
 
     private void writeError(HttpServletResponse response, int status, String error,

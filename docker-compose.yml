@@ -2,7 +2,7 @@
 services:
   app:
     build: .
-    image: amelilib:2.1.0
+    image: amelilib:2.5.0
     ports:
       - "8080:8080"
     # AM3: nessun override fisso del datasource — l'engine è scelto dal file
@@ -10,6 +10,9 @@ services:
     # PUT /api/admin/settings). Per sovrascrivere via env (priorità maggiore
     # del file) aggiungere SPRING_DATASOURCE_URL/
     # SPRING_DATASOURCE_DRIVER_CLASS_NAME.
+    # AG2: per forzare l'abilitazione/disabilitazione del modulo agent/MCP a
+    # livello di deployment (priorità maggiore del toggle in
+    # Settings → Advanced) aggiungere AMELIB_AGENT_ENABLED=true|false.
     volumes:
       - library-data:/app/data
     healthcheck:

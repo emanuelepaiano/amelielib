@@ -6,7 +6,7 @@ Spring Boot REST API for managing a library: **books**, **members**, and **loans
 
 - **Backend**: **Java 17** · **Spring Boot 3.2.5** · **Spring Data JPA** · **H2** (file-based for deployment, in-memory for tests) · **springdoc-openapi 2.5.0** · **Maven**
 - **Frontend**: **Vite** · **React 18** · **TypeScript** · **Tailwind CSS** · **TanStack Query** · typed client generated from `/v3/api-docs` (openapi-typescript) · **Vitest** + Testing Library
-- **Version**: **v2.1.0** (API + frontend, phase v2.0 "Amelielib" and phase v2.1 complete: AM1 rename, AM2 roles/authorization, AM3 multi-DB, AM4 settings panel, AM5 backup export/import, AV1 avatar, LE1 loan extension, AM6 description + genre filter, AM7 locations, AM8 location notification, AM9 dashboard shortcuts, AM10 CSV export/import, AM11 database reset, AM12 configurable CSV delimiter; tag `v2.1.0` on `develop`)
+- **Version**: **v2.5.0** (API + frontend, phase v2.0 "Amelielib", phase v2.1, phase v2.2 "Agent-ready", phase v2.3 "Notifications & Streaming", phase v2.4 "Assistant v2" and phase v2.5 "Mobile & Assistant attachments" complete: AM1 rename, AM2 roles/authorization, AM3 multi-DB, AM4 settings panel, AM5 backup export/import, AV1 avatar, LE1 loan extension, AM6 description + genre filter, AM7 locations, AM8 location notification, AM9 dashboard shortcuts, AM10 CSV export/import, AM11 database reset, AM12 configurable CSV delimiter, AG1 MCP server, AG2 agent toggle, AG3 in-app AI assistant, AG4 CLI, NS1 SMTP settings + mail service, NS2 email templates + send/preview, NS3 notifications page, ST1 assistant streaming (backend SSE), ST2 assistant streaming (frontend typewriter), AG5 agent email tool, AG6 persistent chat history, AG7 markdown rendering in the assistant, UX5 mobile assistant, UX6 mobile bottom bar, AG8 assistant attachments (upload + LLM vision/extraction); tag `v2.5.0` on `develop`)
 
 ## Project structure
 
@@ -46,6 +46,40 @@ npm run dev                # SPA su http://localhost:5173 (proxy /api → :8080)
 - **Swagger UI**: <http://localhost:8080/swagger-ui.html> — it is the single source of truth for the spec (JSON at `/v3/api-docs`).
 - **H2 console** (dev only): <http://localhost:8080/h2-console>, JDBC URL `jdbc:h2:file:./data/librarydb`.
 - Input/output dates are **ISO-8601** (`yyyy-MM-dd`).
+
+## CLI
+
+A standalone command-line client for the REST API (AG4, v2.2 "Agent-ready"). It is built as a self-contained fat jar (`picocli` + Jackson, no Spring runtime) alongside the main application jar:
+
+```bash
+mvn -DskipTests package     # → target/amelilib-2.5.0.jar (app) + target/amelilib-2.5.0-cli.jar (CLI)
+java -jar target/amelilib-2.5.0-cli.jar --help
+```
+
+**Configuration** — resolved in this order (first match wins): `--url`/`--token` options > environment variables `AMELIB_URL`/`AMELIB_TOKEN` > `~/.amelilib/config.json` > default `http://localhost:8080`. `login` writes the token to `~/.amelilib/config.json` so later commands need no flags.
+
+**Commands** (mirror the REST endpoints):
+
+| Command | Description |
+|---|---|
+| `login <user> <pass>` | Authenticate and store the token in the config file |
+| `whoami` | Show the authenticated user (`GET /api/auth/me`) |
+| `books` | `list` / `get` / `add` / `update` / `delete` |
+| `members` | `list` / `get` / `add` / `update` / `delete` |
+| `loans` | `list` / `get` / `checkout` / `return` / `extend` |
+| `locations` | `list` / `get` / `add` / `update` / `delete` |
+
+Output is pretty-printed JSON by default; add `--table` for a tabular view of list commands. Exit codes: `0` success, `1` API/business error, `2` usage error.
+
+Example — a full checkout→return cycle against a running instance:
+
+```bash
+java -jar target/amelilib-2.5.0-cli.jar login admin admin
+java -jar target/amelilib-2.5.0-cli.jar loans checkout --book-id 1 --member-id 1
+java -jar target/amelilib-2.5.0-cli.jar books get 1          # status: CHECKED_OUT
+java -jar target/amelilib-2.5.0-cli.jar loans return 11      # status: RETURNED
+java -jar target/amelilib-2.5.0-cli.jar books get 1          # status: AVAILABLE
+```
 
 ## Endpoints
 
@@ -107,6 +141,99 @@ CRUD of book locations (shelves/corridors); available to both roles.
 |---|---|---|
 | GET | `/actuator/health` | `{"status":"UP","groups":["liveness","readiness"]}`; used by the container healthcheck (the other actuator endpoints are hidden) |
 
+### MCP server (AG1/AG2)
+
+Model Context Protocol endpoint for AI agents (Streamable HTTP transport).
+Disabled by default (`amelilib.agent.enabled=false`); when disabled, `POST /mcp`
+returns **404**. When enabled it requires a valid Bearer token (**401** if
+missing/invalid). The endpoint is a servlet outside the `DispatcherServlet`.
+The server name comes from the brand settings (AM13, default `Amelielib`) and
+the version mirrors the application version (`amelilib.version`).
+
+**AG2**: the agent module can be toggled at runtime (no restart) from
+Settings → Advanced (`agentEnabled` in `data/amelilib-advanced.json`). The
+effective state has priority **env `AMELIB_AGENT_ENABLED` > file > property
+`amelilib.agent.enabled`** (default off).
+
+| Method | Path | Notes |
+|---|---|---|
+| POST | `/mcp` | MCP JSON-RPC over HTTP + SSE. `initialize` → 200 with an `Mcp-Session-Id` header (the `Accept` header must include both `application/json` and `text/event-stream`); notifications (e.g. `notifications/initialized`) → 202; requests (`tools/list`, `tools/call`, `resources/list`, `resources/read`) → SSE stream that closes after the response. 20 tools: books (`list_books`, `get_book`, `create_book`, `update_book`, `delete_book`), members (`list_members`, `get_member`, `create_member`, `update_member`, `delete_member`), loans (`list_loans`, `get_loan`, `checkout_book`, `return_loan`, `extend_loan`), locations (`list_locations`, `get_location`, `create_location`, `update_location`, `delete_location`). Tool results are JSON text; domain errors come back as `isError=true` with a message. One resource: `openapi://amelilib/v3/api-docs` — the OpenAPI 3.1 spec generated by springdoc (same content as `GET /v3/api-docs`), so agents can self-document the REST API |
+
+### Assistant (AG3)
+
+In-app AI chat assistant backed by a configurable OpenAI-compatible LLM
+provider (local or cloud: OpenAI, Ollama, LM Studio, vLLM, Groq, OpenRouter).
+Disabled by default: if no provider is configured (`llmBaseUrl`/`llmApiKey`/
+`llmModel` in the advanced settings), the assistant endpoints return
+**503** "no provider configured". The assistant reuses the AG1 tool
+definitions via the OpenAI-compatible `tools` parameter (function calling):
+the model picks the tools, the app executes them against the services and
+feeds the results back (bounded loop, max 5 iterations, 60 s timeout).
+
+Two modes: the blocking `POST /api/assistant/chat` (JSON request/response)
+and the streaming `POST /api/assistant/chat/stream` (ST1, Server-Sent
+Events, `text/event-stream`) — same conversation semantics, but the reply
+arrives incrementally as `token` events, with `action` events for each
+executed tool call and a final `done` event. The SPA's Assistant page
+(`#/assistente`) uses the streaming endpoint (ST2): the reply is shown
+token-by-token (typewriter effect), the action badges appear as the tools
+execute, and the input is disabled while the stream is open; a missing
+provider (503 before the stream) shows the "not configured" banner, a
+mid-stream failure (502/504 `error` event) an error toast.
+
+**Persistent conversations (AG6)**: the chat history is persisted in the
+database (JPA entity `AssistantConversation`, one row per conversation with
+the full message list as a JSON column), so a conversation survives a
+restart and can be resumed from the conversation list. Each conversation
+belongs to the user who started it: the list/detail/delete endpoints and
+`POST /api/assistant/chat` with a `conversationId` return **404** for an
+unknown or foreign conversation (never 403). The LLM window is the last 40
+messages of the history (the database keeps the full history). A
+conversation is created automatically on the first message (blank
+`conversationId` → new conversation with a server-generated UUID id), or
+explicitly with `POST /api/assistant/conversations` (optional `title`).
+The title defaults to the first user message, truncated to 100 characters.
+
+**Attachments (AG8)**: a conversation can carry files the user wants the
+assistant to analyze — images (PNG/JPEG/WebP/GIF) and documents
+(PDF/TXT/CSV/MD), max 5 MB each, uploaded with
+`POST /api/assistant/conversations/{id}/attachments` and stored on disk
+under `data/attachments/<conversationId>/` (metadata in the database).
+When a chat turn includes `attachmentIds`, the attachments are sent to the
+model: images as `image_url` parts (base64 data URLs, vision-capable
+providers), documents as extracted text (TXT/CSV/MD read directly, PDF via
+PDFBox) capped at 20,000 characters. Only the current turn's attachments
+reach the model; the persisted history keeps plain text (no base64 in the
+database). `attachmentIds` without a `conversationId` → **400**; an
+unknown or foreign attachment → **404**. Deleting a conversation also
+deletes its attachments (files + rows).
+
+**Email tool (AG5)**: the assistant can also send free-form notification
+emails through the `send_email` tool (arguments `to`, `subject` max 200
+chars, `body` max 4000 chars), reusing the NS1 `MailService` (SMTP
+configuration from the advanced settings). The tool is **exposed and
+executed only for the ADMIN role**: for other roles it is not even listed
+in the `tools` spec, and a direct call is rejected with a tool error.
+Mail failures (service not configured → 503, SMTP transport error → 502)
+come back to the model as tool error text, so the assistant can report the
+failure to the user instead of crashing.
+
+**PII**: with a cloud provider the book/member data leaves the machine.
+Default = no provider (disabled). The API key is server-side only and masked
+in `GET /api/admin/advanced` (never exposed to the SPA).
+
+| Method | Path | Notes |
+|---|---|---|
+| POST | `/api/assistant/chat` | all authenticated roles (the role guard applies to the tools the model can call — the `send_email` tool, AG5, is available only to ADMIN). Body `message` (required) + `conversationId` (optional, to continue a conversation — AG6: blank creates a new persisted conversation with a server-generated UUID; unknown or foreign id → **404**) + `attachmentIds` (optional, AG8: ids of the conversation's attachments to analyze in this turn — images go to the model as `image_url` (vision), documents (PDF/TXT/CSV/MD) as extracted text capped at 20k characters; `attachmentIds` without a `conversationId` → **400**, unknown or foreign attachment → **404**). Response `reply` (the assistant's answer), `actions` (list of executed tool calls, for transparency), `conversationId` (echoed / new). **503** no provider configured; **502** provider error; **504** LLM call timeout (60 s) |
+| POST | `/api/assistant/chat/stream` | ST1 (all authenticated roles; the `send_email` tool, AG5, is available only to ADMIN): streaming version of the assistant — same body (`message` + optional `conversationId` + optional `attachmentIds`, AG6/AG8 semantics as above), response `text/event-stream` (SSE). Events: `token` `{"text":"…"}` (reply chunks, in order), `action` `{"tool":"…"}` (one per executed tool call, before the reply that uses its result), `done` `{"conversationId":"…","actions":[…]}` (final, closes the stream), `error` `{"status":502|504,"message":"…"}` (mid-stream failure, closes the stream). Failures **before** the stream starts (no provider configured, unknown/foreign conversation, `attachmentIds` without a conversation) return the usual JSON error (**503**/**404**/**400**) instead of an SSE event. The blocking `POST /api/assistant/chat` is unchanged |
+| GET | `/api/assistant/conversations?page=&size=` | AG6 (all authenticated roles): paginated list of the **caller's** conversations, `updatedAt` descending — `id`, `title`, `createdAt`, `updatedAt` |
+| GET | `/api/assistant/conversations/{id}` | AG6 (all authenticated roles): conversation detail — `id`, `title`, `createdAt`, `updatedAt`, `messages` (full history, `role`/`content`); **404** if the conversation is unknown or belongs to another user |
+| POST | `/api/assistant/conversations` | AG6 (all authenticated roles): creates an empty conversation — body `title` (optional, max 200 chars, absent → set from the first message) → 201 with `id`, `title`, `createdAt`, `updatedAt` |
+| DELETE | `/api/assistant/conversations/{id}` | AG6 (all authenticated roles): deletes the caller's conversation → 204; **404** if unknown or belonging to another user |
+| POST | `/api/assistant/conversations/{id}/attachments` | AG8 (all authenticated roles): uploads a file to the conversation — multipart part `file`; allowed types: images (PNG/JPEG/WebP/GIF) and documents (PDF/TXT/CSV/MD), max **5 MB** per file; `contentType` is derived from the extension (not the client-declared value); → 201 with the metadata (`id`, `conversationId`, `filename`, `contentType`, `size`, `createdAt`); **400** missing/empty part, unsupported type, or file over the limit; **404** if the conversation is unknown or belongs to another user. Files are stored on disk under `data/attachments/<conversationId>/` (outside the business database) |
+| GET | `/api/assistant/conversations/{id}/attachments` | AG8 (all authenticated roles): lists the conversation's attachments (metadata only, chronological by `createdAt`) → 200; **404** if the conversation is unknown or belongs to another user |
+| DELETE | `/api/assistant/conversations/{id}/attachments/{attachmentId}` | AG8 (all authenticated roles): deletes an attachment (file + metadata) → 204; **404** if the conversation or the attachment is unknown or belongs to another user. Deleting the conversation (`DELETE /api/assistant/conversations/{id}`) also removes all its attachments (files + rows) |
+
 ### Authentication (FE9)
 
 | Method | Path | Notes |
@@ -138,8 +265,8 @@ CRUD of book locations (shelves/corridors); available to both roles.
 
 | Method | Path | Notes |
 |---|---|---|
-| GET | `/api/admin/advanced` | current advanced settings: `loanDays` (default loan period in days, default 14), `csvDelimiter` (CSV column delimiter, default `,`), `appName` (default `Amelielib`), `appTagline` (default `la libreria di amelie`), `logo` (PNG data URL or `null`) (AM13) |
-| PUT | `/api/admin/advanced` | body `loanDays` (≥ 1) + `csvDelimiter` optional (single character, different from `"` and from whitespace/newline; missing → unchanged) + `appName`/`appTagline` optional (AM13: non-empty, max 100/200 characters, missing → unchanged) + `logo` optional (AM13: PNG data URL, max 256 KB, missing → unchanged, **400** if invalid); the new values are active for check-outs **without an explicit `dueDate`**, for CSV export/import and for the sidebar (AM13); saved in `data/amelilib-advanced.json` (outside the business database) |
+| GET | `/api/admin/advanced` | current advanced settings: `loanDays` (default loan period in days, default 14), `csvDelimiter` (CSV column delimiter, default `,`), `appName` (default `Amelielib`), `appTagline` (default `la libreria di amelie`), `logo` (PNG data URL or `null`) (AM13), `agentEnabled` (AG2: **effective** enablement of the agent/MCP module — priority env `AMELIB_AGENT_ENABLED` > file > property `amelilib.agent.enabled`, default `false`), `llmBaseUrl`/`llmApiKey`/`llmModel` (AG3: OpenAI-compatible LLM provider for the assistant; `llmApiKey` masked, absent = assistant disabled), `smtpHost`/`smtpPort` (default 587)/`smtpUsername`/`smtpPassword` (masked `••••••`, never in clear)/`smtpFrom`/`smtpFromName` (optional)/`smtpUseTls` (default `true`) (NS1: SMTP configuration for email notifications; missing host or from = mail service disabled) |
+| PUT | `/api/admin/advanced` | body `loanDays` (≥ 1) + `csvDelimiter` optional (single character, different from `"` and from whitespace/newline; missing → unchanged) + `appName`/`appTagline` optional (AM13: non-empty, max 100/200 characters, missing → unchanged) + `logo` optional (AM13: PNG data URL, max 256 KB, missing → unchanged, **400** if invalid) + `agentEnabled` optional (AG2: enables/disables the agent/MCP module at runtime, **no restart**; missing → unchanged; the env var `AMELIB_AGENT_ENABLED` takes priority over this value) + `llmBaseUrl`/`llmApiKey`/`llmModel` optional (AG3: OpenAI-compatible LLM provider for the assistant; missing → unchanged, `llmApiKey` blank → keeps the saved one, masked in the GET) + `smtpHost`/`smtpPort` (1–65535)/`smtpUsername`/`smtpPassword`/`smtpFrom`/`smtpFromName`/`smtpUseTls` optional (NS1: SMTP configuration for email notifications; missing → unchanged, `smtpHost`/`smtpFrom` blank → cleared, `smtpPassword` blank → keeps the saved one, never returned in clear, `smtpFrom` must be a valid email address, **400** if not); the new values are active for check-outs **without an explicit `dueDate`**, for CSV export/import, for the sidebar (AM13), for the MCP endpoint (`POST /mcp`, AG2), for the assistant (`POST /api/assistant/chat` and `/api/assistant/chat/stream`, AG3/ST1) and for email notifications (`POST /api/admin/notifications/test`, NS1); saved in `data/amelilib-advanced.json` (outside the business database) |
 | DELETE | `/api/admin/advanced/logo` | AM13: removes the custom logo (back to the default logo); 204 even if already missing; the other fields remain unchanged |
 
 ### App identity (AM13/AM14, public)
@@ -147,6 +274,21 @@ CRUD of book locations (shelves/corridors); available to both roles.
 | Method | Path | Notes |
 |---|---|---|
 | GET | `/api/brand` | **public (no token, AM14)**: the app's name and tagline shown under the logo in the sidebar after login and on the login screen before authentication — `name` (default `Amelielib`) and `tagline` (default `la libreria di amelie`), always populated, + `logo` (custom PNG data URL or `null` = default logo). Configurable in Settings → Advanced (Administrator only) |
+
+### Notifications (NS1, Administrator only)
+
+| Method | Path | Notes |
+|---|---|---|
+| POST | `/api/admin/notifications/test` | NS1: sends a test email to verify the SMTP configuration. Body: `to` (recipient email address, required). **503** if the mail service is not configured (missing host or from in Settings → Advanced), **502** on SMTP transport error. The mail session is built on demand from the advanced settings (no restart) |
+
+### Email notifications (NS2, Administrator only)
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/api/notifications/templates` | NS2: lists the email templates (`id`, `subject`, `body`). Stored in `data/amelilib-templates.json` (outside the business database); on first access the file is seeded with the two defaults `overdue` (overdue loans) and `generic` (free message). Templates are plain text with `{{placeholders}}` |
+| PUT | `/api/notifications/templates/{id}` | NS2: customizes a template — body: `subject` (required, max 200 chars) + `body` (required, max 4000 chars). The template `id` is immutable. **404** if the id is unknown |
+| POST | `/api/notifications/preview` | NS2: renders a template for a member without sending anything — body: `templateId` (required) + `memberId` (required) → `{subject, body}` with the `{{placeholders}}` substituted (`{{firstName}}`, `{{lastName}}`, `{{email}}`, `{{appName}}`, `{{appTagline}}`, `{{date}}`, `{{loanCount}}`, `{{overdueBooks}}`); unknown placeholders are left as-is. **404** if the template or the member is unknown |
+| POST | `/api/notifications/send` | NS2: sends a template by email to a group of members — body: `templateId` (required) + `recipients` (`kind`: `OVERDUE` = all members with at least one overdue pending loan, or `MEMBERS` + `memberIds` list, required for `MEMBERS`) + optional `subject`/`body` (override the template's values, still rendered with the placeholders) → `{sent, failed, skipped, details: [{memberId, email, status: SENT/FAILED/NO_EMAIL, error?}]}`. Members without an email are skipped (`NO_EMAIL`); a transport failure marks the member `FAILED` without aborting the batch. **503** if the mail service is not configured, **404** if the template or a member is unknown, **400** if `memberIds` is empty/absent for `MEMBERS` or the body is invalid |
 
 ### Backup (AM5, Administrator only)
 
@@ -456,4 +598,4 @@ docker compose up --build -d
 
 ## Roadmap / status
 
-See `MILESTONES.md` (roadmap M0–M5 closed, Frontend phase FE1–FE5 + phase v1.1 FE6–FE10) and `PROGRESS.md` (session log, defects, status).
+See `MILESTONES.md` (roadmap M0–M5, Frontend phase, v1.1, v2.0, v2.1, v2.2, v2.3, v2.4 and v2.5 phases closed — release `v2.5.0`) and `PROGRESS.md` (session log, defects, status).

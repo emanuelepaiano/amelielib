@@ -1,5 +1,6 @@
 package com.emanuelepaiano.amelielib.dto;
 
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 
@@ -14,6 +15,17 @@ import jakarta.validation.constraints.NotNull;
  * → invariati; validati dal service: non vuoti, max 100/200 caratteri),
  * `logo` = data URL PNG personalizzata (opzionale: assente → invariato;
  * validata dal service: PNG, max 256 KB).
+ * AG2 (TAG2.1): `agentEnabled` = abilitazione del modulo agent (MCP)
+ * (opzionale: assente → invariato; priorità env &gt; file &gt; proprietà).
+ * AG3 (TAG3.1): `llmBaseUrl`/`llmApiKey`/`llmModel` = configurazione del
+ * provider LLM per l'assistente in-app (OpenAI-compatibile; opzionali:
+ * assenti → invariati; `llmBaseUrl`/`llmModel` vuoti → cancellati,
+ * `llmApiKey` vuota → invariata).
+ * NS1 (TNS1.1): `smtpHost`/`smtpPort`/`smtpUsername`/`smtpPassword`/
+ * `smtpFrom`/`smtpFromName`/`smtpUseTls` = configurazione SMTP per le
+ * notifiche email (opzionali: assenti → invariati; `smtpPort` 1–65535,
+ * `smtpFrom` email valida, validati dal service; `smtpPassword` vuota →
+ * invariata, mai restituita in chiaro).
  */
 public record AdvancedSettingsRequest(
         @NotNull @Min(1)
@@ -21,5 +33,17 @@ public record AdvancedSettingsRequest(
         String csvDelimiter,
         String appName,
         String appTagline,
-        String logo) {
+        String logo,
+        Boolean agentEnabled,
+        String llmBaseUrl,
+        String llmApiKey,
+        String llmModel,
+        String smtpHost,
+        @Min(1) @Max(65535)
+        Integer smtpPort,
+        String smtpUsername,
+        String smtpPassword,
+        String smtpFrom,
+        String smtpFromName,
+        Boolean smtpUseTls) {
 }

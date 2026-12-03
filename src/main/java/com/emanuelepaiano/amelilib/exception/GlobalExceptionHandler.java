@@ -79,6 +79,36 @@ public class GlobalExceptionHandler {
         return buildResponse(HttpStatus.NOT_FOUND, "Risorsa non trovata");
     }
 
+    // AG3 (TAG3.1): nessun provider LLM configurato -> 503
+    @ExceptionHandler(AssistantNotConfiguredException.class)
+    public ResponseEntity<ErrorResponse> handleAssistantNotConfigured(AssistantNotConfiguredException ex) {
+        return buildResponse(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage());
+    }
+
+    // AG3 (TAG3.1): errore del provider LLM (HTTP non 2xx, risposta non valida) -> 502
+    @ExceptionHandler(LlmProviderException.class)
+    public ResponseEntity<ErrorResponse> handleLlmProvider(LlmProviderException ex) {
+        return buildResponse(HttpStatus.BAD_GATEWAY, ex.getMessage());
+    }
+
+    // AG3 (TAG3.1): timeout della chiamata al provider LLM (limite 60 s) -> 504
+    @ExceptionHandler(AssistantTimeoutException.class)
+    public ResponseEntity<ErrorResponse> handleAssistantTimeout(AssistantTimeoutException ex) {
+        return buildResponse(HttpStatus.GATEWAY_TIMEOUT, ex.getMessage());
+    }
+
+    // NS1 (TNS1.2): servizio email non configurato (manca host o from) -> 503
+    @ExceptionHandler(MailNotConfiguredException.class)
+    public ResponseEntity<ErrorResponse> handleMailNotConfigured(MailNotConfiguredException ex) {
+        return buildResponse(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage());
+    }
+
+    // NS1 (TNS1.2): errore di trasporto SMTP -> 502
+    @ExceptionHandler(MailSendException.class)
+    public ResponseEntity<ErrorResponse> handleMailSend(MailSendException ex) {
+        return buildResponse(HttpStatus.BAD_GATEWAY, ex.getMessage());
+    }
+
     // Ultima difesa: qualsiasi altro errore non previsto risponde 500 con body JSON
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleUnexpected(Exception ex) {
