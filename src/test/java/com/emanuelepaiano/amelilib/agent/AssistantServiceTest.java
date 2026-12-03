@@ -7,8 +7,10 @@ import com.emanuelepaiano.amelielib.dto.ConversationDetailResponse;
 import com.emanuelepaiano.amelielib.dto.ConversationResponse;
 import com.emanuelepaiano.amelielib.exception.AssistantNotConfiguredException;
 import com.emanuelepaiano.amelielib.exception.AssistantTimeoutException;
+import com.emanuelepaiano.amelielib.exception.BusinessException;
 import com.emanuelepaiano.amelielib.exception.LlmProviderException;
 import com.emanuelepaiano.amelielib.exception.ResourceNotFoundException;
+import com.emanuelepaiano.amelielib.model.AssistantAttachment;
 import com.emanuelepaiano.amelielib.model.AssistantConversation;
 import com.emanuelepaiano.amelielib.model.Role;
 import com.emanuelepaiano.amelielib.repository.AssistantAttachmentRepository;
@@ -17,6 +19,11 @@ import com.emanuelepaiano.amelielib.service.AdvancedSettingsService;
 import com.emanuelepaiano.amelielib.service.AssistantAttachmentService;
 import com.emanuelepaiano.amelielib.service.AuthService.AuthenticatedUser;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.font.PDType1Font;
+import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -25,6 +32,8 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.PageImpl;
 
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.ArrayDeque;
@@ -295,6 +304,140 @@ class AssistantServiceTest {
 
         assertThatThrownBy(() -> service.chat(new AssistantRequest("Ciao", "conv-altrui"), ADMIN))
                 .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    // AG8 (TAG8.2): allegato immagine → parte image_url con data URL nel messaggio al provider
+    @Test
+    void chatConAllegatoImmagine_inviaDataUrlAlProvider() throws Exception {
+        configureProvider();
+        provider.enqueue(new LlmResponse("Vedo l'immagine.", null));
+        store.put("conv-img", new AssistantConversation("conv-img", 1L, LocalDateTime.now()));
+        createAttachment("conv-img", "att-img", "foto.png", "image/png", new byte[]{1, 2, 3});
+
+        service.chat(new AssistantRequest("Che c'è?", "conv-img", List.of("att-img")), ADMIN);
+
+        ChatMessage userMessage = provider.calls.get(0).get(1);
+        assertThat(userMessage.content()).isNull();
+        assertThat(userMessage.parts()).hasSize(2);
+        assertThat(userMessage.parts().get(0).type()).isEqualTo("text");
+        assertThat(userMessage.parts().get(0).text()).isEqualTo("Che c'è?");
+        assertThat(userMessage.parts().get(1).type()).isEqualTo("image_url");
+        assertThat(userMessage.parts().get(1).url())
+                .startsWith("data:image/png;base64,")
+                .isEqualTo("data:image/png;base64," + java.util.Base64.getEncoder().encodeToString(new byte[]{1, 2, 3}));
+    }
+
+    // AG8 (TAG8.2): allegato documento → parte di testo con il contenuto estratto
+    @Test
+    void chatConAllegatoDocumento_inviaTestoEstratto() throws Exception {
+        configureProvider();
+        provider.enqueue(new LlmResponse("Il file dice ciao.", null));
+        store.put("conv-doc", new AssistantConversation("conv-doc", 1L, LocalDateTime.now()));
+        createAttachment("conv-doc", "att-doc", "note.txt", "text/plain", "ciao mondo".getBytes(StandardCharsets.UTF_8));
+
+        service.chat(new AssistantRequest("Leggi il file", "conv-doc", List.of("att-doc")), ADMIN);
+
+        ChatMessage userMessage = provider.calls.get(0).get(1);
+        assertThat(userMessage.parts()).hasSize(2);
+        assertThat(userMessage.parts().get(1).type()).isEqualTo("text");
+        assertThat(userMessage.parts().get(1).text())
+                .isEqualTo("Allegato: note.txt\nciao mondo");
+    }
+
+    // AG8 (TAG8.2): documento PDF → testo estratto via PDFBox
+    @Test
+    void chatConAllegatoPdf_estraeIlTesto() throws Exception {
+        configureProvider();
+        provider.enqueue(new LlmResponse("Il PDF dice Hello PDF.", null));
+        store.put("conv-pdf", new AssistantConversation("conv-pdf", 1L, LocalDateTime.now()));
+        Path pdfFile = tempDir.resolve("attachments").resolve("conv-pdf").resolve("att-pdf");
+        Files.createDirectories(pdfFile.getParent());
+        try (PDDocument document = new PDDocument()) {
+            PDPage page = new PDPage();
+            document.addPage(page);
+            try (PDPageContentStream stream = new PDPageContentStream(document, page)) {
+                stream.beginText();
+                stream.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 12);
+                stream.showText("Hello PDF");
+                stream.endText();
+            }
+            document.save(pdfFile.toFile());
+        }
+        AssistantAttachment attachment = new AssistantAttachment("att-pdf", "conv-pdf", "doc.pdf",
+                "application/pdf", Files.size(pdfFile), LocalDateTime.now());
+        when(attachmentRepository.findByIdAndConversationId("att-pdf", "conv-pdf")).thenReturn(Optional.of(attachment));
+
+        service.chat(new AssistantRequest("Leggi il PDF", "conv-pdf", List.of("att-pdf")), ADMIN);
+
+        ChatMessage userMessage = provider.calls.get(0).get(1);
+        assertThat(userMessage.parts().get(1).text()).contains("Allegato: doc.pdf");
+        assertThat(userMessage.parts().get(1).text()).contains("Hello PDF");
+    }
+
+    // AG8 (TAG8.2): documento lungo → testo estratto troncato a 20k caratteri
+    @Test
+    void chatConDocumentoLungo_troncaIlTestoEstratto() throws Exception {
+        configureProvider();
+        provider.enqueue(new LlmResponse("Ok.", null));
+        store.put("conv-lungo", new AssistantConversation("conv-lungo", 1L, LocalDateTime.now()));
+        String longText = "a".repeat(25_000);
+        createAttachment("conv-lungo", "att-lungo", "lungo.txt", "text/plain",
+                longText.getBytes(StandardCharsets.UTF_8));
+
+        service.chat(new AssistantRequest("Leggi", "conv-lungo", List.of("att-lungo")), ADMIN);
+
+        ChatMessage userMessage = provider.calls.get(0).get(1);
+        String extracted = userMessage.parts().get(1).text();
+        assertThat(extracted).startsWith("Allegato: lungo.txt\n");
+        assertThat(extracted.length()).isEqualTo("Allegato: lungo.txt\n".length() + 20_000);
+    }
+
+    // AG8 (TAG8.2): allegato sconosciuto → 404
+    @Test
+    void chatConAllegatoSconosciuto_lanciaResourceNotFoundException() {
+        configureProvider();
+        store.put("conv-1", new AssistantConversation("conv-1", 1L, LocalDateTime.now()));
+
+        assertThatThrownBy(() -> service.chat(new AssistantRequest("Ciao", "conv-1", List.of("sconosciuto")), ADMIN))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    // AG8 (TAG8.2): allegati senza conversazione → 400
+    @Test
+    void chatConAllegatiSenzaConversazione_lanciaBusinessException() {
+        configureProvider();
+
+        assertThatThrownBy(() -> service.chat(new AssistantRequest("Ciao", null, List.of("att-1")), ADMIN))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("conversazione");
+    }
+
+    // AG8 (TAG8.2): il turno persistito in DB resta testo semplice (no parti nel DB)
+    @Test
+    void chatConAllegato_ilTurnoPersistitoRestaTestoSemplice() throws Exception {
+        configureProvider();
+        provider.enqueue(new LlmResponse("Ok.", null));
+        store.put("conv-persist", new AssistantConversation("conv-persist", 1L, LocalDateTime.now()));
+        createAttachment("conv-persist", "att-persist", "note.txt", "text/plain",
+                "ciao".getBytes(StandardCharsets.UTF_8));
+
+        AssistantResponse response = service.chat(new AssistantRequest("Leggi", "conv-persist", List.of("att-persist")), ADMIN);
+
+        AssistantConversation saved = store.get(response.conversationId());
+        assertThat(saved.getMessages().get(0).content()).isEqualTo("Leggi");
+        assertThat(saved.getMessages().get(0).parts()).isNull();
+    }
+
+    /** AG8 (TAG8.2): crea un allegato su disco + riga nel repository mockato. */
+    private void createAttachment(String conversationId, String attachmentId, String filename,
+                                 String contentType, byte[] bytes) throws Exception {
+        Path file = tempDir.resolve("attachments").resolve(conversationId).resolve(attachmentId);
+        Files.createDirectories(file.getParent());
+        Files.write(file, bytes);
+        AssistantAttachment attachment = new AssistantAttachment(attachmentId, conversationId, filename,
+                contentType, bytes.length, LocalDateTime.now());
+        when(attachmentRepository.findByIdAndConversationId(attachmentId, conversationId))
+                .thenReturn(Optional.of(attachment));
     }
 
     // AG6 (TAG6.2): crea una conversazione con titolo opzionale

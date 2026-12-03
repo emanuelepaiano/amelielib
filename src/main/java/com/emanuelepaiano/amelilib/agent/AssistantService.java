@@ -9,6 +9,8 @@ import com.emanuelepaiano.amelielib.exception.AssistantNotConfiguredException;
 import com.emanuelepaiano.amelielib.exception.AssistantTimeoutException;
 import com.emanuelepaiano.amelielib.exception.LlmProviderException;
 import com.emanuelepaiano.amelielib.exception.ResourceNotFoundException;
+import com.emanuelepaiano.amelielib.exception.BusinessException;
+import com.emanuelepaiano.amelielib.model.AssistantAttachment;
 import com.emanuelepaiano.amelielib.model.AssistantConversation;
 import com.emanuelepaiano.amelielib.repository.AssistantConversationRepository;
 import com.emanuelepaiano.amelielib.service.AdvancedSettingsService;
@@ -61,7 +63,10 @@ public class AssistantService {
             // AG7 (TAG7.2): la SPA renderizza le risposte come markdown (GFM)
             + "Formatta la risposta in markdown: usa tabelle GFM per i dati tabellari, "
             + "elenchi puntati per le enumerazioni, il grassetto per i punti chiave e i "
-            + "blocchi di codice per i nomi di campi o comandi.";
+            + "blocchi di codice per i nomi di campi o comandi. "
+            // AG8 (TAG8.2): l'utente può allegare immagini e documenti da analizzare
+            + "Se l'utente allega immagini o documenti, analizzali e rispondi in base "
+            + "al loro contenuto.";
 
     private final LlmProvider provider;
     private final LibraryToolRegistry toolRegistry;
@@ -117,7 +122,7 @@ public class AssistantService {
         List<ChatMessage> messages = new ArrayList<>();
         messages.add(ChatMessage.system(SYSTEM_PROMPT));
         messages.addAll(lastMessages(conversation.getMessages(), MAX_MESSAGES_PER_CONVERSATION));
-        messages.add(ChatMessage.user(request.message()));
+        messages.add(buildUserMessage(request, conversation, user));
 
         List<String> actions = new ArrayList<>();
         long start = System.currentTimeMillis();
@@ -178,7 +183,7 @@ public class AssistantService {
         List<ChatMessage> messages = new ArrayList<>();
         messages.add(ChatMessage.system(SYSTEM_PROMPT));
         messages.addAll(lastMessages(conversation.getMessages(), MAX_MESSAGES_PER_CONVERSATION));
-        messages.add(ChatMessage.user(request.message()));
+        messages.add(buildUserMessage(request, conversation, user));
 
         streamExecutor.execute(() -> runStream(config, conversation, request.message(), messages, user, listener));
     }
@@ -243,6 +248,40 @@ public class AssistantService {
         }
         return conversationRepository.findByIdAndUserId(conversationId, user.id())
                 .orElseThrow(() -> new ResourceNotFoundException("Conversazione non trovata"));
+    }
+
+    /**
+     * AG8 (TAG8.2): costruisce il messaggio utente del turno per il modello.
+     * Senza allegati è il semplice testo; con allegati diventa una lista di
+     * parti di contenuto — il testo del messaggio più, per ogni allegato,
+     * l'immagine come data URL (vision) o il testo estratto dal documento.
+     * Lo storico persistito in DB resta il solo testo (no base64 nel DB).
+     *
+     * @throws BusinessException         400 se gli allegati sono richiesti senza conversazione
+     * @throws ResourceNotFoundException 404 se la conversazione o un allegato non è del chiamante
+     */
+    private ChatMessage buildUserMessage(AssistantRequest request, AssistantConversation conversation, AuthenticatedUser user) {
+        List<String> attachmentIds = request.attachmentIds();
+        if (attachmentIds == null || attachmentIds.isEmpty()) {
+            return ChatMessage.user(request.message());
+        }
+        if (request.conversationId() == null || request.conversationId().isBlank()) {
+            throw new BusinessException("Gli allegati richiedono una conversazione esistente");
+        }
+        List<AssistantAttachment> attachments =
+                attachmentService.resolveForChat(conversation.getId(), user, attachmentIds);
+        List<ChatMessage.ContentPart> parts = new ArrayList<>();
+        parts.add(ChatMessage.ContentPart.text(request.message()));
+        for (AssistantAttachment attachment : attachments) {
+            if (attachment.getContentType().startsWith("image/")) {
+                parts.add(ChatMessage.ContentPart.image(attachmentService.imageDataUrl(attachment)));
+            } else {
+                String text = attachmentService.extractText(attachment);
+                parts.add(ChatMessage.ContentPart.text(
+                        "Allegato: " + attachment.getFilename() + "\n" + text));
+            }
+        }
+        return ChatMessage.userWithParts(parts);
     }
 
     private AssistantConversation newConversation(AuthenticatedUser user) {

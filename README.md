@@ -194,6 +194,20 @@ conversation is created automatically on the first message (blank
 explicitly with `POST /api/assistant/conversations` (optional `title`).
 The title defaults to the first user message, truncated to 100 characters.
 
+**Attachments (AG8)**: a conversation can carry files the user wants the
+assistant to analyze — images (PNG/JPEG/WebP/GIF) and documents
+(PDF/TXT/CSV/MD), max 5 MB each, uploaded with
+`POST /api/assistant/conversations/{id}/attachments` and stored on disk
+under `data/attachments/<conversationId>/` (metadata in the database).
+When a chat turn includes `attachmentIds`, the attachments are sent to the
+model: images as `image_url` parts (base64 data URLs, vision-capable
+providers), documents as extracted text (TXT/CSV/MD read directly, PDF via
+PDFBox) capped at 20,000 characters. Only the current turn's attachments
+reach the model; the persisted history keeps plain text (no base64 in the
+database). `attachmentIds` without a `conversationId` → **400**; an
+unknown or foreign attachment → **404**. Deleting a conversation also
+deletes its attachments (files + rows).
+
 **Email tool (AG5)**: the assistant can also send free-form notification
 emails through the `send_email` tool (arguments `to`, `subject` max 200
 chars, `body` max 4000 chars), reusing the NS1 `MailService` (SMTP
@@ -210,8 +224,8 @@ in `GET /api/admin/advanced` (never exposed to the SPA).
 
 | Method | Path | Notes |
 |---|---|---|
-| POST | `/api/assistant/chat` | all authenticated roles (the role guard applies to the tools the model can call — the `send_email` tool, AG5, is available only to ADMIN). Body `message` (required) + `conversationId` (optional, to continue a conversation — AG6: blank creates a new persisted conversation with a server-generated UUID; unknown or foreign id → **404**). Response `reply` (the assistant's answer), `actions` (list of executed tool calls, for transparency), `conversationId` (echoed / new). **503** no provider configured; **502** provider error; **504** LLM call timeout (60 s) |
-| POST | `/api/assistant/chat/stream` | ST1 (all authenticated roles; the `send_email` tool, AG5, is available only to ADMIN): streaming version of the assistant — same body (`message` + optional `conversationId`, AG6 semantics as above), response `text/event-stream` (SSE). Events: `token` `{"text":"…"}` (reply chunks, in order), `action` `{"tool":"…"}` (one per executed tool call, before the reply that uses its result), `done` `{"conversationId":"…","actions":[…]}` (final, closes the stream), `error` `{"status":502|504,"message":"…"}` (mid-stream failure, closes the stream). Failures **before** the stream starts (no provider configured, unknown/foreign conversation) return the usual JSON error (**503**/**404**) instead of an SSE event. The blocking `POST /api/assistant/chat` is unchanged |
+| POST | `/api/assistant/chat` | all authenticated roles (the role guard applies to the tools the model can call — the `send_email` tool, AG5, is available only to ADMIN). Body `message` (required) + `conversationId` (optional, to continue a conversation — AG6: blank creates a new persisted conversation with a server-generated UUID; unknown or foreign id → **404**) + `attachmentIds` (optional, AG8: ids of the conversation's attachments to analyze in this turn — images go to the model as `image_url` (vision), documents (PDF/TXT/CSV/MD) as extracted text capped at 20k characters; `attachmentIds` without a `conversationId` → **400**, unknown or foreign attachment → **404**). Response `reply` (the assistant's answer), `actions` (list of executed tool calls, for transparency), `conversationId` (echoed / new). **503** no provider configured; **502** provider error; **504** LLM call timeout (60 s) |
+| POST | `/api/assistant/chat/stream` | ST1 (all authenticated roles; the `send_email` tool, AG5, is available only to ADMIN): streaming version of the assistant — same body (`message` + optional `conversationId` + optional `attachmentIds`, AG6/AG8 semantics as above), response `text/event-stream` (SSE). Events: `token` `{"text":"…"}` (reply chunks, in order), `action` `{"tool":"…"}` (one per executed tool call, before the reply that uses its result), `done` `{"conversationId":"…","actions":[…]}` (final, closes the stream), `error` `{"status":502|504,"message":"…"}` (mid-stream failure, closes the stream). Failures **before** the stream starts (no provider configured, unknown/foreign conversation, `attachmentIds` without a conversation) return the usual JSON error (**503**/**404**/**400**) instead of an SSE event. The blocking `POST /api/assistant/chat` is unchanged |
 | GET | `/api/assistant/conversations?page=&size=` | AG6 (all authenticated roles): paginated list of the **caller's** conversations, `updatedAt` descending — `id`, `title`, `createdAt`, `updatedAt` |
 | GET | `/api/assistant/conversations/{id}` | AG6 (all authenticated roles): conversation detail — `id`, `title`, `createdAt`, `updatedAt`, `messages` (full history, `role`/`content`); **404** if the conversation is unknown or belongs to another user |
 | POST | `/api/assistant/conversations` | AG6 (all authenticated roles): creates an empty conversation — body `title` (optional, max 200 chars, absent → set from the first message) → 201 with `id`, `title`, `createdAt`, `updatedAt` |

@@ -73,13 +73,17 @@ public class AssistantController {
 
     @PostMapping("/chat")
     @Operation(summary = "Chat con l'assistente AI",
-            description = "body: message (obbligatorio) + conversationId (opzionale, per continuare una conversazione esistente). "
+            description = "body: message (obbligatorio) + conversationId (opzionale, per continuare una conversazione esistente) "
+                    + "+ attachmentIds (opzionale, AG8: id degli allegati della conversazione da analizzare in questo turno). "
                     + "L'assistente usa i tool della libreria (libri/iscritti/prestiti/posizioni) via function calling "
                     + "(ciclo limitato: max 5 iterazioni, timeout 60 s). "
                     + "Risposta: reply (testo del modello), actions (tool eseguiti), conversationId. "
                     + "AG6: la storia della conversazione è persistita in database — conversationId assente crea una nuova "
                     + "conversazione (id UUID generato dal server), altrimenti deve essere una conversazione del chiamante "
                     + "(404 se sconosciuta o di un altro utente). "
+                    + "AG8: gli allegati (caricati via POST /api/assistant/conversations/{id}/attachments) vanno al modello — "
+                    + "le immagini come image_url (vision), i documenti come testo estratto (PDF/TXT/CSV/MD, max 20k caratteri); "
+                    + "attachmentIds senza conversationId → 400, allegato sconosciuto o altrui → 404. "
                     + "503 se nessun provider LLM è configurato (Impostazioni → Avanzate), 502 su errore del provider, 504 su timeout. "
                     + "Tutti i ruoli autenticati; il tool send_email (AG5) è disponibile solo per il ruolo ADMIN.")
     public AssistantResponse chat(@Valid @RequestBody AssistantRequest request, HttpServletRequest httpRequest) {
@@ -88,7 +92,8 @@ public class AssistantController {
 
     @PostMapping(value = "/chat/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     @Operation(summary = "Chat con l'assistente AI in streaming (SSE)",
-            description = "body: message (obbligatorio) + conversationId (opzionale, per continuare una conversazione esistente). "
+            description = "body: message (obbligatorio) + conversationId (opzionale, per continuare una conversazione esistente) "
+                    + "+ attachmentIds (opzionale, AG8: id degli allegati della conversazione da analizzare in questo turno). "
                     + "Risposta: flusso Server-Sent Events (text/event-stream) con gli eventi: "
                     + "`token` ({\"text\": \"…\"}) per ogni chunk di testo, "
                     + "`action` ({\"tool\": \"…\"}) per ogni tool eseguito, "
@@ -97,6 +102,8 @@ public class AssistantController {
                     + "503 (JSON, prima dell'inizio dello stream) se nessun provider LLM è configurato. "
                     + "AG6: la storia della conversazione è persistita in database — conversationId assente crea una nuova "
                     + "conversazione, altrimenti deve essere una conversazione del chiamante (404 JSON, prima dell'inizio dello stream). "
+                    + "AG8: gli allegati vanno al modello come per /api/assistant/chat — immagini come image_url (vision), "
+                    + "documenti come testo estratto; attachmentIds senza conversationId → 400, allegato sconosciuto o altrui → 404. "
                     + "Tutti i ruoli autenticati; il tool send_email (AG5) è disponibile solo per il ruolo ADMIN.")
     public SseEmitter chatStream(@Valid @RequestBody AssistantRequest request, HttpServletRequest httpRequest) {
         SseEmitter emitter = new SseEmitter(STREAM_TIMEOUT_MS);

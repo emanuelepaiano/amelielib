@@ -281,4 +281,119 @@ class AssistantAttachmentServiceTest {
 
         verify(attachmentRepository, org.mockito.Mockito.never()).deleteAll(any());
     }
+
+    // TAG8.2: resolveForChat — allegati validi della conversazione del chiamante
+    @Test
+    void resolveForChatAllegatiValidi_restituisceGliAllegati() {
+        AssistantAttachment first = new AssistantAttachment("att-1", CONV, "a.png",
+                "image/png", 3, LocalDateTime.now());
+        AssistantAttachment second = new AssistantAttachment("att-2", CONV, "b.txt",
+                "text/plain", 3, LocalDateTime.now());
+        when(attachmentRepository.findByIdAndConversationId("att-1", CONV)).thenReturn(Optional.of(first));
+        when(attachmentRepository.findByIdAndConversationId("att-2", CONV)).thenReturn(Optional.of(second));
+
+        List<AssistantAttachment> resolved = service.resolveForChat(CONV, USER, List.of("att-1", "att-2"));
+
+        assertThat(resolved).extracting(AssistantAttachment::getId).containsExactly("att-1", "att-2");
+    }
+
+    // TAG8.2: resolveForChat — allegato sconosciuto → 404
+    @Test
+    void resolveForChatAllegatoSconosciuto_lanciaResourceNotFoundException() {
+        when(attachmentRepository.findByIdAndConversationId("att-x", CONV)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.resolveForChat(CONV, USER, List.of("att-x")))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    // TAG8.2: resolveForChat — conversazione altrui → 404
+    @Test
+    void resolveForChatConversazioneAltrui_lanciaResourceNotFoundException() {
+        assertThatThrownBy(() -> service.resolveForChat(CONV, OTHER, List.of("att-1")))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    // TAG8.2: extractText — documento txt letto come UTF-8
+    @Test
+    void extractTextDocumentoTxt_leggeIlContenuto() throws Exception {
+        Path file = tempDir.resolve(CONV).resolve("att-txt");
+        Files.createDirectories(file.getParent());
+        Files.writeString(file, "ciao mondo");
+        AssistantAttachment attachment = new AssistantAttachment("att-txt", CONV, "note.txt",
+                "text/plain", 10, LocalDateTime.now());
+
+        assertThat(service.extractText(attachment)).isEqualTo("ciao mondo");
+    }
+
+    // TAG8.2: extractText — documento lungo → troncato a 20k caratteri
+    @Test
+    void extractTextDocumentoLungo_troncatoA20k() throws Exception {
+        Path file = tempDir.resolve(CONV).resolve("att-lungo");
+        Files.createDirectories(file.getParent());
+        Files.writeString(file, "a".repeat(25_000));
+        AssistantAttachment attachment = new AssistantAttachment("att-lungo", CONV, "lungo.txt",
+                "text/plain", 25_000, LocalDateTime.now());
+
+        assertThat(service.extractText(attachment)).hasSize(AssistantAttachmentService.MAX_EXTRACTED_CHARS);
+    }
+
+    // TAG8.2: extractText — PDF → testo estratto via PDFBox
+    @Test
+    void extractTextPdf_estraeIlTesto() throws Exception {
+        Path file = tempDir.resolve(CONV).resolve("att-pdf");
+        Files.createDirectories(file.getParent());
+        try (org.apache.pdfbox.pdmodel.PDDocument document = new org.apache.pdfbox.pdmodel.PDDocument()) {
+            org.apache.pdfbox.pdmodel.PDPage page = new org.apache.pdfbox.pdmodel.PDPage();
+            document.addPage(page);
+            try (org.apache.pdfbox.pdmodel.PDPageContentStream stream =
+                         new org.apache.pdfbox.pdmodel.PDPageContentStream(document, page)) {
+                stream.beginText();
+                stream.setFont(new org.apache.pdfbox.pdmodel.font.PDType1Font(
+                        org.apache.pdfbox.pdmodel.font.Standard14Fonts.FontName.HELVETICA), 12);
+                stream.showText("Hello PDF");
+                stream.endText();
+            }
+            document.save(file.toFile());
+        }
+        AssistantAttachment attachment = new AssistantAttachment("att-pdf", CONV, "doc.pdf",
+                "application/pdf", Files.size(file), LocalDateTime.now());
+
+        assertThat(service.extractText(attachment)).contains("Hello PDF");
+    }
+
+    // TAG8.2: extractText — file assente su disco → 400
+    @Test
+    void extractTextFileAssente_lanciaBusinessException() {
+        AssistantAttachment attachment = new AssistantAttachment("att-x", CONV, "note.txt",
+                "text/plain", 10, LocalDateTime.now());
+
+        assertThatThrownBy(() -> service.extractText(attachment))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("Impossibile leggere");
+    }
+
+    // TAG8.2: imageDataUrl — data URL base64 con il contentType dell'allegato
+    @Test
+    void imageDataUrl_restituisceLaDataUrl() throws Exception {
+        Path file = tempDir.resolve(CONV).resolve("att-img");
+        Files.createDirectories(file.getParent());
+        byte[] bytes = new byte[]{1, 2, 3};
+        Files.write(file, bytes);
+        AssistantAttachment attachment = new AssistantAttachment("att-img", CONV, "foto.png",
+                "image/png", 3, LocalDateTime.now());
+
+        assertThat(service.imageDataUrl(attachment))
+                .isEqualTo("data:image/png;base64," + java.util.Base64.getEncoder().encodeToString(bytes));
+    }
+
+    // TAG8.2: imageDataUrl — file assente su disco → 400
+    @Test
+    void imageDataUrlFileAssente_lanciaBusinessException() {
+        AssistantAttachment attachment = new AssistantAttachment("att-x", CONV, "foto.png",
+                "image/png", 3, LocalDateTime.now());
+
+        assertThatThrownBy(() -> service.imageDataUrl(attachment))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("Impossibile leggere");
+    }
 }

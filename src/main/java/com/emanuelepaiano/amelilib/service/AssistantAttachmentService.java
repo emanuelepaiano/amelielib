@@ -8,6 +8,9 @@ import com.emanuelepaiano.amelielib.model.AssistantConversation;
 import com.emanuelepaiano.amelielib.repository.AssistantAttachmentRepository;
 import com.emanuelepaiano.amelielib.repository.AssistantConversationRepository;
 import com.emanuelepaiano.amelielib.service.AuthService.AuthenticatedUser;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.text.PDFTextStripper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -20,6 +23,8 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -42,6 +47,9 @@ public class AssistantAttachmentService {
 
     /** AG8 (TAG8.1): dimensione massima di un allegato (5 MB). */
     public static final long MAX_SIZE = 5L * 1024 * 1024;
+
+    /** AG8 (TAG8.2): limite di caratteri del testo estratto da un documento per il modello. */
+    public static final int MAX_EXTRACTED_CHARS = 20_000;
 
     /** Estensioni ammesse → contentType derivato (immagini + documenti). */
     private static final Map<String, String> ALLOWED_TYPES = Map.ofEntries(
@@ -155,6 +163,75 @@ public class AssistantAttachmentService {
         }
         if (!attachments.isEmpty()) {
             attachmentRepository.deleteAll(attachments);
+        }
+    }
+
+    /**
+     * AG8 (TAG8.2): risolve gli allegati da allegare a un turno di chat:
+     * la conversazione e ogni allegato devono appartenere al chiamante
+     * (404 se sconosciuti o altrui).
+     *
+     * @throws ResourceNotFoundException 404 se la conversazione o un allegato non è del chiamante
+     */
+    @Transactional(readOnly = true)
+    public List<AssistantAttachment> resolveForChat(String conversationId, AuthenticatedUser user, List<String> attachmentIds) {
+        requireConversation(conversationId, user);
+        List<AssistantAttachment> result = new ArrayList<>();
+        for (String attachmentId : attachmentIds) {
+            AssistantAttachment attachment = attachmentRepository
+                    .findByIdAndConversationId(attachmentId, conversationId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Allegato non trovato"));
+            result.add(attachment);
+        }
+        return result;
+    }
+
+    /**
+     * AG8 (TAG8.2): estrae il testo di un documento allegato — TXT/CSV/MD
+     * letti direttamente come UTF-8, PDF via PDFBox — troncato a
+     * {@link #MAX_EXTRACTED_CHARS} caratteri (limite di contesto per il modello).
+     *
+     * @throws BusinessException 400 se il file non è leggibile
+     */
+    public String extractText(AssistantAttachment attachment) {
+        Path file = storageDir.resolve(attachment.getConversationId()).resolve(attachment.getId());
+        String text;
+        if ("application/pdf".equals(attachment.getContentType())) {
+            text = extractPdfText(file);
+        } else {
+            try {
+                text = Files.readString(file, java.nio.charset.StandardCharsets.UTF_8);
+            } catch (IOException e) {
+                throw new BusinessException("Impossibile leggere l'allegato: " + attachment.getFilename());
+            }
+        }
+        return text.length() > MAX_EXTRACTED_CHARS
+                ? text.substring(0, MAX_EXTRACTED_CHARS)
+                : text;
+    }
+
+    /**
+     * AG8 (TAG8.2): immagine allegata come data URL base64
+     * ({@code data:<contentType>;base64,...}) per il provider vision.
+     *
+     * @throws BusinessException 400 se il file non è leggibile
+     */
+    public String imageDataUrl(AssistantAttachment attachment) {
+        Path file = storageDir.resolve(attachment.getConversationId()).resolve(attachment.getId());
+        try {
+            byte[] bytes = Files.readAllBytes(file);
+            return "data:" + attachment.getContentType() + ";base64," + Base64.getEncoder().encodeToString(bytes);
+        } catch (IOException e) {
+            throw new BusinessException("Impossibile leggere l'allegato: " + attachment.getFilename());
+        }
+    }
+
+    /** AG8 (TAG8.2): testo di un PDF via PDFBox. */
+    private static String extractPdfText(Path file) {
+        try (PDDocument document = Loader.loadPDF(file.toFile())) {
+            return new PDFTextStripper().getText(document);
+        } catch (IOException e) {
+            throw new BusinessException("Impossibile leggere il PDF: " + file.getFileName());
         }
     }
 
