@@ -1184,10 +1184,12 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 - [x] **TAG8.3** (frontend): UI upload (paperclip + chip + anteprime), display nelle bolle, i18n ×10, test — chiuso in S105 (branch `features/implementazione_ag8`): `useAssistantAttachments`/`useAssistantAttachmentMutations` (hook TanStack Query: elenco allegati + upload multipart + delete), pagina Assistente — graffetta (disabilitata senza conversazione attiva) con file input nascosto (tipi ammessi dall'API), chip pending con anteprima immagine (`URL.createObjectURL`) + dimensione + rimozione, chip degli allegati persistiti al resume (solo metadati: nome + dimensione), chip nelle bolle utente, invio con `attachmentIds` (bloccato durante l'upload), i18n ×10 (6 chiavi: `assistant.attach`/`attachHint`/`attachments`/`attachmentRemove`/`uploading`/`uploadError` → 513 chiavi/dizionario), tipi rigenerati da `/v3/api-docs`, 7 test frontend — frontend 208 tests green, `tsc && vite build` green
 
 **Acceptance criteria**
-- [ ] Upload di un'immagine/documento in una conversazione → l'assistente lo analizza nella risposta
-- [ ] Delete della conversazione → file e metadati eliminati
-- [ ] Conversazione o allegato ignoto/altrui → 404
-- [ ] `mvn verify` + `npm test` + green build
+- [x] Upload di un'immagine/documento in una conversazione → l'assistente lo analizza nella risposta
+- [x] Delete della conversazione → file e metadati eliminati
+- [x] Conversazione o allegato ignoto/altrui → 404
+- [x] `mvn verify` + `npm test` + green build
+
+> **Milestone AG8: CLOSED** (S106, 2026-12-03: acceptance criteria verified — `mvn verify` green (**537 backend tests**, JaCoCo gate OK), `npm test` **208/208** green, `tsc && vite build` green; branch `features/implementazione_ag8` merged into `develop` (commit `e564d02`) and deleted.)
 
 **Dependencies**: AG6. **Estimate**: 3 sessions (1 per TAG).
 
@@ -1283,7 +1285,7 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 
 **v2.4 phase "Assistant v2" (planned in S93): COMPLETED (S98)** — AG5 agent email tool **CLOSED (S94, branch `features/implementazione_ag5`)** (the assistant composes and sends free-form notification emails on request, `send_email` tool ADMIN only, reuses `MailService`), AG6 persistent chat history **CLOSED (S95–S96, branch `features/implementazione_ag6`)** (JPA `AssistantConversation` — messages as JSON TEXT, `AssistantConversationRepository`, `AssistantService` DB-persisted history with last-40 LLM window, 4 conversation endpoints, TAG6.3 SPA history sidebar with resume/delete), AG7 markdown rendering in the assistant **CLOSED (S97, branch `features/implementazione_ag7`)** (ChatGPT-style tables, code blocks, emojis; `react-markdown` + `remark-gfm`) → **release `v2.4.0` (S98: pom `2.4.0`, Dockerfile/compose aligned, docs aligned, tag `v2.4.0` on `develop`)**. ~4 sessions.
 
-**v2.5 phase "Mobile & Assistant attachments" (planned in S101): IN PROGRESS** — UX5 mobile assistant **CLOSED (S102, branch `features/implementazione_ux5`)** (history toggle icon next to "Nuova conversazione" + button restyled), UX6 mobile bottom bar with the "Altro" tab for the user-zone items **CLOSED (S103, branch `features/implementazione_ux6`)** (bottom bar = 6 main items + "Altro" tab opening a bottom sheet with the role-filtered user-zone items, i18n `nav.more` ×10), AG8 assistant attachments **CLOSED (S104–S105, branch `features/implementazione_ag8`)** (TAG8.1 storage+API, TAG8.2 LLM vision/extraction, TAG8.3 frontend upload UI). ~5 sessions.
+**v2.5 phase "Mobile & Assistant attachments" (planned in S101): COMPLETED (S106)** — UX5 mobile assistant **CLOSED (S102, branch `features/implementazione_ux5`)** (history toggle icon next to "Nuova conversazione" + button restyled), UX6 mobile bottom bar with the "Altro" tab for the user-zone items **CLOSED (S103, branch `features/implementazione_ux6`)** (bottom bar = 6 main items + "Altro" tab opening a bottom sheet with the role-filtered user-zone items, i18n `nav.more` ×10), AG8 assistant attachments **CLOSED (S104–S105, branch `features/implementazione_ag8` merged into `develop` in S106)** (TAG8.1 storage+API, TAG8.2 LLM vision/extraction, TAG8.3 frontend upload UI). ~5 sessions.
 
 ### Operating rules
 - One session = a maximum of 2 tasks; never skip a milestone (the dependencies are real: the M3 tests presuppose the M1 enums).
