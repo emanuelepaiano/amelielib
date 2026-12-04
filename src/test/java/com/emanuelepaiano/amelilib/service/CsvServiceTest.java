@@ -8,10 +8,12 @@ import com.emanuelepaiano.amelielib.model.Location;
 import com.emanuelepaiano.amelielib.model.Loan;
 import com.emanuelepaiano.amelielib.model.LoanStatus;
 import com.emanuelepaiano.amelielib.model.Member;
+import com.emanuelepaiano.amelielib.model.Tag;
 import com.emanuelepaiano.amelielib.repository.BookRepository;
 import com.emanuelepaiano.amelielib.repository.LocationRepository;
 import com.emanuelepaiano.amelielib.repository.LoanRepository;
 import com.emanuelepaiano.amelielib.repository.MemberRepository;
+import com.emanuelepaiano.amelielib.repository.TagRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -40,7 +42,7 @@ import static org.mockito.Mockito.when;
 class CsvServiceTest {
 
     private static final String BOOKS_HEADER =
-            "title,author,isbn,publishedDate,genre,language,copies,status,description,location";
+            "title,author,isbn,publishedDate,genre,language,copies,status,description,location,tags";
     private static final String MEMBERS_HEADER =
             "firstName,lastName,email,active,registrationDate";
 
@@ -48,6 +50,7 @@ class CsvServiceTest {
     private MemberRepository memberRepository;
     private LoanRepository loanRepository;
     private LocationRepository locationRepository;
+    private TagRepository tagRepository;
     private CsvService service;
 
     @BeforeEach
@@ -56,13 +59,15 @@ class CsvServiceTest {
         memberRepository = mock(MemberRepository.class);
         loanRepository = mock(LoanRepository.class);
         locationRepository = mock(LocationRepository.class);
-        service = new CsvService(bookRepository, memberRepository, loanRepository, locationRepository, () -> ",");
+        tagRepository = mock(TagRepository.class);
+        service = new CsvService(bookRepository, memberRepository, loanRepository, locationRepository,
+                tagRepository, () -> ",");
     }
 
     /** Servizio con un separatore CSV configurato (AM12). */
     private CsvService serviceWith(String separator) {
         return new CsvService(bookRepository, memberRepository, loanRepository, locationRepository,
-                () -> separator);
+                tagRepository, () -> separator);
     }
 
     private Location location(long id, String name, String corridor) {
@@ -103,7 +108,7 @@ class CsvServiceTest {
 
         assertThat(csv).startsWith(CsvService.BOM);
         String body = csv.substring(1);
-        assertThat(body).contains("title,author,isbn,publishedDate,genre,language,copies,status,description,location\n");
+        assertThat(body).contains("title,author,isbn,publishedDate,genre,language,copies,status,description,location,tags\n");
         assertThat(body).contains("Il Nome della Rosa,Umberto Eco,978-88-04,1980-10-04,Romanzo,,1,AVAILABLE,,");
         assertThat(body).contains("\"Adichie, Nnedi\"");
         assertThat(body).contains("\"Un monastero, \"\"misteri\"\" e un omicidio\ncon molti complotti\"");
@@ -120,6 +125,21 @@ class CsvServiceTest {
         when(bookRepository.findAll()).thenReturn(List.of());
         assertThat(service.exportBooks())
                 .isEqualTo(CsvService.BOM + String.join(",", CsvService.BOOK_COLUMNS));
+    }
+
+    @Test
+    void exportBooks_conTag_includelaColonnaTags() {
+        Book b1 = new Book("Oroverde", "Adichie, Nnedi", null, null, "Fantascienza", BookStatus.AVAILABLE);
+        b1.setId(1L);
+        when(bookRepository.findAll()).thenReturn(List.of(b1));
+        when(bookRepository.findTagNamesByBookIds(anyList()))
+                .thenReturn(List.of(new Object[]{1L, "fantascienza"}, new Object[]{1L, "nigeriana"}));
+
+        String csv = service.exportBooks();
+        String body = csv.substring(1);
+
+        // I tag sono uniti con `;` (separatore fisso, distinto dal delimiter)
+        assertThat(body).contains("Oroverde,\"Adichie, Nnedi\",,,Fantascienza,,1,AVAILABLE,,,fantascienza;nigeriana");
     }
 
     @Test
@@ -227,6 +247,36 @@ class CsvServiceTest {
         assertThatThrownBy(() -> service.importBooks(csv(content)))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("Riga 2: status \"LOST\" non valido");
+        verify(bookRepository, never()).save(any());
+    }
+
+    @Test
+    void importBooks_conTagEsistenti_assegnaITag() {
+        Tag t1 = new Tag("fantascienza");
+        Tag t2 = new Tag("nigeriana");
+        when(tagRepository.findAll()).thenReturn(List.of(t1, t2));
+        // 11 colonne: title,author,isbn,publishedDate,genre,language,copies,status,description,location,tags
+        String content = BOOKS_HEADER + "\n" + csvRow("Oroverde", "Adichie", null, null, null, null, null, null, null, null, "fantascienza;nigeriana") + "\n";
+
+        CsvImportResponse r = service.importBooks(csv(content));
+
+        assertThat(r.imported()).isEqualTo(1);
+        ArgumentCaptor<Book> captor = ArgumentCaptor.forClass(Book.class);
+        verify(bookRepository).save(captor.capture());
+        Book b = captor.getValue();
+        assertThat(b.getTags()).extracting(Tag::getName).containsExactlyInAnyOrder("fantascienza", "nigeriana");
+    }
+
+    @Test
+    void importBooks_conTagAssente_errore() {
+        Tag t1 = new Tag("fantascienza");
+        when(tagRepository.findAll()).thenReturn(List.of(t1));
+        // "nigeriana" non esiste → errore per riga
+        String content = BOOKS_HEADER + "\n" + csvRow("Oroverde", "Adichie", null, null, null, null, null, null, null, null, "fantascienza;nigeriana") + "\n";
+
+        assertThatThrownBy(() -> service.importBooks(csv(content)))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("Riga 2: tag \"nigeriana\" non esiste");
         verify(bookRepository, never()).save(any());
     }
 
@@ -396,7 +446,7 @@ class CsvServiceTest {
         String csv = serviceWith(";").exportBooks();
 
         String body = csv.substring(1);
-        assertThat(body).startsWith("title;author;isbn;publishedDate;genre;language;copies;status;description;location\n");
+        assertThat(body).startsWith("title;author;isbn;publishedDate;genre;language;copies;status;description;location;tags\n");
         assertThat(body).contains("Il Nome della Rosa;Umberto Eco;978-88-04;1980-10-04;Romanzo;;1;AVAILABLE;;");
     }
 

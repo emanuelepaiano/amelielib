@@ -149,14 +149,14 @@ class AdvancedApiIntegrationTest {
                 .andReturn();
         String csv = export.getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(csv).startsWith("\uFEFF");
-        assertThat(csv).contains("title;author;isbn;publishedDate;genre;language;copies;status;description;location\n");
+        assertThat(csv).contains("title;author;isbn;publishedDate;genre;language;copies;status;description;location;tags\n");
         assertThat(csv).contains(title + ";");
 
         // L'import di un file a punto e virgola funziona
         MvcResult importResult = mockMvc.perform(multipart("/api/import/books")
                         .file(new MockMultipartFile("file", "books.csv", "text/csv",
-                                ("title;author;isbn;publishedDate;genre;language;copies;status;description;location\n"
-                                        + "Riga AM12;Autore AM12;;;;;;;;").getBytes(StandardCharsets.UTF_8)))
+                                ("title;author;isbn;publishedDate;genre;language;copies;status;description;location;tags\n"
+                                        + "Riga AM12;Autore AM12;;;;;;;;;").getBytes(StandardCharsets.UTF_8)))
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andReturn();

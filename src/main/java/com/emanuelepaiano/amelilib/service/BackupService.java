@@ -10,10 +10,12 @@ import com.emanuelepaiano.amelielib.model.Loan;
 import com.emanuelepaiano.amelielib.model.LoanStatus;
 import com.emanuelepaiano.amelielib.model.Member;
 import com.emanuelepaiano.amelielib.model.Role;
+import com.emanuelepaiano.amelielib.model.Tag;
 import com.emanuelepaiano.amelielib.model.User;
 import com.emanuelepaiano.amelielib.repository.BookRepository;
 import com.emanuelepaiano.amelielib.repository.LoanRepository;
 import com.emanuelepaiano.amelielib.repository.MemberRepository;
+import com.emanuelepaiano.amelielib.repository.TagRepository;
 import com.emanuelepaiano.amelielib.repository.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,6 +25,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -51,6 +54,10 @@ import java.util.regex.Pattern;
  * viene <b>aggiornato</b> (salt, hash, ruolo, attivo, avatar, createdAt) —
  * necessario per la migrazione tra engine, dove il DB di destinazione ha già
  * l'utente di seed {@code admin} (Decisione di design S43).
+ *
+ * <p>AM15: ogni libro include i nomi dei suoi tag (ordinati). All'import i
+ * tag sono identificati dal nome: se esiste già nel database viene riusato,
+ * altrimenti viene creato (upsert per nome normalizzato).
  */
 @Service
 public class BackupService {
@@ -61,6 +68,9 @@ public class BackupService {
     /** Numero massimo di errori per riga inclusi nel messaggio 400. */
     private static final int MAX_ERRORS = 10;
 
+    /** Limite lunghezza nome tag (stesso @Size dell'entità {@link Tag}). */
+    private static final int MAX_TAG_NAME = 50;
+
     /** Controllo formato email (stessa intent della {@code @Email} al create). */
     private static final Pattern EMAIL_FORMAT = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
 
@@ -68,23 +78,29 @@ public class BackupService {
     private final MemberRepository memberRepository;
     private final LoanRepository loanRepository;
     private final UserRepository userRepository;
+    private final TagRepository tagRepository;
 
     public BackupService(BookRepository bookRepository, MemberRepository memberRepository,
-                         LoanRepository loanRepository, UserRepository userRepository) {
+                         LoanRepository loanRepository, UserRepository userRepository,
+                         TagRepository tagRepository) {
         this.bookRepository = bookRepository;
         this.memberRepository = memberRepository;
         this.loanRepository = loanRepository;
         this.userRepository = userRepository;
+        this.tagRepository = tagRepository;
     }
 
     /** Esporta tutti i dati con gli ID correnti (ordinati per id, output deterministico). */
     public BackupExportResponse export() {
-        List<BackupExportResponse.BookDto> books = bookRepository.findAll().stream()
+        List<Book> allBooks = bookRepository.findAll();
+        Map<Long, List<String>> tagsByBook = tagNamesByBook(allBooks);
+        List<BackupExportResponse.BookDto> books = allBooks.stream()
                 .sorted(Comparator.comparing(Book::getId))
                 .map(b -> new BackupExportResponse.BookDto(
                         b.getId(), b.getTitle(), b.getAuthor(), b.getIsbn(),
                         b.getPublishedDate(), b.getGenre(), b.getStatus(),
-                        b.copiesOrOne(), b.getLanguage()))
+                        b.copiesOrOne(), b.getLanguage(),
+                        tagsByBook.getOrDefault(b.getId(), List.of())))
                 .toList();
 
         List<BackupExportResponse.MemberDto> members = memberRepository.findAll().stream()
@@ -112,6 +128,20 @@ public class BackupService {
         return new BackupExportResponse(BACKUP_VERSION, LocalDateTime.now(), books, members, loans, users);
     }
 
+    /** AM15: nomi dei tag per libro (una sola query batch per tutti i libri). */
+    private Map<Long, List<String>> tagNamesByBook(List<Book> books) {
+        List<Long> ids = books.stream().map(Book::getId).toList();
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, List<String>> byBook = new LinkedHashMap<>();
+        for (Object[] row : bookRepository.findTagNamesByBookIds(ids)) {
+            Long bookId = (Long) row[0];
+            byBook.computeIfAbsent(bookId, k -> new ArrayList<>()).add((String) row[1]);
+        }
+        return byBook;
+    }
+
     /**
      * Importa un backup: prima valida tutte le righe (una sola invalida → 400
      * con dettaglio per riga, nessun dato scritto), poi crea tutte le entità
@@ -137,6 +167,9 @@ public class BackupService {
 
         // Applicazione atomica: ID riassegnati dal database, riferimenti rimappati
         Map<Long, Long> importedBookIds = new LinkedHashMap<>();
+        // AM15: i tag sono identificati dal nome — se esiste già nel database
+        // viene riusato, altrimenti viene creato (upsert per nome normalizzato).
+        Map<String, Tag> tagsByName = new HashMap<>();
         for (BackupImportRequest.BookImport in : books.values()) {
             Book book = new Book();
             book.setTitle(in.title().trim());
@@ -147,6 +180,22 @@ public class BackupService {
             book.setStatus(parseEnum(BookStatus.class, in.status()));
             book.setCopies(in.copies() == null ? 1 : in.copies());
             book.setLanguage(in.language());
+            if (in.tags() != null) {
+                Set<Tag> tags = new HashSet<>();
+                for (String name : in.tags()) {
+                    String normalized = name.trim().toLowerCase(Locale.ROOT);
+                    Tag tag = tagsByName.get(normalized);
+                    if (tag == null) {
+                        tag = tagRepository.findByName(normalized);
+                        if (tag == null) {
+                            tag = tagRepository.save(new Tag(normalized));
+                        }
+                        tagsByName.put(normalized, tag);
+                    }
+                    tags.add(tag);
+                }
+                book.setTags(tags);
+            }
             importedBookIds.put(in.id(), bookRepository.save(book).getId());
         }
 
@@ -219,6 +268,16 @@ public class BackupService {
             if (b.copies() != null && b.copies() < 1) errors.add(prefix + ": copies deve essere ≥ 1");
             parseEnum(BookStatus.class, b.status(), "status", prefix, errors);
             parseDate(b.publishedDate(), "publishedDate", prefix, errors);
+            // AM15: i nomi dei tag sono validati riga per riga (non vuoti, max 50)
+            if (b.tags() != null) {
+                for (String tag : b.tags()) {
+                    if (isBlank(tag)) {
+                        errors.add(prefix + ": tag mancante (vuoto)");
+                    } else if (tag.trim().length() > MAX_TAG_NAME) {
+                        errors.add(prefix + ": tag \"" + tag.trim() + "\" oltre " + MAX_TAG_NAME + " caratteri");
+                    }
+                }
+            }
             valid.put(b.id(), b);
         }
         return valid;

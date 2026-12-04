@@ -307,8 +307,8 @@ in `GET /api/admin/advanced` (never exposed to the SPA).
 
 | Method | Path | Notes |
 |---|---|---|
-| GET | `/api/admin/backup/export` | complete JSON backup: `books`, `members`, `loans`, `users` with their current (stable) IDs. Loans reference the backup IDs; users include the password's salt and SHA-256 hash (never plaintext) and the avatar if present |
-| POST | `/api/admin/backup/import` | imports a JSON backup — **atomic**: if even a single row is invalid → **400** with the per-row detail and no data is imported. Entities are created with IDs reassigned by the database; loan references (bookId/memberId) are remapped to the imported IDs (the import also works on a non-empty database: books/members/loans are added, never overwritten). Users are identified by username: if it already exists in the database it is **updated** (salt/hash/role/active/avatar/createdAt) — required for migration between engines (the destination database already has the seeded `admin`) |
+| GET | `/api/admin/backup/export` | complete JSON backup: `books`, `members`, `loans`, `users` with their current (stable) IDs. Each book includes its tag names (`tags`, sorted); loans reference the backup IDs; users include the password's salt and SHA-256 hash (never plaintext) and the avatar if present |
+| POST | `/api/admin/backup/import` | imports a JSON backup — **atomic**: if even a single row is invalid → **400** with the per-row detail and no data is imported. Entities are created with IDs reassigned by the database; loan references (bookId/memberId) are remapped to the imported IDs (the import also works on a non-empty database: books/members/loans are added, never overwritten). Tags are identified by name: an existing tag is reused, a missing one is created (AM15). Users are identified by username: if it already exists in the database it is **updated** (salt/hash/role/active/avatar/createdAt) — required for migration between engines (the destination database already has the seeded `admin`) |
 
 Migration flow between databases (with AM3): export the backup → change the engine
 (`PUT /api/admin/settings` + restart) → import the backup.
@@ -317,16 +317,16 @@ Migration flow between databases (with AM3): export the backup → change the en
 
 | Method | Path | Notes |
 |---|---|---|
-| POST | `/api/admin/reset` | wipes all business data — deletes in the order loans → books → members → users — and recreates the default user `admin`/`admin` (immediately loggable). The file configuration (`data/amelilib-settings.json`, `data/amelilib-advanced.json`) remains unchanged. All session tokens are invalidated. 200 with the counts of deleted records `{loans, books, members, users}`; ADMIN only (403 for other roles, 401 without token) |
+| POST | `/api/admin/reset` | wipes all business data — deletes in the order loans → tags (join rows, then `Tag`) → books → members → users — and recreates the default user `admin`/`admin` (immediately loggable). The file configuration (`data/amelilib-settings.json`, `data/amelilib-advanced.json`) remains unchanged. All session tokens are invalidated. 200 with the counts of deleted records `{loans, books, members, users, tags}`; ADMIN only (403 for other roles, 401 without token) |
 
 ### CSV (AM10, all authenticated roles)
 
 | Method | Path | Notes |
 |---|---|---|
-| GET | `/api/export/books` | CSV export of **all books** (no pagination, ordered by ID) — `Content-Type: text/csv`, **UTF-8 with BOM** (Excel compatibility with accented characters), attachment `books-<date>.csv`. Columns: `title, author, isbn, publishedDate, genre, language, copies, status, description, location` (`location` = composite display of the location, empty if missing) |
+| GET | `/api/export/books` | CSV export of **all books** (no pagination, ordered by ID) — `Content-Type: text/csv`, **UTF-8 with BOM** (Excel compatibility with accented characters), attachment `books-<date>.csv`. Columns: `title, author, isbn, publishedDate, genre, language, copies, status, description, location, tags` (`location` = composite display of the location, empty if missing; `tags` = tag names joined with `;`, a fixed separator distinct from the configurable column delimiter, AM15) |
 | GET | `/api/export/members` | CSV export of **all members** — columns: `firstName, lastName, email, active, registrationDate` |
 | GET | `/api/export/loans` | CSV export of **all loans** (export only) — columns: `bookId, memberId, checkoutDate, dueDate, returnDate, status` |
-| POST | `/api/import/books` | CSV import of books (multipart, part `file`) — **atomic**: if even one row is invalid → **400** with the per-row detail ("Riga N: motivo" — row N: reason, row 1 is the header) and no data is imported. `title` and `author` required; `publishedDate`/dates ISO-8601; `copies` integer ≥ 1 (empty → 1); `status` AVAILABLE/CHECKED_OUT/RETURNED case-insensitive (empty → AVAILABLE); `description` max 4000 characters; `location` = exact display of an existing location (empty → none); extra columns (e.g. `id`) are ignored |
+| POST | `/api/import/books` | CSV import of books (multipart, part `file`) — **atomic**: if even one row is invalid → **400** with the per-row detail ("Riga N: motivo" — row N: reason, row 1 is the header) and no data is imported. `title` and `author` required; `publishedDate`/dates ISO-8601; `copies` integer ≥ 1 (empty → 1); `status` AVAILABLE/CHECKED_OUT/RETURNED case-insensitive (empty → AVAILABLE); `description` max 4000 characters; `location` = exact display of an existing location (empty → none); `tags` = tag names joined with `;` — each must **already exist** in the database (a missing name → row error, AM15); extra columns (e.g. `id`) are ignored |
 | POST | `/api/import/members` | CSV import of members — same atomic rules. `firstName`, `lastName` and `email` required (email validated); `active` true/false case-insensitive (empty → true); `registrationDate` ISO-8601 (empty → today); extra columns are ignored |
 
 Column names are **canonical English, stable, and never translated** (the export → import

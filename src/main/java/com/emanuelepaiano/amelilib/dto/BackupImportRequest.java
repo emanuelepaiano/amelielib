@@ -23,7 +23,7 @@ public record BackupImportRequest(
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record BookImport(Long id, String title, String author, String isbn,
                              String publishedDate, String genre, String status,
-                             Integer copies, String language) {
+                             Integer copies, String language, List<String> tags) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

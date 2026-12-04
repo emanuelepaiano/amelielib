@@ -26,12 +26,13 @@ public class AdminController {
 
     @PostMapping("/reset")
     @Operation(summary = "Reset del database",
-            description = "Elimina tutti i dati di business (prestiti, libri, iscritti, utenti) "
+            description = "Elimina tutti i dati di business (prestiti, tag, libri, iscritti, utenti) "
                     + "e ricrea l'utente di default `admin`/`admin`, subito loggabile. "
                     + "La configurazione in file (data/amelilib-settings.json, "
                     + "data/amelilib-advanced.json) resta invariata. Tutti i token di sessione "
                     + "vengono invalidati. Solo Administrator: 403 per gli altri ruoli, "
-                    + "401 senza token valido. Ritorna i conteggi dei record eliminati.")
+                    + "401 senza token valido. Ritorna i conteggi dei record eliminati "
+                    + "(loans, books, members, users, tags).")
     public ResetResponse reset() {
         return resetService.reset();
     }

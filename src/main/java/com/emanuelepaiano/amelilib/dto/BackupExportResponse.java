@@ -14,6 +14,7 @@ import java.util.List;
  * {@code bookId}/{@code memberId} del backup. Le date sono ISO-8601.
  * Gli utenti includono salt e hash SHA-256 della password (mai in chiaro)
  * e l'eventuale avatar, così la migrazione tra engine di DB è completa.
+ * AM15: ogni libro include i nomi dei suoi tag (ordinati).
  */
 public record BackupExportResponse(
         int version,
@@ -25,7 +26,7 @@ public record BackupExportResponse(
 
     public record BookDto(Long id, String title, String author, String isbn,
                           LocalDate publishedDate, String genre, BookStatus status,
-                          int copies, String language) {
+                          int copies, String language, List<String> tags) {
     }
 
     public record MemberDto(Long id, String firstName, String lastName, String email,

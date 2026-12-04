@@ -34,7 +34,8 @@ public class BackupController {
     @Operation(summary = "Esporta un backup completo dei dati",
             description = "JSON con tutte le entità (books, members, loans, users) e i loro ID: "
                     + "i prestiti riferiscono gli ID del backup. Gli utenti includono salt e hash "
-                    + "SHA-256 della password (mai in chiaro) e l'eventuale avatar.")
+                    + "SHA-256 della password (mai in chiaro) e l'eventuale avatar. "
+                    + "AM15: ogni libro include i nomi dei suoi tag (ordinati).")
     public BackupExportResponse export() {
         return backupService.export();
     }
@@ -47,7 +48,9 @@ public class BackupController {
                     + "importati, quindi l'import può avvenire anche su un database non vuoto "
                     + "(i libri/iscritti/prestiti vengono aggiunti, mai sovrascritti). "
                     + "Gli utenti sono identificati dall'username: se esiste già nel database viene aggiornato "
-                    + "(salt/hash/ruolo/attivo/avatar/createdAt) — necessario per la migrazione tra engine.")
+                    + "(salt/hash/ruolo/attivo/avatar/createdAt) — necessario per la migrazione tra engine. "
+                    + "AM15: i tag sono identificati dal nome — se esiste già nel database viene riusato, "
+                    + "altrimenti viene creato (upsert per nome normalizzato).")
     public BackupImportResponse importData(@RequestBody BackupImportRequest request) {
         return backupService.importData(request);
     }

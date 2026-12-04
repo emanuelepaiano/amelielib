@@ -2,6 +2,7 @@ package com.emanuelepaiano.amelielib.api;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,6 +16,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -41,7 +44,7 @@ class CsvApiIntegrationTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final AtomicLong UNIQUE = new AtomicLong();
     private static final String BOOKS_HEADER =
-            "title,author,isbn,publishedDate,genre,language,copies,status,description,location";
+            "title,author,isbn,publishedDate,genre,language,copies,status,description,location,tags";
     private static final String MEMBERS_HEADER =
             "firstName,lastName,email,active,registrationDate";
 
@@ -98,6 +101,32 @@ class CsvApiIntegrationTest {
         MvcResult result = mockMvc.perform(post("/api/locations")
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated())
+                .andReturn();
+        return node(result).get("id").asLong();
+    }
+
+    private long createTag(String token, String name) throws Exception {
+        String body = "{\"name\":\"" + name + "\"}";
+        MvcResult result = mockMvc.perform(post("/api/tags")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated())
+                .andReturn();
+        return node(result).get("id").asLong();
+    }
+
+    private long createBookWithTags(String token, String title, String author, String status,
+                                    List<String> tags) throws Exception {
+        ObjectNode body = MAPPER.createObjectNode();
+        body.put("title", title);
+        body.put("author", author);
+        body.put("status", status);
+        ArrayNode tagArr = body.putArray("tags");
+        tags.forEach(tagArr::add);
+        MvcResult result = mockMvc.perform(post("/api/books")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content(MAPPER.writeValueAsString(body)))
                 .andExpect(status().isCreated())
                 .andReturn();
         return node(result).get("id").asLong();
@@ -176,6 +205,62 @@ class CsvApiIntegrationTest {
         assertThat(loansCsv).contains("bookId,memberId,checkoutDate,dueDate,returnDate,status\n");
         assertThat(loansCsv).contains(bookId + "," + memberId + ",");
         assertThat(loansCsv).contains(",PENDING");
+    }
+
+    // --- AM15: tag in export/import CSV ---
+
+    @Test
+    void exportBooks_conTag_includelaColonnaTags() throws Exception {
+        String token = login("admin", "admin");
+        String tagName = unique("fantascienza");
+        createTag(token, tagName);
+        String title = unique("Oroverde");
+        createBookWithTags(token, title, "Adichie, Nnedi", "AVAILABLE", List.of(tagName));
+
+        String csv = getExport(token, "books");
+        assertThat(csv).contains(BOOKS_HEADER + "\n");
+        String line = Arrays.stream(csv.split("\n"))
+                .filter(l -> l.startsWith(title + ","))
+                .findFirst()
+                .orElseThrow();
+        // La colonna tags (ultima) contiene il nome del tag
+        assertThat(line).endsWith("," + tagName);
+    }
+
+    @Test
+    void importBooks_conTagEsistenti_assegnaITag() throws Exception {
+        String token = login("admin", "admin");
+        String tagName = unique("nigeriana");
+        createTag(token, tagName);
+        String title = unique("ImportTag");
+        // 11 colonne: title,author,8 campi vuoti,tags
+        String content = BOOKS_HEADER + "\n" + title + ",Autore,,,,,,,,," + tagName + "\n";
+
+        JsonNode resp = importCsv(token, "/api/import/books", "books.csv", content);
+        assertThat(resp.get("imported").asInt()).isEqualTo(1);
+
+        MvcResult chk = mockMvc.perform(get("/api/books").param("title", title)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode b = node(chk).get("content").get(0);
+        assertThat(b.get("tags").size()).isEqualTo(1);
+        assertThat(b.get("tags").get(0).asText()).isEqualTo(tagName);
+    }
+
+    @Test
+    void importBooks_conTagAssente_400() throws Exception {
+        String token = login("admin", "admin");
+        String title = unique("ImportTagAssente");
+        String content = BOOKS_HEADER + "\n" + title + ",Autore,,,,,,,,,tagassente\n";
+
+        MvcResult result = mockMvc.perform(multipart("/api/import/books")
+                        .file(new MockMultipartFile("file", "books.csv", "text/csv",
+                                content.getBytes(StandardCharsets.UTF_8)))
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isBadRequest())
+                .andReturn();
+        assertThat(node(result).get("message").asText()).contains("tag \"tagassente\" non esiste");
     }
 
     // --- Import libri ---

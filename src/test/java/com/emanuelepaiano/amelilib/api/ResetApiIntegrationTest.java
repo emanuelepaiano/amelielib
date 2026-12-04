@@ -37,6 +37,11 @@ class ResetApiIntegrationTest {
     private MockMvc mockMvc;
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final java.util.concurrent.atomic.AtomicLong UNIQUE = new java.util.concurrent.atomic.AtomicLong();
+
+    private String unique(String prefix) {
+        return prefix + UNIQUE.incrementAndGet();
+    }
 
     private String login(String username, String password) throws Exception {
         MvcResult result = mockMvc.perform(post("/api/auth/login")
@@ -65,6 +70,28 @@ class ResetApiIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"firstName\":\"" + firstName + "\",\"lastName\":\"" + lastName
                                 + "\",\"email\":\"" + firstName.toLowerCase() + "@reset.example\"}"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        JsonNode node = MAPPER.readTree(result.getResponse().getContentAsString(StandardCharsets.UTF_8));
+        return node.get("id").asLong();
+    }
+
+    private long createTag(String adminToken, String name) throws Exception {
+        MvcResult result = mockMvc.perform(post("/api/tags")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"" + name + "\"}"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        JsonNode node = MAPPER.readTree(result.getResponse().getContentAsString(StandardCharsets.UTF_8));
+        return node.get("id").asLong();
+    }
+
+    private long createBookWithTag(String adminToken, String title, String tagName) throws Exception {
+        MvcResult result = mockMvc.perform(post("/api/books")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"" + title + "\",\"author\":\"Autore Reset\",\"tags\":[\"" + tagName + "\"]}"))
                 .andExpect(status().isCreated())
                 .andReturn();
         JsonNode node = MAPPER.readTree(result.getResponse().getContentAsString(StandardCharsets.UTF_8));
@@ -149,6 +176,30 @@ class ResetApiIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"resetop\",\"password\":\"pw1\"}"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    // AM15: il reset elimina i tag (e le righe di join) e li conta nella risposta
+    @Test
+    void resetEliminaITag_eContaINellaRisposta() throws Exception {
+        String adminToken = login("admin", "admin");
+
+        String tagName = unique("resettag");
+        createTag(adminToken, tagName);
+        createBookWithTag(adminToken, "Libro Tag Reset", tagName);
+
+        MvcResult result = mockMvc.perform(post("/api/admin/reset")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tags").isNumber())
+                .andReturn();
+        JsonNode counts = MAPPER.readTree(result.getResponse().getContentAsString(StandardCharsets.UTF_8));
+        assertThat(counts.get("tags").asLong()).isGreaterThanOrEqualTo(1);
+
+        // dopo il reset nessun tag residuo
+        String freshToken = login("admin", "admin");
+        mockMvc.perform(get("/api/tags").header("Authorization", "Bearer " + freshToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(0));
     }
 
     // TAM11.3: l'Operator non può azzerare il database → 403

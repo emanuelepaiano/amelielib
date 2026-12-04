@@ -16,6 +16,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -83,6 +84,33 @@ class BackupApiIntegrationTest {
         MvcResult result = mockMvc.perform(post("/api/loans")
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated())
+                .andReturn();
+        return id(result);
+    }
+
+    private long createTag(String token, String name) throws Exception {
+        String body = "{\"name\":\"" + name + "\"}";
+        MvcResult result = mockMvc.perform(post("/api/tags")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated())
+                .andReturn();
+        return id(result);
+    }
+
+    private long createBookWithTags(String token, String title, String status, int copies,
+                                    List<String> tags) throws Exception {
+        ObjectNode body = MAPPER.createObjectNode();
+        body.put("title", title);
+        body.put("author", "Autore Test");
+        body.put("status", status);
+        body.put("copies", copies);
+        ArrayNode tagArr = body.putArray("tags");
+        tags.forEach(tagArr::add);
+        MvcResult result = mockMvc.perform(post("/api/books")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content(MAPPER.writeValueAsString(body)))
                 .andExpect(status().isCreated())
                 .andReturn();
         return id(result);
@@ -226,6 +254,74 @@ class BackupApiIntegrationTest {
             if (l.get("bookId").asLong() == newBookId) remapped = true;
         }
         assertThat(remapped).isTrue();
+    }
+
+    // AM15: l'export include i nomi dei tag di ogni libro
+    @Test
+    void exportConTag_includelaColonnaTags() throws Exception {
+        String token = login("admin", "admin");
+        String tagName = unique("fantascienza");
+        createTag(token, tagName);
+        long bookId = createBookWithTags(token, unique("AM5 Tag Book"), "AVAILABLE", 1, List.of(tagName));
+
+        JsonNode export = export(token);
+        JsonNode book = null;
+        for (JsonNode b : export.get("books")) {
+            if (b.get("id").asLong() == bookId) book = b;
+        }
+        assertThat(book).isNotNull();
+        assertThat(book.get("tags").size()).isEqualTo(1);
+        assertThat(book.get("tags").get(0).asText()).isEqualTo(tagName);
+    }
+
+    // AM15: round-trip export → import — il libro importato conserva il tag
+    // (il tag è riutilizzato per nome, non duplicato)
+    @Test
+    void exportImportRoundTrip_conTag_iTagSonoPreservati() throws Exception {
+        String token = login("admin", "admin");
+        String tagName = unique("nigeriana");
+        createTag(token, tagName);
+        long bookId = createBookWithTags(token, unique("AM5 Tag Roundtrip"), "AVAILABLE", 1, List.of(tagName));
+        long memberId = createMember(token, "TagRoundtrip", "Test");
+        long loanId = createLoan(token, bookId, memberId);
+
+        JsonNode export = export(token);
+        ObjectNode backup = trimmedBackup(export, bookId, memberId, loanId);
+        importBackup(token, backup).andExpect(status().isOk());
+
+        // il libro importato (ID nuovo) conserva il tag
+        MvcResult books = mockMvc.perform(get("/api/books")
+                        .header("Authorization", "Bearer " + token)
+                        .param("title", "AM5 Tag Roundtrip"))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode page = readJson(books);
+        assertThat(page.get("totalElements").asInt()).isEqualTo(2); // originale + importato
+        JsonNode imported = null;
+        for (JsonNode b : page.get("content")) {
+            if (b.get("id").asLong() != bookId) imported = b;
+        }
+        assertThat(imported).isNotNull();
+        assertThat(imported.get("tags").size()).isEqualTo(1);
+        assertThat(imported.get("tags").get(0).asText()).isEqualTo(tagName);
+    }
+
+    // AM15: un nome tag oltre 50 caratteri nel backup → 400 (validazione riga per riga)
+    @Test
+    void importConTagNomeTropoLungo_400() throws Exception {
+        String token = login("admin", "admin");
+        ObjectNode backup = MAPPER.createObjectNode();
+        ArrayNode books = backup.putArray("books");
+        books.addObject().put("id", 1).put("title", "Libro Tag Lungo").put("author", "A")
+                .put("status", "AVAILABLE").put("copies", 1);
+        ((ObjectNode) books.get(0)).putArray("tags").add("tag" + "x".repeat(50)); // 54 caratteri
+        backup.putArray("members");
+        backup.putArray("loans");
+        backup.putArray("users");
+
+        importBackup(token, backup)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("oltre 50 caratteri")));
     }
 
     // TAM5.1: una riga invalida → 400 con il dettaglio per riga e nessun

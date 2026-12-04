@@ -43,8 +43,10 @@ public class CsvController {
     @Operation(summary = "Esporta tutti i libri in CSV",
             description = "CSV UTF-8 con BOM, tutte le righe (no paginazione), ordinate per ID. "
                     + "Colonne: title, author, isbn, publishedDate, genre, language, copies, status, "
-                    + "description, location — `location` è il display composto della posizione "
-                    + "(vuoto se il libro non ce l'ha). Separatore di colonne configurabile nelle impostazioni avanzate (default virgola).")
+                    + "description, location, tags — `location` è il display composto della posizione "
+                    + "(vuoto se il libro non ce l'ha); `tags` sono i nomi dei tag uniti con `;` "
+                    + "(separatore fisso, distinto dal delimiter configurabile; vuoto se il libro non ne ha). "
+                    + "Separatore di colonne configurabile nelle impostazioni avanzate (default virgola).")
     @ApiResponse(responseCode = "200", description = "CSV",
             content = @Content(mediaType = "text/csv", schema = @Schema(type = "string")))
     public ResponseEntity<String> exportBooks() {
@@ -81,7 +83,9 @@ public class CsvController {
                     + "obbligatorie; `isbn`, `publishedDate` (ISO-8601), `genre`, `language`, `copies` "
                     + "(intero ≥ 1), `status` (AVAILABLE/CHECKED_OUT/RETURNED, case-insensitive; vuoto → "
                     + "AVAILABLE), `description` (max 4000 caratteri), `location` (display esatto di una "
-                    + "posizione esistente; vuoto → nessuna). Le colonne extra (es. `id`) sono ignorate.")
+                    + "posizione esistente; vuoto → nessuna), `tags` (nomi dei tag uniti con `;`, "
+                    + "separatore fisso; ogni tag deve esistere già nel database, altrimenti riga in errore; "
+                    + "vuoto → nessun tag). Le colonne extra (es. `id`) sono ignorate.")
     public CsvImportResponse importBooks(@RequestParam("file") MultipartFile file) {
         return csvService.importBooks(file);
     }

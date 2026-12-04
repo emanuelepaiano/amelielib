@@ -102,11 +102,16 @@ public class BookService {
             // AM15: e anche nei nomi dei tag del libro
             if (title != null && !title.isBlank()) {
                 String like = "%" + title.trim().toLowerCase() + "%";
-                // AM15: EXISTS correlato sul root esterno (naviga la collezione tag del libro
-                // corrente) — evita i duplicati di un INNER JOIN quando più tag matchano.
+                // AM15: EXISTS correlato — il sottoquery ha il proprio root (subRoot) e si
+                // correla al root esterno per id; evita i duplicati di un INNER JOIN quando
+                // più tag matchano. (Hibernate 6.4: un subquery senza FROM che referenzia il
+                // root esterno causa NPE in query compilation.)
                 Subquery<Long> tagSub = query.subquery(Long.class);
-                tagSub.select(root.get("id"));
-                tagSub.where(cb.like(cb.lower(root.get("tags").get("name")), like));
+                Root<Book> subRoot = tagSub.from(Book.class);
+                tagSub.select(subRoot.get("id"));
+                tagSub.where(cb.and(
+                        cb.equal(subRoot.get("id"), root.get("id")),
+                        cb.like(cb.lower(subRoot.get("tags").get("name")), like)));
                 predicates.add(cb.or(
                         cb.like(cb.lower(root.get("title")), like),
                         cb.like(cb.lower(root.get("description")), like),

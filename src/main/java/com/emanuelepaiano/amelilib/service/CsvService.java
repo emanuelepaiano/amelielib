@@ -8,10 +8,12 @@ import com.emanuelepaiano.amelielib.model.Location;
 import com.emanuelepaiano.amelielib.model.Loan;
 import com.emanuelepaiano.amelielib.model.LoanStatus;
 import com.emanuelepaiano.amelielib.model.Member;
+import com.emanuelepaiano.amelielib.model.Tag;
 import com.emanuelepaiano.amelielib.repository.BookRepository;
 import com.emanuelepaiano.amelielib.repository.LocationRepository;
 import com.emanuelepaiano.amelielib.repository.LoanRepository;
 import com.emanuelepaiano.amelielib.repository.MemberRepository;
+import com.emanuelepaiano.amelielib.repository.TagRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -22,6 +24,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -40,8 +43,10 @@ import java.util.stream.Collectors;
  * tutte le righe (no paginazione), ordinate per ID. Le colonne usano nomi
  * canonici in inglese, stabili e non tradotti:
  * <ul>
- *   <li>books: {@code title, author, isbn, publishedDate, genre, language, copies, status, description, location}
- *       ({@code location} = display composto della posizione, vuoto se assente)</li>
+ *   <li>books: {@code title, author, isbn, publishedDate, genre, language, copies, status, description, location, tags}
+ *       ({@code location} = display composto della posizione, vuoto se assente;
+ *       {@code tags} = nomi dei tag uniti con {@code ;}, separatore fisso
+ *       distinto dal delimiter configurabile, vuoto se assente)</li>
  *   <li>members: {@code firstName, lastName, email, active, registrationDate}</li>
  *   <li>loans: {@code bookId, memberId, checkoutDate, dueDate, returnDate, status} (solo export)</li>
  * </ul>
@@ -62,7 +67,7 @@ public class CsvService {
 
     /** Intestazioni canoniche (nomi in inglese, stabili e non tradotti). */
     static final List<String> BOOK_COLUMNS = List.of("title", "author", "isbn", "publishedDate",
-            "genre", "language", "copies", "status", "description", "location");
+            "genre", "language", "copies", "status", "description", "location", "tags");
     static final List<String> MEMBER_COLUMNS = List.of("firstName", "lastName", "email",
             "active", "registrationDate");
     static final List<String> LOAN_COLUMNS = List.of("bookId", "memberId", "checkoutDate",
@@ -81,15 +86,17 @@ public class CsvService {
     private final MemberRepository memberRepository;
     private final LoanRepository loanRepository;
     private final LocationRepository locationRepository;
+    private final TagRepository tagRepository;
     private final CsvConfigProvider csvConfig;
 
     public CsvService(BookRepository bookRepository, MemberRepository memberRepository,
                       LoanRepository loanRepository, LocationRepository locationRepository,
-                      CsvConfigProvider csvConfig) {
+                      TagRepository tagRepository, CsvConfigProvider csvConfig) {
         this.bookRepository = bookRepository;
         this.memberRepository = memberRepository;
         this.loanRepository = loanRepository;
         this.locationRepository = locationRepository;
+        this.tagRepository = tagRepository;
         this.csvConfig = csvConfig;
     }
 
@@ -102,21 +109,41 @@ public class CsvService {
                 .toList();
         Map<Long, String> locations = locationDisplayNames(books.stream()
                 .map(Book::getLocationId).filter(Objects::nonNull).distinct().toList());
+        // AM15: nomi dei tag per libro (una sola query batch per tutti i libri)
+        Map<Long, List<String>> tagsByBook = tagNamesByBook(books);
 
         String separator = csvConfig.csvDelimiter();
         List<String> lines = new ArrayList<>();
         lines.add(header(BOOK_COLUMNS, separator));
         for (Book b : books) {
+            // AM15: i tag sono uniti con `;` (separatore fisso, distinto dal delimiter)
+            String tagsJoined = tagsByBook.getOrDefault(b.getId(), List.of())
+                    .stream().collect(Collectors.joining(";"));
             lines.add(String.join(separator, new String[]{
                     escape(b.getTitle(), separator), escape(b.getAuthor(), separator), escape(b.getIsbn(), separator),
                     date(b.getPublishedDate()), escape(b.getGenre(), separator), escape(b.getLanguage(), separator),
                     String.valueOf(b.copiesOrOne()),
                     escape(b.getStatus() == null ? null : b.getStatus().name(), separator),
                     escape(b.getDescription(), separator),
-                    escape(b.getLocationId() == null ? null : locations.get(b.getLocationId()), separator)
+                    escape(b.getLocationId() == null ? null : locations.get(b.getLocationId()), separator),
+                    escape(tagsJoined, separator)
             }));
         }
         return BOM + String.join("\n", lines);
+    }
+
+    /** AM15: nomi dei tag per libro (una sola query batch per tutti i libri). */
+    private Map<Long, List<String>> tagNamesByBook(List<Book> books) {
+        List<Long> ids = books.stream().map(Book::getId).toList();
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, List<String>> byBook = new LinkedHashMap<>();
+        for (Object[] row : bookRepository.findTagNamesByBookIds(ids)) {
+            Long bookId = (Long) row[0];
+            byBook.computeIfAbsent(bookId, k -> new ArrayList<>()).add((String) row[1]);
+        }
+        return byBook;
     }
 
     /** Esporta tutti gli iscritti in CSV (tutte le righe, ordinate per ID). */
@@ -171,6 +198,9 @@ public class CsvService {
 
         Map<String, Long> locations = locationRepository.findAll().stream()
                 .collect(Collectors.toMap(Location::displayName, Location::getId));
+        // AM15: i tag esistenti, indicizzati per nome normalizzato (lowercase)
+        Map<String, Tag> tagsByName = tagRepository.findAll().stream()
+                .collect(Collectors.toMap(t -> t.getName().toLowerCase(Locale.ROOT), t -> t));
 
         List<BookRow> validated = new ArrayList<>();
         List<String> errors = new ArrayList<>();
@@ -246,11 +276,30 @@ public class CsvService {
                     valid = false;
                 }
             }
+            // AM15: i tag sono uniti con `;` (separatore fisso, distinto dal delimiter);
+            // ogni tag deve esistere già nel database (a differenza del backup, che crea i tag mancanti)
+            List<Tag> tags = new ArrayList<>();
+            String tagsRaw = value(r, col, "tags");
+            if (tagsRaw != null) {
+                for (String name : tagsRaw.split(";")) {
+                    String trimmed = name.trim();
+                    if (trimmed.isEmpty()) {
+                        continue;
+                    }
+                    Tag tag = tagsByName.get(trimmed.toLowerCase(Locale.ROOT));
+                    if (tag == null) {
+                        errors.add(rowError(row, "tag \"" + trimmed + "\" non esiste"));
+                        valid = false;
+                    } else {
+                        tags.add(tag);
+                    }
+                }
+            }
             if (!valid || status == null) {
                 continue;
             }
             validated.add(new BookRow(title, author, isbn, publishedDate, genre, language,
-                    copies, status, description, locationId));
+                    copies, status, description, locationId, tags));
         }
 
         if (!errors.isEmpty()) {
@@ -269,6 +318,9 @@ public class CsvService {
             book.setLanguage(b.language());
             book.setDescription(b.description());
             book.setLocationId(b.locationId());
+            if (!b.tags().isEmpty()) {
+                book.setTags(new HashSet<>(b.tags()));
+            }
             bookRepository.save(book);
         }
         return new CsvImportResponse(validated.size());
@@ -507,7 +559,7 @@ public class CsvService {
     /** Riga libri validata per la fase di scrittura. */
     private record BookRow(String title, String author, String isbn, LocalDate publishedDate,
                            String genre, String language, int copies, BookStatus status,
-                           String description, Long locationId) {
+                           String description, Long locationId, List<Tag> tags) {
     }
 
     /** Riga iscritti validata per la fase di scrittura. */

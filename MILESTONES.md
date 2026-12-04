@@ -1218,7 +1218,7 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 
 - [x] **TAG15.1** (backend, S109): entità `Tag` + join table `book_tag` + `TagService`/`TagRepository` + CRUD API `/api/tags` (arricchita con `bookCount`) + test (unit `TagServiceTest` 8 + API `TagsApiIntegrationTest` 8 + slice `TagRepositoryTest` 3) — `mvn verify` 556 test verdi, JaCoCo OK
 - [x] **TAG15.2** (backend, S110): `tags` in `BookRequest` (lista di nomi, opzionale, **400** se un nome non esiste) + `BookResponse.tags` (nomi ordinati); filtro `GET /api/books?tag=` (nome esatto case-insensitive, subquery correlata) + la ricerca `title` cerca anche nei nomi dei tag; 9 test nuovi (5 unit `BookServiceTest` + 4 API `LibraryApiIntegrationTest`) — `mvn verify` 565 test verdi, JaCoCo OK
-- [ ] **TAG15.3** (backend): backup/CSV/reset + test round-trip
+- [x] **TAG15.3** (backend, S111): integrazione tag in backup/CSV/reset — `BackupExportResponse.BookDto.tags` + `BackupImportRequest.BookImport.tags` (upsert per nome), `CsvService` colonna `tags` (unita con `;`, import richiede tag esistenti), `ResetService` cancella i tag (join rows → `Tag`) prima dei books + `ResetResponse.tags`; fix NPE Hibernate 6.4 nella ricerca `title` (subquery correlata senza `FROM`); test round-trip (CSV 3 + Backup 3 + Reset 1) — `mvn verify` 575 test verdi, JaCoCo OK
 - [ ] **TAG15.4** (frontend): colonna/filtro/form + i18n ×10 + tipi rigenerati + test Vitest
 - [ ] **TAG15.5** (docs): README (endpoint + curl), AGENTS.md (API map + architecture), MILESTONES/PROGRESS, springdoc
 
