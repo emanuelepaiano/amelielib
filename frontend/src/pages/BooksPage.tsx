@@ -12,6 +12,7 @@ import { fmtDate } from '../lib/format'
 import { useI18n } from '../i18n'
 import { useBooks, useBookMutations, type Book, type BookReq } from '../hooks/use-books'
 import { useAllLocations, type Location } from '../hooks/use-locations'
+import { useAllTags, useTagMutations, type Tag } from '../hooks/use-tags'
 import { usePageSize } from '../hooks/use-page-size'
 import { Badge } from '../components/ui/badge'
 import { Button } from '../components/ui/button'
@@ -23,6 +24,7 @@ import { Input } from '../components/ui/input'
 import { Select } from '../components/ui/select'
 import { Textarea } from '../components/ui/textarea'
 import { Combobox } from '../components/ui/combobox'
+import { TagChips } from '../components/tag-chips'
 import { IconPencil, IconPlus, IconSearch, IconTrash } from '../components/icons'
 import { CsvToolbar } from '../components/csv-toolbar'
 
@@ -74,6 +76,11 @@ export function BooksPage() {
   const [genre, setGenre] = useState('')
   // AM7: filtro per posizione (ID esatto)
   const [locationId, setLocationId] = useState<number | null>(null)
+  // AM15: filtro per tag (nome esatto, case-insensitive)
+  const [tag, setTag] = useState<string | null>(null)
+  // AM15: tag per il filtro della pagina e il campo chip del form
+  const allTags = useAllTags()
+  const tags = allTags.data?.content ?? []
   const [sort, setSort] = useState<SortState | null>(null)
   const [page, setPage] = useState(0)
 
@@ -122,6 +129,7 @@ export function BooksPage() {
     language: language || undefined,
     genre: genre || undefined,
     locationId: locationId ?? undefined,
+    tag: tag ?? undefined,
     status: status === 'ALL' ? undefined : status,
     sort: sort ? `${sort.field},${sort.dir}` : undefined,
     page,
@@ -204,6 +212,26 @@ export function BooksPage() {
             className="w-[170px]"
             aria-label={t('books.locationAria')}
           />
+          {/* AM15: filtro per tag (combobox con ricerca, azzera la pagina) */}
+          <Combobox
+            items={tags}
+            selected={tags.find(tg => tg.name === tag) ?? null}
+            onSelect={tg => {
+              setTag(tg.name ?? null)
+              setPage(0)
+            }}
+            onClear={() => {
+              setTag(null)
+              setPage(0)
+            }}
+            getOptionLabel={tg => tg.name ?? ''}
+            filterText={(tg, query) => (tg.name ?? '').toLowerCase().includes(query)}
+            placeholder={t('books.tagFilterPh')}
+            loading={allTags.isPending}
+            emptyText={t('books.tagFilterEmpty')}
+            className="w-[150px]"
+            aria-label={t('books.tagFilterAria')}
+          />
           <Select
             value={status}
             onChange={e => setStatus(e.target.value as StatusFilter)}
@@ -235,6 +263,8 @@ export function BooksPage() {
               <Th className="hidden mob:table-cell">{t('books.thLanguage')}</Th>
               {/* AM7: colonna Posizione (display composto, "—" se il libro non ce l'ha) */}
               <Th className="hidden mob:table-cell">{t('books.thLocation')}</Th>
+              {/* AM15: colonna Tag (badge per ogni tag, "—" se il libro non ne ha) */}
+              <Th className="hidden mob:table-cell">{t('books.thTags')}</Th>
               <SortableTh label={t('books.thPublished')} field="publishedDate" sort={sort} onSort={cycleSort} className="hidden mob:table-cell" />
               <Th className="hidden mob:table-cell">{t('books.thCopies')}</Th>
               <SortableTh label={t('books.thStatus')} field="status" sort={sort} onSort={cycleSort} />
@@ -263,6 +293,18 @@ export function BooksPage() {
                   <Td className="hidden mob:table-cell">{book.language ?? '—'}</Td>
                   {/* AM7: posizione del libro ("—" se non assegnata) */}
                   <Td className="hidden mob:table-cell">{book.locationName ?? '—'}</Td>
+                  {/* AM15: tag del libro (badge per ogni nome, "—" se non ce ne sono) */}
+                  <Td className="hidden mob:table-cell">
+                    {book.tags && book.tags.length > 0 ? (
+                      <div className="flex flex-wrap gap-1">
+                        {book.tags.map(name => (
+                          <Badge key={name} variant="blue">{name}</Badge>
+                        ))}
+                      </div>
+                    ) : (
+                      '—'
+                    )}
+                  </Td>
                   <Td className="mono hidden mob:table-cell">{fmtDate(book.publishedDate, lang)}</Td>
                   <Td className="mono hidden mob:table-cell">{book.availableCopies}/{book.copies}</Td>
                   <Td>
@@ -408,6 +450,9 @@ const BookForm = forwardRef<BookFormHandle, { initial?: Book; onSubmit: (payload
     const { toast } = useToast()
     // AM7: posizioni per il combobox del form (stessa query cache della pagina)
     const allLocations = useAllLocations()
+    // AM15: tag esistenti per i suggerimenti del campo chip + creazione via API
+    const allTags = useAllTags()
+    const tagMutations = useTagMutations()
     const [title, setTitle] = useState(initial?.title ?? '')
     const [author, setAuthor] = useState(initial?.author ?? '')
     const [isbn, setIsbn] = useState(initial?.isbn ?? '')
@@ -421,6 +466,8 @@ const BookForm = forwardRef<BookFormHandle, { initial?: Book; onSubmit: (payload
     const [description, setDescription] = useState(initial?.description ?? '')
     // AM7: posizione (null → nessuna posizione)
     const [locId, setLocId] = useState<number | null>(initial?.locationId ?? null)
+    // AM15: tag (nomi normalizzati in minuscolo; vuoto → nessun tag)
+    const [tags, setTags] = useState<string[]>(initial?.tags ?? [])
 
     useImperativeHandle(ref, () => ({
       submit() {
@@ -446,6 +493,8 @@ const BookForm = forwardRef<BookFormHandle, { initial?: Book; onSubmit: (payload
           copies: c,
           // AM7: posizione opzionale (assente → nessuna posizione)
           locationId: locId ?? undefined,
+          // AM15: tag (nomi esistenti; i nuovi vengono creati dal campo chip)
+          tags: tags.length > 0 ? tags : undefined,
           // l'API imposta lo stato dal request: al create nasce AVAILABLE,
           // all'edit si preserva lo stato attuale (gestito dai prestiti)
           status: initial ? (initial.status ?? 'AVAILABLE') : 'AVAILABLE'
@@ -503,6 +552,19 @@ const BookForm = forwardRef<BookFormHandle, { initial?: Book; onSubmit: (payload
             loading={allLocations.isPending}
             emptyText={t('books.fLocationEmpty')}
             aria-label={t('books.fLocationAria')}
+          />
+        </Field>
+        {/* AM15: tag (chip; digita un nome e premi Invio per crearne uno nuovo) */}
+        <Field label={t('books.fTags')} hint={t('books.fTagsHint')}>
+          <TagChips
+            value={tags}
+            onChange={setTags}
+            existing={allTags.data?.content ?? []}
+            onCreate={async name => { await tagMutations.create.mutateAsync({ name }) }}
+            placeholder={t('books.fTagsPh')}
+            emptyText={t('books.fTagsEmpty')}
+            loading={allTags.isPending}
+            aria-label={t('books.fTagsAria')}
           />
         </Field>
         {initial ? (

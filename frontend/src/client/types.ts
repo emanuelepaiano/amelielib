@@ -4,6 +4,31 @@
  */
 
 export interface paths {
+    "/api/tags/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tag per ID */
+        get: operations["getTagById"];
+        /**
+         * Rinomina un tag
+         * @description 404 se il tag non esiste; 400 se il nuovo nome è già usato da un altro tag (case-insensitive).
+         */
+        put: operations["updateTag"];
+        post?: never;
+        /**
+         * Elimina un tag
+         * @description 204; rimuove il tag e le sue associazioni (righe di join) dai libri che lo usano. 404 se il tag non esiste.
+         */
+        delete: operations["deleteTag"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/notifications/templates/{id}": {
         parameters: {
             query?: never;
@@ -183,6 +208,30 @@ export interface paths {
          */
         put: operations["put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Elenco tag (paginato)
+         * @description Filtro q: sottoset case-insensitive sul nome. Ogni tag è arricchito con bookCount (numero di libri che lo hanno). Parametri di pagina: page (default 0), size (default 10).
+         */
+        get: operations["getAllTags"];
+        put?: never;
+        /**
+         * Crea un tag
+         * @description name è obbligatoria (max 50 caratteri); il nome è normalizzato in minuscolo. 400 se un tag con lo stesso nome (case-insensitive) esiste già.
+         */
+        post: operations["createTag"];
         delete?: never;
         options?: never;
         head?: never;
@@ -372,7 +421,7 @@ export interface paths {
         put?: never;
         /**
          * Importa libri da un CSV
-         * @description Multipart con la parte `file` (CSV UTF-8, con o senza BOM). Atomico: se anche una riga è invalida → 400 con il dettaglio per riga ("Riga N: motivo", la riga 1 è l'intestazione) e nessun dato viene importato. Colonne: `title` e `author` obbligatorie; `isbn`, `publishedDate` (ISO-8601), `genre`, `language`, `copies` (intero ≥ 1), `status` (AVAILABLE/CHECKED_OUT/RETURNED, case-insensitive; vuoto → AVAILABLE), `description` (max 4000 caratteri), `location` (display esatto di una posizione esistente; vuoto → nessuna). Le colonne extra (es. `id`) sono ignorate.
+         * @description Multipart con la parte `file` (CSV UTF-8, con o senza BOM). Atomico: se anche una riga è invalida → 400 con il dettaglio per riga ("Riga N: motivo", la riga 1 è l'intestazione) e nessun dato viene importato. Colonne: `title` e `author` obbligatorie; `isbn`, `publishedDate` (ISO-8601), `genre`, `language`, `copies` (intero ≥ 1), `status` (AVAILABLE/CHECKED_OUT/RETURNED, case-insensitive; vuoto → AVAILABLE), `description` (max 4000 caratteri), `location` (display esatto di una posizione esistente; vuoto → nessuna), `tags` (nomi dei tag uniti con `;`, separatore fisso; ogni tag deve esistere già nel database, altrimenti riga in errore; vuoto → nessun tag). Le colonne extra (es. `id`) sono ignorate.
          */
         post: operations["importBooks"];
         delete?: never;
@@ -390,13 +439,13 @@ export interface paths {
         };
         /**
          * Elenco libri (paginato)
-         * @description Filtri: title, language e genre (sottoset, case-insensitive), status e locationId (ID esatto della posizione). Ordine: sort=campo oppure sort=campo,asc|desc (campi: title, author, publishedDate, genre, status; campo non ordinabile → 400). Parametri di pagina: page (default 0), size (default 10).
+         * @description Filtri: title, language e genre (sottoset, case-insensitive — title cerca anche nella description e nei nomi dei tag), status e locationId (ID esatto della posizione), tag (nome esatto, case-insensitive). Ordine: sort=campo oppure sort=campo,asc|desc (campi: title, author, publishedDate, genre, status; campo non ordinabile → 400). Parametri di pagina: page (default 0), size (default 10).
          */
         get: operations["getAllBooks"];
         put?: never;
         /**
          * Crea un libro
-         * @description title e author sono obbligatori; status di default AVAILABLE; publishedDate in formato ISO-8601 (yyyy-MM-dd); FE7: copies opzionale (≥ 1, default 1); FE8: language opzionale (es. "Italiano", "English"); AM6: description opzionale (riassunto/recensione, max 4000 caratteri); AM7: locationId opzionale (posizione esistente, altrimenti 400).
+         * @description title e author sono obbligatori; status di default AVAILABLE; publishedDate in formato ISO-8601 (yyyy-MM-dd); FE7: copies opzionale (≥ 1, default 1); FE8: language opzionale (es. "Italiano", "English"); AM6: description opzionale (riassunto/recensione, max 4000 caratteri); AM7: locationId opzionale (posizione esistente, altrimenti 400); AM15: tags opzionale (lista di nomi di tag esistenti, 400 se un nome non esiste).
          */
         post: operations["createBook"];
         delete?: never;
@@ -588,7 +637,7 @@ export interface paths {
         put?: never;
         /**
          * Reset del database
-         * @description Elimina tutti i dati di business (prestiti, libri, iscritti, utenti) e ricrea l'utente di default `admin`/`admin`, subito loggabile. La configurazione in file (data/amelilib-settings.json, data/amelilib-advanced.json) resta invariata. Tutti i token di sessione vengono invalidati. Solo Administrator: 403 per gli altri ruoli, 401 senza token valido. Ritorna i conteggi dei record eliminati.
+         * @description Elimina tutti i dati di business (prestiti, tag, libri, iscritti, utenti) e ricrea l'utente di default `admin`/`admin`, subito loggabile. La configurazione in file (data/amelilib-settings.json, data/amelilib-advanced.json) resta invariata. Tutti i token di sessione vengono invalidati. Solo Administrator: 403 per gli altri ruoli, 401 senza token valido. Ritorna i conteggi dei record eliminati (loans, books, members, users, tags).
          */
         post: operations["reset"];
         delete?: never;
@@ -628,7 +677,7 @@ export interface paths {
         put?: never;
         /**
          * Importa un backup JSON
-         * @description Atomico: se anche una sola riga è invalida → 400 con il dettaglio per riga e nessun dato viene importato. Le entità vengono create con gli ID assegnati dal database; i riferimenti dei prestiti (bookId/memberId) sono rimappati sugli ID importati, quindi l'import può avvenire anche su un database non vuoto (i libri/iscritti/prestiti vengono aggiunti, mai sovrascritti). Gli utenti sono identificati dall'username: se esiste già nel database viene aggiornato (salt/hash/ruolo/attivo/avatar/createdAt) — necessario per la migrazione tra engine.
+         * @description Atomico: se anche una sola riga è invalida → 400 con il dettaglio per riga e nessun dato viene importato. Le entità vengono create con gli ID assegnati dal database; i riferimenti dei prestiti (bookId/memberId) sono rimappati sugli ID importati, quindi l'import può avvenire anche su un database non vuoto (i libri/iscritti/prestiti vengono aggiunti, mai sovrascritti). Gli utenti sono identificati dall'username: se esiste già nel database viene aggiornato (salt/hash/ruolo/attivo/avatar/createdAt) — necessario per la migrazione tra engine. AM15: i tag sono identificati dal nome — se esiste già nel database viene riusato, altrimenti viene creato (upsert per nome normalizzato).
          */
         post: operations["importData"];
         delete?: never;
@@ -746,7 +795,7 @@ export interface paths {
         };
         /**
          * Esporta tutti i libri in CSV
-         * @description CSV UTF-8 con BOM, tutte le righe (no paginazione), ordinate per ID. Colonne: title, author, isbn, publishedDate, genre, language, copies, status, description, location — `location` è il display composto della posizione (vuoto se il libro non ce l'ha). Separatore di colonne configurabile nelle impostazioni avanzate (default virgola).
+         * @description CSV UTF-8 con BOM, tutte le righe (no paginazione), ordinate per ID. Colonne: title, author, isbn, publishedDate, genre, language, copies, status, description, location, tags — `location` è il display composto della posizione (vuoto se il libro non ce l'ha); `tags` sono i nomi dei tag uniti con `;` (separatore fisso, distinto dal delimiter configurabile; vuoto se il libro non ne ha). Separatore di colonne configurabile nelle impostazioni avanzate (default virgola).
          */
         get: operations["exportBooks"];
         put?: never;
@@ -830,7 +879,7 @@ export interface paths {
         };
         /**
          * Esporta un backup completo dei dati
-         * @description JSON con tutte le entità (books, members, loans, users) e i loro ID: i prestiti riferiscono gli ID del backup. Gli utenti includono salt e hash SHA-256 della password (mai in chiaro) e l'eventuale avatar.
+         * @description JSON con tutte le entità (books, members, loans, users) e i loro ID: i prestiti riferiscono gli ID del backup. Gli utenti includono salt e hash SHA-256 della password (mai in chiaro) e l'eventuale avatar. AM15: ogni libro include i nomi dei suoi tag (ordinati).
          */
         get: operations["export"];
         put?: never;
@@ -885,6 +934,16 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        TagRequest: {
+            name: string;
+        };
+        TagResponse: {
+            /** Format: int64 */
+            id?: number;
+            name?: string;
+            /** Format: int64 */
+            bookCount?: number;
+        };
         TemplateUpdateRequest: {
             subject: string;
             body: string;
@@ -948,6 +1007,7 @@ export interface components {
             description?: string;
             /** Format: int64 */
             locationId?: number;
+            tags?: string[];
         };
         BookResponse: {
             /** Format: int64 */
@@ -969,6 +1029,7 @@ export interface components {
             /** Format: int64 */
             locationId?: number;
             locationName?: string;
+            tags?: string[];
         };
         AvatarRequest: {
             avatar: string;
@@ -1190,6 +1251,8 @@ export interface components {
             members?: number;
             /** Format: int64 */
             users?: number;
+            /** Format: int64 */
+            tags?: number;
         };
         NotificationTestRequest: {
             to: string;
@@ -1212,6 +1275,7 @@ export interface components {
             /** Format: int32 */
             copies?: number;
             language?: string;
+            tags?: string[];
         };
         LoanImport: {
             /** Format: int64 */
@@ -1260,34 +1324,34 @@ export interface components {
             /** Format: int32 */
             users?: number;
         };
-        PageMemberResponse: {
+        PageTagResponse: {
             /** Format: int32 */
             totalPages?: number;
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
-            number?: number;
+            numberOfElements?: number;
             first?: boolean;
             last?: boolean;
             /** Format: int32 */
-            numberOfElements?: number;
-            sort?: components["schemas"]["SortObject"][];
+            number?: number;
             /** Format: int32 */
             size?: number;
-            content?: components["schemas"]["MemberResponse"][];
+            content?: components["schemas"]["TagResponse"][];
+            sort?: components["schemas"]["SortObject"][];
             pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
         PageableObject: {
-            sort?: components["schemas"]["SortObject"][];
             /** Format: int64 */
             offset?: number;
+            sort?: components["schemas"]["SortObject"][];
             /** Format: int32 */
             pageNumber?: number;
             /** Format: int32 */
             pageSize?: number;
-            paged?: boolean;
             unpaged?: boolean;
+            paged?: boolean;
         };
         SortObject: {
             direction?: string;
@@ -1296,21 +1360,39 @@ export interface components {
             property?: string;
             ignoreCase?: boolean;
         };
+        PageMemberResponse: {
+            /** Format: int32 */
+            totalPages?: number;
+            /** Format: int64 */
+            totalElements?: number;
+            /** Format: int32 */
+            numberOfElements?: number;
+            first?: boolean;
+            last?: boolean;
+            /** Format: int32 */
+            number?: number;
+            /** Format: int32 */
+            size?: number;
+            content?: components["schemas"]["MemberResponse"][];
+            sort?: components["schemas"]["SortObject"][];
+            pageable?: components["schemas"]["PageableObject"];
+            empty?: boolean;
+        };
         PageLocationResponse: {
             /** Format: int32 */
             totalPages?: number;
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
-            number?: number;
+            numberOfElements?: number;
             first?: boolean;
             last?: boolean;
             /** Format: int32 */
-            numberOfElements?: number;
-            sort?: components["schemas"]["SortObject"][];
+            number?: number;
             /** Format: int32 */
             size?: number;
             content?: components["schemas"]["LocationResponse"][];
+            sort?: components["schemas"]["SortObject"][];
             pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
@@ -1320,15 +1402,15 @@ export interface components {
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
-            number?: number;
+            numberOfElements?: number;
             first?: boolean;
             last?: boolean;
             /** Format: int32 */
-            numberOfElements?: number;
-            sort?: components["schemas"]["SortObject"][];
+            number?: number;
             /** Format: int32 */
             size?: number;
             content?: components["schemas"]["LoanResponse"][];
+            sort?: components["schemas"]["SortObject"][];
             pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
@@ -1343,15 +1425,15 @@ export interface components {
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
-            number?: number;
+            numberOfElements?: number;
             first?: boolean;
             last?: boolean;
             /** Format: int32 */
-            numberOfElements?: number;
-            sort?: components["schemas"]["SortObject"][];
+            number?: number;
             /** Format: int32 */
             size?: number;
             content?: components["schemas"]["BookResponse"][];
+            sort?: components["schemas"]["SortObject"][];
             pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
@@ -1367,15 +1449,15 @@ export interface components {
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
-            number?: number;
+            numberOfElements?: number;
             first?: boolean;
             last?: boolean;
             /** Format: int32 */
-            numberOfElements?: number;
-            sort?: components["schemas"]["SortObject"][];
+            number?: number;
             /** Format: int32 */
             size?: number;
             content?: components["schemas"]["ConversationResponse"][];
+            sort?: components["schemas"]["SortObject"][];
             pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
@@ -1398,15 +1480,15 @@ export interface components {
             /** Format: int64 */
             totalElements?: number;
             /** Format: int32 */
-            number?: number;
+            numberOfElements?: number;
             first?: boolean;
             last?: boolean;
             /** Format: int32 */
-            numberOfElements?: number;
-            sort?: components["schemas"]["SortObject"][];
+            number?: number;
             /** Format: int32 */
             size?: number;
             content?: components["schemas"]["UserResponse"][];
+            sort?: components["schemas"]["SortObject"][];
             pageable?: components["schemas"]["PageableObject"];
             empty?: boolean;
         };
@@ -1434,6 +1516,7 @@ export interface components {
             /** Format: int32 */
             copies?: number;
             language?: string;
+            tags?: string[];
         };
         LoanDto: {
             /** Format: int64 */
@@ -1488,6 +1571,74 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    getTagById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TagResponse"];
+                };
+            };
+        };
+    };
+    updateTag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TagRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TagResponse"];
+                };
+            };
+        };
+    };
+    deleteTag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     updateTemplate: {
         parameters: {
             query?: never;
@@ -1896,6 +2047,54 @@ export interface operations {
             };
         };
     };
+    getAllTags: {
+        parameters: {
+            query?: {
+                q?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageTagResponse"];
+                };
+            };
+        };
+    };
+    createTag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TagRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TagResponse"];
+                };
+            };
+        };
+    };
     send: {
         parameters: {
             query?: never;
@@ -2204,6 +2403,7 @@ export interface operations {
                 genre?: string;
                 status?: "AVAILABLE" | "CHECKED_OUT" | "RETURNED";
                 locationId?: number;
+                tag?: string;
                 sort?: string;
                 page?: number;
                 size?: number;

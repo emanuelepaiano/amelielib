@@ -24,13 +24,19 @@ function mockFetch(
 }
 
 const books = [
-  { id: 1, title: 'Il nome della rosa', author: 'Umberto Eco', isbn: '978-88-04-33993-4', publishedDate: '1980-04-01', genre: 'Romanzo', status: 'AVAILABLE', copies: 2, availableCopies: 1, language: 'Italiano', description: 'Un thriller in un monastero medioevale.', locationId: 1, locationName: 'Corridoio A · Scaffale 3' },
-  { id: 2, title: '1984', author: 'George Orwell', isbn: '978-88-04-54802-6', publishedDate: '1949-06-08', genre: 'Distopia', status: 'CHECKED_OUT', copies: 1, availableCopies: 0, language: 'English', description: null, locationId: null, locationName: null }
+  { id: 1, title: 'Il nome della rosa', author: 'Umberto Eco', isbn: '978-88-04-33993-4', publishedDate: '1980-04-01', genre: 'Romanzo', status: 'AVAILABLE', copies: 2, availableCopies: 1, language: 'Italiano', description: 'Un thriller in un monastero medioevale.', locationId: 1, locationName: 'Corridoio A · Scaffale 3', tags: ['classico', 'mistero'] },
+  { id: 2, title: '1984', author: 'George Orwell', isbn: '978-88-04-54802-6', publishedDate: '1949-06-08', genre: 'Distopia', status: 'CHECKED_OUT', copies: 1, availableCopies: 0, language: 'English', description: null, locationId: null, locationName: null, tags: [] }
 ]
 
 const locations = [
   { id: 1, name: 'Scaffale 3', corridor: 'Corridoio A', display: 'Corridoio A · Scaffale 3' },
   { id: 2, name: 'Ripiano 1', corridor: null, display: 'Ripiano 1' }
+]
+
+// AM15: tag per il filtro della pagina e il campo chip del form
+const tags = [
+  { id: 1, name: 'classico', bookCount: 1 },
+  { id: 2, name: 'mistero', bookCount: 1 }
 ]
 
 function booksHandler(overrides?: (url: string, init?: RequestInit) => { status: number; body?: unknown } | undefined) {
@@ -43,6 +49,8 @@ function booksHandler(overrides?: (url: string, init?: RequestInit) => { status:
     if (url.startsWith('/api/books/') && init?.method === 'GET') return { status: 200, body: books[0] }
     // AM7: posizioni per il filtro e il combobox del form
     if (url.startsWith('/api/locations?')) return { status: 200, body: page(2, locations) }
+    // AM15: tag per il filtro e il campo chip del form
+    if (url.startsWith('/api/tags?')) return { status: 200, body: page(2, tags) }
     return { status: 404, body: { message: 'Risorsa non trovata' } }
   }
 }
@@ -373,5 +381,100 @@ describe('BooksPage', () => {
 
     expect(await screen.findByText('Impossibile eliminare')).toBeInTheDocument()
     expect(screen.getByText('Impossibile eliminare il libro con ID 2: ha prestiti associati.')).toBeInTheDocument()
+  })
+
+  // AM15: tag — colonna, filtro e campo chip del form
+  it('MOSTRA i tag del libro nella colonna Tag (badge)', async () => {
+    mockFetch(booksHandler())
+    renderBooks()
+
+    // attende il caricamento dei libri, poi ispeziona la tabella
+    expect(await screen.findByText('Il nome della rosa')).toBeInTheDocument()
+    const table = screen.getByRole('table')
+    // il primo libro ha due tag: un badge per nome
+    expect(within(table).getByText('classico')).toBeInTheDocument()
+    expect(within(table).getByText('mistero')).toBeInTheDocument()
+  })
+
+  it('FILTRA per tag (parametro `tag`, combobox con ricerca)', async () => {
+    const { calls } = mockFetch(booksHandler())
+    renderBooks()
+
+    const combo = await screen.findByLabelText('Filtra per tag')
+    fireEvent.change(combo, { target: { value: 'class' } })
+    fireEvent.click(await screen.findByRole('option', { name: /classico/ }))
+
+    await waitFor(() => {
+      expect(calls.some(c => c.url.includes('tag=classico'))).toBe(true)
+    })
+  })
+
+  it('CREA un tag nuovo dal form (POST /api/tags) e lo include nel body del libro', async () => {
+    const created = { ...books[0], id: 3, tags: ['fantasy'] }
+    const { calls } = mockFetch(
+      booksHandler((url, init) => {
+        if (url === '/api/tags' && init?.method === 'POST') return { status: 201, body: { id: 10, name: 'fantasy', bookCount: 0 } }
+        if (url === '/api/books' && init?.method === 'POST') return { status: 201, body: created }
+        return undefined
+      })
+    )
+    renderBooks()
+
+    fireEvent.click(await screen.findByText('Nuovo libro'))
+    const dialog = await screen.findByRole('dialog')
+    const inputs = dialog.querySelectorAll('input')
+    fireEvent.change(inputs[0]!, { target: { value: 'Novo titolo' } })
+    fireEvent.change(inputs[1]!, { target: { value: 'Autore X' } })
+    // digita un nome che non esiste e premi Invio → POST /api/tags
+    const tagInput = dialog.querySelector('input[aria-label="Cerca o crea un tag"]')!
+    fireEvent.change(tagInput, { target: { value: 'fantasy' } })
+    fireEvent.keyDown(tagInput, { key: 'Enter' })
+
+    await waitFor(() => {
+      expect(calls.some(c => c.url === '/api/tags' && c.init?.method === 'POST')).toBe(true)
+    })
+    // il chip appare nel campo (dentro il dialog, non nella tabella)
+    expect(await within(dialog).findByText('fantasy')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByText('Aggiungi'))
+    await waitFor(() => {
+      expect(calls.some(c => c.url === '/api/books' && c.init?.method === 'POST')).toBe(true)
+    })
+    const post = calls.find(c => c.url === '/api/books' && c.init?.method === 'POST')!
+    const body = JSON.parse(post.init!.body as string)
+    expect(body.tags).toEqual(['fantasy'])
+  })
+
+  it('AGGIUNGE un tag esistente dal suggerimento (senza POST /api/tags)', async () => {
+    const created = { ...books[0], id: 3, tags: ['classico'] }
+    const { calls } = mockFetch(
+      booksHandler((url, init) =>
+        url === '/api/books' && init?.method === 'POST' ? { status: 201, body: created } : undefined
+      )
+    )
+    renderBooks()
+
+    fireEvent.click(await screen.findByText('Nuovo libro'))
+    const dialog = await screen.findByRole('dialog')
+    const inputs = dialog.querySelectorAll('input')
+    fireEvent.change(inputs[0]!, { target: { value: 'Novo titolo' } })
+    fireEvent.change(inputs[1]!, { target: { value: 'Autore X' } })
+    // digita un prefisso e clicca il suggerimento (tag già esistente)
+    const tagInput = dialog.querySelector('input[aria-label="Cerca o crea un tag"]')!
+    fireEvent.change(tagInput, { target: { value: 'class' } })
+    fireEvent.click(await screen.findByRole('option', { name: /classico/ }))
+
+    // il chip appare nel campo (dentro il dialog, non nella tabella)
+    expect(await within(dialog).findByText('classico')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByText('Aggiungi'))
+    await waitFor(() => {
+      expect(calls.some(c => c.url === '/api/books' && c.init?.method === 'POST')).toBe(true)
+    })
+    const post = calls.find(c => c.url === '/api/books' && c.init?.method === 'POST')!
+    const body = JSON.parse(post.init!.body as string)
+    expect(body.tags).toEqual(['classico'])
+    // il tag già esisteva: nessun POST /api/tags
+    expect(calls.some(c => c.url === '/api/tags' && c.init?.method === 'POST')).toBe(false)
   })
 })
