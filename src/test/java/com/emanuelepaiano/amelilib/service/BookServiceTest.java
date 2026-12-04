@@ -8,9 +8,11 @@ import com.emanuelepaiano.amelielib.model.Book;
 import com.emanuelepaiano.amelielib.model.BookStatus;
 import com.emanuelepaiano.amelielib.model.Location;
 import com.emanuelepaiano.amelielib.model.LoanStatus;
+import com.emanuelepaiano.amelielib.model.Tag;
 import com.emanuelepaiano.amelielib.repository.BookRepository;
 import com.emanuelepaiano.amelielib.repository.LocationRepository;
 import com.emanuelepaiano.amelielib.repository.LoanRepository;
+import com.emanuelepaiano.amelielib.repository.TagRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -25,6 +27,7 @@ import org.springframework.data.jpa.domain.Specification;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -48,6 +51,8 @@ class BookServiceTest {
     private LoanRepository loanRepository;
     @Mock
     private LocationRepository locationRepository;
+    @Mock
+    private TagRepository tagRepository;
 
     @InjectMocks
     private BookService bookService;
@@ -150,7 +155,7 @@ class BookServiceTest {
         when(bookRepository.findAll(any(Specification.class), eq(PageRequest.of(0, 10))))
                 .thenReturn(new PageImpl<>(List.of(book), PageRequest.of(0, 10), 1));
 
-        var page = bookService.findAll("dune", null, null, BookStatus.AVAILABLE, null, 0, 10, null);
+        var page = bookService.findAll("dune", null, null, BookStatus.AVAILABLE, null, null, 0, 10, null);
 
         assertThat(page.getTotalElements()).isEqualTo(1);
         assertThat(page.getContent().get(0).id()).isEqualTo(1L);
@@ -161,7 +166,7 @@ class BookServiceTest {
         when(bookRepository.findAll(any(Specification.class), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 10), 0));
 
-        var page = bookService.findAll(null, null, null, null, null, 0, 10, null);
+        var page = bookService.findAll(null, null, null, null, null, null, 0, 10, null);
 
         assertThat(page.getTotalElements()).isZero();
     }
@@ -173,7 +178,7 @@ class BookServiceTest {
         when(bookRepository.findAll(any(Specification.class), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 10), 0));
 
-        bookService.findAll(null, null, null, null, null, 0, 10, "title,desc");
+        bookService.findAll(null, null, null, null, null, null, 0, 10, "title,desc");
 
         verify(bookRepository).findAll(any(Specification.class),
                 eq(PageRequest.of(0, 10, Sort.by(Sort.Direction.DESC, "title"))));
@@ -181,13 +186,13 @@ class BookServiceTest {
 
     @Test
     void findAll_conCampoNonOrdinabile_lanciaBusinessException() {
-        assertThatThrownBy(() -> bookService.findAll(null, null, null, null, null, 0, 10, "isbn,asc"))
+        assertThatThrownBy(() -> bookService.findAll(null, null, null, null, null, null, 0, 10, "isbn,asc"))
                 .isInstanceOf(BusinessException.class);
     }
 
     @Test
     void findAll_conDirezioneNonValida_lanciaBusinessException() {
-        assertThatThrownBy(() -> bookService.findAll(null, null, null, null, null, 0, 10, "title,mega"))
+        assertThatThrownBy(() -> bookService.findAll(null, null, null, null, null, null, 0, 10, "title,mega"))
                 .isInstanceOf(BusinessException.class);
     }
 
@@ -323,7 +328,7 @@ class BookServiceTest {
         when(bookRepository.findAll(any(Specification.class), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 10), 0));
 
-        bookService.findAll(null, null, null, null, null, 0, 10, "genre,desc");
+        bookService.findAll(null, null, null, null, null, null, 0, 10, "genre,desc");
 
         verify(bookRepository).findAll(any(Specification.class),
                 eq(PageRequest.of(0, 10, Sort.by(Sort.Direction.DESC, "genre"))));
@@ -399,7 +404,7 @@ class BookServiceTest {
         when(locationRepository.findAllById(List.of(7L)))
                 .thenReturn(List.of(location("Scaffale 3", "Corridoio A")));
 
-        var page = bookService.findAll(null, null, null, null, 7L, 0, 10, null);
+        var page = bookService.findAll(null, null, null, null, 7L, null, 0, 10, null);
 
         assertThat(page.getContent().get(0).locationId()).isEqualTo(7L);
         assertThat(page.getContent().get(0).locationName()).isEqualTo("Corridoio A · Scaffale 3");
@@ -415,5 +420,69 @@ class BookServiceTest {
         BookResponse response = bookService.findById(1L);
 
         assertThat(response.locationName()).isEqualTo("Corridoio A · Scaffale 3");
+    }
+
+    // ---- AM15 (TAG15.2): tag del libro ----------------------------------------
+
+    private Tag tag(String name) {
+        Tag tag = new Tag(name);
+        tag.setId(100L);
+        return tag;
+    }
+
+    @Test
+    void save_conTagEsistente_salvaITag() {
+        when(tagRepository.findByName("fantasy")).thenReturn(tag("fantasy"));
+        when(bookRepository.save(any(Book.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        BookResponse response = bookService.save(
+                new BookRequest("T", "A", null, null, null, BookStatus.AVAILABLE, null, null, null, null, List.of("fantasy")));
+
+        assertThat(response.tags()).containsExactly("fantasy");
+    }
+
+    @Test
+    void save_conTagInesistente_lanciaBusinessException() {
+        when(tagRepository.findByName("mistero")).thenReturn(null);
+
+        assertThatThrownBy(() -> bookService.save(
+                new BookRequest("T", "A", null, null, null, BookStatus.AVAILABLE, null, null, null, null, List.of("mistero"))))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("Il tag 'mistero' non esiste");
+    }
+
+    @Test
+    void update_conTagInesistente_lanciaBusinessException() {
+        when(bookRepository.findById(1L)).thenReturn(Optional.of(book(1L, "Old", BookStatus.AVAILABLE)));
+        when(tagRepository.findByName("mistero")).thenReturn(null);
+
+        assertThatThrownBy(() -> bookService.update(1L,
+                new BookRequest("New", "A", null, null, null, BookStatus.AVAILABLE, null, null, null, null, List.of("mistero"))))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("Il tag 'mistero' non esiste");
+    }
+
+    @Test
+    void findById_conTag_arricchisceConINomi() {
+        Book book = book(1L, "Dune", BookStatus.AVAILABLE);
+        book.setTags(Set.of(tag("fantasy"), tag("epic")));
+        when(bookRepository.findById(1L)).thenReturn(Optional.of(book));
+
+        BookResponse response = bookService.findById(1L);
+
+        assertThat(response.tags()).containsExactly("epic", "fantasy");
+    }
+
+    @Test
+    void findAll_conTag_arricchisceConINomi() {
+        Book book = book(1L, "Dune", BookStatus.AVAILABLE);
+        when(bookRepository.findAll(any(Specification.class), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(book), PageRequest.of(0, 10), 1));
+        when(bookRepository.findTagNamesByBookIds(List.of(1L)))
+                .thenReturn(List.of(new Object[][]{{1L, "fantasy"}}));
+
+        var page = bookService.findAll(null, null, null, null, null, "fantasy", 0, 10, null);
+
+        assertThat(page.getContent().get(0).tags()).containsExactly("fantasy");
     }
 }

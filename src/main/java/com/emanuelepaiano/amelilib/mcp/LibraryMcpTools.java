@@ -73,6 +73,7 @@ public class LibraryMcpTools {
                                 support.str(request.arguments(), "genre"),
                                 support.enumVal(BookStatus.class, request.arguments(), "status"),
                                 support.lng(request.arguments(), "locationId"),
+                                null,
                                 page(request.arguments()),
                                 size(request.arguments()),
                                 support.str(request.arguments(), "sort")))),

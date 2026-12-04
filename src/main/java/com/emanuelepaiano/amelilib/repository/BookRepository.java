@@ -30,4 +30,9 @@ public interface BookRepository extends JpaRepository<Book, Long>, JpaSpecificat
     // restituisce righe [tagId, count] per i tag presenti in :tagIds
     @Query("SELECT t.id, COUNT(b.id) FROM Book b JOIN b.tags t WHERE t.id IN :tagIds GROUP BY t.id")
     List<Object[]> countBooksByTagIds(@Param("tagIds") List<Long> tagIds);
+
+    // AM15: nomi dei tag per i libri della pagina (batch, una sola query) —
+    // restituisce righe [bookId, tagName] ordinate per nome tag
+    @Query("SELECT b.id, t.name FROM Book b JOIN b.tags t WHERE b.id IN :bookIds ORDER BY t.name")
+    List<Object[]> findTagNamesByBookIds(@Param("bookIds") List<Long> bookIds);
 }

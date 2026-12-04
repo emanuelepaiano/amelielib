@@ -95,9 +95,9 @@ invalid field or direction → 400.
 
 | Method | Path | Notes |
 |---|---|---|
-| GET | `/api/books` | filters: `title` (substring, case-insensitive — also searches the book's `description`), `language`, `genre` (substring, case-insensitive), `status`, `locationId` (exact location ID, AM7); ordering: `sort` (fields `title, author, publishedDate, genre, status`); paginated; enriched: `locationId`, `locationName` (composite display, AM7) |
+| GET | `/api/books` | filters: `title` (substring, case-insensitive — also searches the book's `description` and tag names, AM15), `language`, `genre` (substring, case-insensitive), `status`, `locationId` (exact location ID, AM7), `tag` (exact tag name, case-insensitive, AM15); ordering: `sort` (fields `title, author, publishedDate, genre, status`); paginated; enriched: `locationId`, `locationName` (composite display, AM7), `tags` (sorted tag names, AM15) |
 | GET | `/api/books/{id}` | 404 if missing |
-| POST | `/api/books` | 201; `title`/`author` required; `copies` optional (≥ 1, default 1, FE7); `language` optional (e.g. "Italiano", FE8); `description` optional (summary/review, max 4000 characters, AM6); `locationId` optional (existing location, **400 if not in DB**, AM7) |
+| POST | `/api/books` | 201; `title`/`author` required; `copies` optional (≥ 1, default 1, FE7); `language` optional (e.g. "Italiano", FE8); `description` optional (summary/review, max 4000 characters, AM6); `locationId` optional (existing location, **400 if not in DB**, AM7); `tags` optional (list of existing tag names, **400 if a name doesn't exist**, AM15) |
 | PUT | `/api/books/{id}` | 404 if missing |
 | DELETE | `/api/books/{id}` | 204; 404 if missing; **400 if it has associated loans (including returned, fix S58)** |
 
@@ -457,6 +457,11 @@ curl -X POST localhost:8080/api/books -H 'Content-Type: application/json' \
 curl -X POST localhost:8080/api/tags -H 'Content-Type: application/json' \
   -d '{"name":"Fantasy"}'
 curl 'localhost:8080/api/tags?q=fant'
+
+# Create a book with tags and filter books by tag (AM15)
+curl -X POST localhost:8080/api/books -H 'Content-Type: application/json' \
+  -d '{"title":"Dune","author":"Frank Herbert","tags":["fantasy","epic"]}'
+curl 'localhost:8080/api/books?tag=fantasy'
 
 # Create a book with 3 copies (FE7)
 curl -X POST localhost:8080/api/books -H 'Content-Type: application/json' \

@@ -176,6 +176,82 @@ class LibraryApiIntegrationTest {
         assertThat(page0.get("totalElements").asInt()).isGreaterThanOrEqualTo(3);
     }
 
+    // ---- AM15 (TAG15.2): tag dei libri ----------------------------------------
+
+    private long createTag(String name) throws Exception {
+        String body = "{\"name\":\"" + name + "\"}";
+        MvcResult result = mockMvc.perform(post("/api/tags").contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isCreated())
+                .andReturn();
+        return objectMapperId(result);
+    }
+
+    private long createBookWithTags(String title, List<String> tags) throws Exception {
+        StringBuilder tagsJson = new StringBuilder();
+        for (String t : tags) {
+            if (tagsJson.length() > 0) {
+                tagsJson.append(",");
+            }
+            tagsJson.append("\"").append(t).append("\"");
+        }
+        String body = "{\"title\":\"" + title + "\",\"author\":\"Autori Vari\",\"status\":\"AVAILABLE\",\"tags\":[" + tagsJson + "]}";
+        MvcResult result = mockMvc.perform(post("/api/books").contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isCreated())
+                .andReturn();
+        return objectMapperId(result);
+    }
+
+    @Test
+    void booksWithTags_salvaETornaINomi() throws Exception {
+        String u = unique("TAG");
+        String tagName = u.toLowerCase();
+        createTag(tagName);
+        long bookId = createBookWithTags(u + " Libro", List.of(tagName));
+
+        JsonNode book = getJson("/api/books/" + bookId);
+        assertThat(book.get("tags").get(0).asText()).isEqualTo(tagName);
+    }
+
+    @Test
+    void booksWithUnknownTag_risponde400() throws Exception {
+        String u = unique("TAG");
+        String body = "{\"title\":\"" + u + " Libro\",\"author\":\"Autori Vari\",\"status\":\"AVAILABLE\",\"tags\":[\"non-esistente-" + u + "\"]}";
+        MvcResult result = mockMvc.perform(post("/api/books").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andReturn();
+        JsonNode error = readJson(result);
+        assertThat(error.get("message").asText()).contains("non esiste");
+    }
+
+    @Test
+    void booksFilterByTag_filtraPerNomeEsatto() throws Exception {
+        String u = unique("TAGF");
+        String tagName = u.toLowerCase();
+        createTag(tagName);
+        long withTag = createBookWithTags(u + " ConTag", List.of(tagName));
+        createBook(u + " SenzaTag", "AVAILABLE");
+
+        JsonNode filtered = getJson("/api/books?tag=" + tagName);
+        assertThat(filtered.get("totalElements").asInt()).isEqualTo(1);
+        assertThat(filtered.get("content").get(0).get("id").asLong()).isEqualTo(withTag);
+    }
+
+    // AM15 (TAG15.2): la ricerca per titolo cerca anche nei nomi dei tag
+    @Test
+    void booksTitleSearchCercaAncheNeiTag() throws Exception {
+        String u = unique("TAGT");
+        String tagName = u.toLowerCase();
+        createTag(tagName);
+        // il titolo NON contiene il nome del tag: il match avviene solo via il tag
+        long withTag = createBookWithTags("Titolo Neutro", List.of(tagName));
+
+        JsonNode found = getJson("/api/books?title=" + tagName);
+        assertThat(found.get("totalElements").asInt()).isEqualTo(1);
+        assertThat(found.get("content").get(0).get("id").asLong()).isEqualTo(withTag);
+    }
+
     // FE8 (TFE8.4): filtro language su GET /api/books (sottoset case-insensitive)
     @Test
     void booksFilterByLanguage_filtraPerSottosetInsensibileAlCase() throws Exception {

@@ -1216,8 +1216,8 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 - **Integrazioni esistenti**: backup AM5 (export/import atomico con remapping dei tag), CSV AM10 (colonna `tags` unita con `;`, separatore fisso distinto dal delimiter configurabile), reset AM11 (`Tag` nella lista di cancellazione, prima dei books); MCP AG1 (follow-up opzionale: tool tag + `tags` nei tool books).
 - **Frontend**: colonna **Tags** (badge) in Books, filtro `tag` nella toolbar (combobox dei tag esistenti), campo **Tags** nel form libro (chip: suggerimenti dai tag esistenti + creazione nuovi); pagina `#/tag` opzionale (CRUD tipo Locations); i18n ×10 (~10–12 chiavi `tags.*`); tipi rigenerati da `/v3/api-docs`.
 
-- [ ] **TAG15.1** (backend): entità `Tag` + join table + `TagService`/`TagRepository` + CRUD API `/api/tags` + test (unit + API integration)
-- [ ] **TAG15.2** (backend): integrazione Books — `tags` in request/response, filtro `GET /api/books?tag=`, ricerca nei tag, test
+- [x] **TAG15.1** (backend, S109): entità `Tag` + join table `book_tag` + `TagService`/`TagRepository` + CRUD API `/api/tags` (arricchita con `bookCount`) + test (unit `TagServiceTest` 8 + API `TagsApiIntegrationTest` 8 + slice `TagRepositoryTest` 3) — `mvn verify` 556 test verdi, JaCoCo OK
+- [x] **TAG15.2** (backend, S110): `tags` in `BookRequest` (lista di nomi, opzionale, **400** se un nome non esiste) + `BookResponse.tags` (nomi ordinati); filtro `GET /api/books?tag=` (nome esatto case-insensitive, subquery correlata) + la ricerca `title` cerca anche nei nomi dei tag; 9 test nuovi (5 unit `BookServiceTest` + 4 API `LibraryApiIntegrationTest`) — `mvn verify` 565 test verdi, JaCoCo OK
 - [ ] **TAG15.3** (backend): backup/CSV/reset + test round-trip
 - [ ] **TAG15.4** (frontend): colonna/filtro/form + i18n ×10 + tipi rigenerati + test Vitest
 - [ ] **TAG15.5** (docs): README (endpoint + curl), AGENTS.md (API map + architecture), MILESTONES/PROGRESS, springdoc
