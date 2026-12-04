@@ -2,6 +2,8 @@ package com.emanuelepaiano.amelielib.model;
 
 import jakarta.persistence.*;
 import java.time.LocalDate;
+import java.util.HashSet;
+import java.util.Set;
 
 @Entity
 public class Book {
@@ -30,6 +32,14 @@ public class Book {
 
     // AM7: posizione del libro (scaffale/corridio); nullable — nessun record di default
     private Long locationId;
+
+    // AM15: tag (etichette) applicabili al libro — molti-a-molti, join table `book_tag`
+    // (lato proprietario: `book_id`/`tag_id`). Nessun record di default.
+    @ManyToMany
+    @JoinTable(name = "book_tag",
+            joinColumns = @JoinColumn(name = "book_id"),
+            inverseJoinColumns = @JoinColumn(name = "tag_id"))
+    private Set<Tag> tags = new HashSet<>();
 
     public Book() {
         this.copies = 1;
@@ -84,4 +94,7 @@ public class Book {
 
     public Long getLocationId() { return locationId; }
     public void setLocationId(Long locationId) { this.locationId = locationId; }
+
+    public Set<Tag> getTags() { return tags; }
+    public void setTags(Set<Tag> tags) { this.tags = tags; }
 }

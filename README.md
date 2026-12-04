@@ -135,6 +135,19 @@ CRUD of book locations (shelves/corridors); available to both roles.
 | PUT | `/api/locations/{id}` | 404 if missing; `corridor: null` removes the corridor |
 | DELETE | `/api/locations/{id}` | 204; 404 if missing; **400 if there are books positioned there** |
 
+### Tags (AM15)
+
+CRUD of book tags (labels); available to both roles. The `name` is normalized to
+lowercase and unique (case-insensitive). `bookCount` = number of books that have the tag.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/api/tags` | filters: `q` (substring case-insensitive on name); paginated; each tag enriched with `bookCount` |
+| GET | `/api/tags/{id}` | 404 if missing |
+| POST | `/api/tags` | 201; `name` required (max 50 chars); **400** if a tag with the same name (case-insensitive) already exists |
+| PUT | `/api/tags/{id}` | 404 if missing; **400** if the new name is already used by another tag (case-insensitive) |
+| DELETE | `/api/tags/{id}` | 204; removes the tag and its associations (join rows) from the books that use it; 404 if missing |
+
 ### Operations
 
 | Method | Path | Notes |
@@ -439,6 +452,11 @@ curl -X POST localhost:8080/api/locations -H 'Content-Type: application/json' \
 curl 'localhost:8080/api/books?locationId=1'
 curl -X POST localhost:8080/api/books -H 'Content-Type: application/json' \
   -d '{"title":"Dune","author":"Frank Herbert","locationId":1}'
+
+# Create a tag and list tags (AM15)
+curl -X POST localhost:8080/api/tags -H 'Content-Type: application/json' \
+  -d '{"name":"Fantasy"}'
+curl 'localhost:8080/api/tags?q=fant'
 
 # Create a book with 3 copies (FE7)
 curl -X POST localhost:8080/api/books -H 'Content-Type: application/json' \
