@@ -1219,14 +1219,14 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 - [x] **TAG15.1** (backend, S109): entità `Tag` + join table `book_tag` + `TagService`/`TagRepository` + CRUD API `/api/tags` (arricchita con `bookCount`) + test (unit `TagServiceTest` 8 + API `TagsApiIntegrationTest` 8 + slice `TagRepositoryTest` 3) — `mvn verify` 556 test verdi, JaCoCo OK
 - [x] **TAG15.2** (backend, S110): `tags` in `BookRequest` (lista di nomi, opzionale, **400** se un nome non esiste) + `BookResponse.tags` (nomi ordinati); filtro `GET /api/books?tag=` (nome esatto case-insensitive, subquery correlata) + la ricerca `title` cerca anche nei nomi dei tag; 9 test nuovi (5 unit `BookServiceTest` + 4 API `LibraryApiIntegrationTest`) — `mvn verify` 565 test verdi, JaCoCo OK
 - [x] **TAG15.3** (backend, S111): integrazione tag in backup/CSV/reset — `BackupExportResponse.BookDto.tags` + `BackupImportRequest.BookImport.tags` (upsert per nome), `CsvService` colonna `tags` (unita con `;`, import richiede tag esistenti), `ResetService` cancella i tag (join rows → `Tag`) prima dei books + `ResetResponse.tags`; fix NPE Hibernate 6.4 nella ricerca `title` (subquery correlata senza `FROM`); test round-trip (CSV 3 + Backup 3 + Reset 1) — `mvn verify` 575 test verdi, JaCoCo OK
-- [ ] **TAG15.4** (frontend): colonna/filtro/form + i18n ×10 + tipi rigenerati + test Vitest
-- [ ] **TAG15.5** (docs): README (endpoint + curl), AGENTS.md (API map + architecture), MILESTONES/PROGRESS, springdoc
+- [x] **TAG15.4** (frontend, S112): colonna Tags (badge) + filtro `?tag=` (combobox) + `TagChips` create/assign nel form libro + i18n ×10 (11 chiavi → 524/dizionario) + tipi rigenerati da `/v3/api-docs` + 4 test Vitest — frontend **212 test** verdi, `tsc && vite build` verde
+- [x] **TAG15.5** (docs, S112): README (endpoint + curl già allineati), AGENTS.md (API map + architecture + conteggi test), MILESTONES/PROGRESS aggiornati, springdoc (spec generata, single source of truth)
 
 **Acceptance criteria**
-- [ ] Un libro può avere più tag; i tag sono riusabili tra libri (tabella dedicata + join table)
-- [ ] `GET /api/books?tag=...` filtra per tag; il form libro crea/assegna tag
-- [ ] Backup/CSV/reset gestiscono i tag (round-trip atomico)
-- [ ] `mvn verify` (JaCoCo ≥ 80% services) + `npm test` + `tsc && vite build` verdi; spec OpenAPI aggiornata nella stessa sessione
+- [x] Un libro può avere più tag; i tag sono riusabili tra libri (tabella dedicata + join table)
+- [x] `GET /api/books?tag=...` filtra per tag; il form libro crea/assegna tag
+- [x] Backup/CSV/reset gestiscono i tag (round-trip atomico)
+- [x] `mvn verify` (JaCoCo ≥ 80% services) + `npm test` + `tsc && vite build` verdi; spec OpenAPI aggiornata nella stessa sessione
 
 **Dependencies**: AM6/AM7 (pattern), AM5/AM10/AM11 (integrazioni). **Estimate**: 3-4 sessions (1 per TAG15.1–TAG15.3, 1 per TAG15.4–TAG15.5).
 
@@ -1323,7 +1323,7 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 
 **v2.5 phase "Mobile & Assistant attachments" (planned in S101): COMPLETED (S106)** — UX5 mobile assistant **CLOSED (S102, branch `features/implementazione_ux5`)** (history toggle icon next to "Nuova conversazione" + button restyled), UX6 mobile bottom bar with the "Altro" tab for the user-zone items **CLOSED (S103, branch `features/implementazione_ux6`)** (bottom bar = 6 main items + "Altro" tab opening a bottom sheet with the role-filtered user-zone items, i18n `nav.more` ×10), AG8 assistant attachments **CLOSED (S104–S105, branch `features/implementazione_ag8` merged into `develop` in S106)** (TAG8.1 storage+API, TAG8.2 LLM vision/extraction, TAG8.3 frontend upload UI) → **release `v2.5.0` (S107: pom `2.5.0`, Dockerfile/compose aligned, docs aligned, tag `v2.5.0` on `develop`)**. ~5 sessions.
 
-**AM15 (outside the phase, requested in S108): PLANNED (S108)** — book tags: dedicated `Tag` entity (`name` max 50, lowercased, unique) + `book_tag` join table (many-to-many), `/api/tags` CRUD (both roles, AM7 pattern), `tags` in Books request/response + `GET /api/books?tag=` filter, backup/CSV/reset integration, frontend (Tags column/filter/chips form + i18n ×10); branch `features/implementazione_am15`. ~3-4 sessions.
+**AM15 (outside the phase, requested in S108): COMPLETED (S108–S112, branch `features/implementazione_am15`)** — book tags: dedicated `Tag` entity (`name` max 50, lowercased, unique) + `book_tag` join table (many-to-many), `/api/tags` CRUD (both roles, AM7 pattern), `tags` in Books request/response + `GET /api/books?tag=` filter, backup/CSV/reset integration, frontend (Tags column/filter/chips form + i18n ×10); backend **575 tests** green (`mvn verify`, JaCoCo OK), frontend **212 tests** green (Vitest), `tsc && vite build` green; branch `features/implementazione_am15` (merge into `develop` pending). ~4 sessions.
 
 ### Operating rules
 - One session = a maximum of 2 tasks; never skip a milestone (the dependencies are real: the M3 tests presuppose the M1 enums).

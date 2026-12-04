@@ -16,7 +16,7 @@
 | Database | H2 (default), SQLite, PostgreSQL, MySQL | AM3: engine from `data/amelilib-settings.json` (written via `PUT /api/admin/settings`, read at startup), Spring profile (`h2`/`sqlite`/`postgres`/`mysql`) or env; priority env > file > profile. File-based H2 `jdbc:h2:file:./data/librarydb` (Docker volume `library-data`); in-memory in tests. Hibernate dialect auto-detected, except SQLite (`hibernate-community-dialects`) |
 | API documentation | springdoc-openapi 2.5.0 | Swagger UI at `/swagger-ui.html`, spec at `/v3/api-docs` (single source of truth) |
 | PDF text extraction | PDFBox 3.0.5 | AG8 (TAG8.2): server-side text extraction of PDF attachments for the assistant |
-| Test | spring-boot-starter-test + JaCoCo | 537 backend tests (208 frontend); gate ≥ 80% line coverage on services |
+| Test | spring-boot-starter-test + JaCoCo | 575 backend tests (212 frontend); gate ≥ 80% line coverage on services |
 | Build/Deploy | Maven, Docker | jar via spring-boot-maven-plugin; `Dockerfile` multi-stage + `docker-compose.yml` (single service, healthcheck) |
 | Frontend | Vite 6 + React 18 + TS | SPA in `frontend/`; Tailwind CSS + shadcn/ui; TanStack Query; typed client from `/v3/api-docs`; in-house 10-language i18n IT/EN/FR/ES/DE/ZH/JA/AR/RU/FA (`src/i18n/`, no additional dependency, FE10/FE11/FE12); Vitest + Testing Library; in production packaged in the jar (`classpath:/static`) |
 
@@ -27,15 +27,15 @@ Known absences (future options, non-blocking): CI (T5.5), PostgreSQL/Flyway, tes
 ```
 src/main/java/com/emanuelepaiano/amelilib/
 ├── LibraryApplication.java       # entry point
-├── model/                        # Book, Member, Loan, User (FE9, active field AM2), Location (AM7), AssistantConversation (AG6: persistent chat history, messages as JSON TEXT via ChatMessageListConverter), AssistantAttachment (AG8: assistant attachment metadata; the file itself lives on disk under data/attachments/<conversationId>/) + enums BookStatus/LoanStatus/Role (AM2)
-├── repository/                  # 5 JpaRepository interfaces (+ JpaSpecificationExecutor for filters)
-├── service/                    # Book/Member/Loan/User (AM2), Location (AM7) + AuthService (FE9), PasswordHasher, SortSpec, DbSettingsService (AM3), AdvancedSettingsService + LoanPeriodProvider/CsvConfigProvider/AgentEnabledProvider (AM4/AG2), BackupService (AM5: atomic export/import), CsvService (AM10: atomic CSV export/import), AssistantAttachmentService (AG8: upload/list/delete of assistant attachments on disk + cascade on conversation delete; TAG8.2: `resolveForChat`/`extractText` (TXT/CSV/MD UTF-8, PDF via PDFBox, 20k cap)/`imageDataUrl`) (@Transactional on writers)
+├── model/                        # Book, Member, Loan, User (FE9, active field AM2), Location (AM7), Tag (AM15: name max 50, lowercase-normalized, unique; `Book.tags` @ManyToMany join table `book_tag`), AssistantConversation (AG6: persistent chat history, messages as JSON TEXT via ChatMessageListConverter), AssistantAttachment (AG8: assistant attachment metadata; the file itself lives on disk under data/attachments/<conversationId>/) + enums BookStatus/LoanStatus/Role (AM2)
+├── repository/                  # 8 JpaRepository interfaces (+ JpaSpecificationExecutor for filters)
+├── service/                    # Book/Member/Loan/User (AM2), Location (AM7), Tag (AM15: CRUD + bookCount, normalization, rename/delete guards) + AuthService (FE9), PasswordHasher, SortSpec, DbSettingsService (AM3), AdvancedSettingsService + LoanPeriodProvider/CsvConfigProvider/AgentEnabledProvider (AM4/AG2), BackupService (AM5: atomic export/import), CsvService (AM10: atomic CSV export/import), AssistantAttachmentService (AG8: upload/list/delete of assistant attachments on disk + cascade on conversation delete; TAG8.2: `resolveForChat`/`extractText` (TXT/CSV/MD UTF-8, PDF via PDFBox, 20k cap)/`imageDataUrl`) (@Transactional on writers)
 ├── config/                     # DataSeeder (admin seed, FE9), AuthFilter (protects /api/**, FE9; guards /api/admin/** + user in request, AM2), DbSettingsEnvironmentPostProcessor (AM3: reads data/amelilib-settings.json at startup, registered in META-INF/spring.factories), McpAccessFilter + McpServerConfig (AG1: MCP server on POST /mcp, 404 when disabled / 401 without token; AG2: enablement state from AdvancedSettingsService — priority env AMELIB_AGENT_ENABLED > file > property)
 ├── mcp/                        # AG1: McpToolSupport (DTO → CallToolResult, error mapping) + LibraryMcpTools (20 business tools: books/members/loans/locations)
 ├── agent/                      # AG3: LlmProvider + OpenAiCompatibleProvider (OpenAI-compatible, Spring RestClient, 10 s connect / 60 s read), LlmConfig/ChatMessage/LlmResponse/ToolSpec, LibraryToolRegistry (reuses the AG1 tool definitions/handlers + `send_email` tool, AG5, ADMIN only, via the NS1 MailService), AssistantService (chat loop with tool execution, max 5 iterations, DB-persisted history via AssistantConversationRepository — LLM window = last 40 messages, AG6; the caller's AuthenticatedUser is passed through for the role guard, AG5; AG8 TAG8.2: per-turn attachments — images as base64 data-URL `image_url` parts, documents as extracted text (PDFBox, 20k cap), persisted history stays plain text)
 ├── dto/                        # request/response records (controllers do not expose JPA entities)
 ├── exception/                  # ResourceNotFoundException, BusinessException, UnauthorizedException (FE9), ForbiddenException (AM2), GlobalExceptionHandler
-└── controller/                 # 13 @RestController classes (@Operation/@Tag annotations for springdoc; + BrandController AM13, + AssistantController AG3)
+└── controller/                 # 16 @RestController classes (@Operation/@Tag annotations for springdoc; + BrandController AM13, + AssistantController AG3, + TagController AM15)
 frontend/                      # SPA (Vite + React + TS, Tailwind, TanStack Query) — FE1–FE12 + AV1/LE1/AM4 (login, route guards, 10-language i18n: `src/i18n/` + selector in topbar; Backup tab AM5 in Settings)
 src/main/resources/
 └── application.properties
@@ -49,9 +49,9 @@ Flow: Controller → Service → Repository → H2. Entities: `Book`, `Member`, 
 
 | Method | Endpoint | Notes |
 |---|---|---|
-| GET | `/api/books?title=&language=&genre=&status=&locationId=&page=&size=` | paginated list with filters (title/language/genre: case-insensitive substring, AM6 — `title` also searches the book's `description`; locationId: exact location ID, AM7); enriched with `locationId`/`locationName` (AM7) |
+| GET | `/api/books?title=&language=&genre=&status=&locationId=&tag=&page=&size=` | paginated list with filters (title/language/genre: case-insensitive substring, AM6 — `title` also searches the book's `description` and tag names, AM15; locationId: exact location ID, AM7; tag: exact tag name, case-insensitive, AM15); enriched with `locationId`/`locationName` (AM7) and `tags` (sorted tag names, AM15) |
 | GET | `/api/books/{id}` | |
-| POST | `/api/books` | Bean validation; `description` optional (AM6); `locationId` optional, **400** if the location does not exist (AM7) |
+| POST | `/api/books` | Bean validation; `description` optional (AM6); `locationId` optional, **400** if the location does not exist (AM7); `tags` optional (list of existing tag names, **400** if a name doesn't exist, AM15) |
 | PUT | `/api/books/{id}` | |
 | DELETE | `/api/books/{id}` | 400 if it has associated loans (including returned ones, fix S58) |
 | GET | `/api/members?firstName=&lastName=&active=&page=&size=` | paginated list with filters |
@@ -70,6 +70,11 @@ Flow: Controller → Service → Repository → H2. Entities: `Book`, `Member`, 
 | POST | `/api/locations` | AM7: 201; `name` required, `corridor` optional |
 | PUT | `/api/locations/{id}` | AM7: 404 if absent; `corridor: null` removes the corridor |
 | DELETE | `/api/locations/{id}` | AM7: 204; **400** if there are books placed there; 404 if absent |
+| GET | `/api/tags?q=&page=&size=` | AM15 (both roles): paginated list, `q` filter (case-insensitive substring on name); each tag enriched with `bookCount` (number of books that have the tag) |
+| GET | `/api/tags/{id}` | AM15: 404 if absent |
+| POST | `/api/tags` | AM15: 201; `name` required (max 50 chars, normalized to lowercase); **400** if a tag with the same name (case-insensitive) already exists |
+| PUT | `/api/tags/{id}` | AM15: renames the tag; 404 if absent; **400** if the new name is already used by another tag (case-insensitive) |
+| DELETE | `/api/tags/{id}` | AM15: 204; removes the tag and its associations (join rows) from the books that use it; 404 if absent |
 | POST | `/api/auth/login` | FE9: `username`/`password` → 200 with token (TTL 12h); **401** wrong credentials or deactivated user; 400 invalid body |
 | POST | `/api/auth/logout` | FE9: invalidates the token in the `Authorization` header → 204 |
 | POST | `/api/auth/password` | AM2: caller's password change (`oldPassword`/`newPassword`); **401** wrong old password; invalidates the user's other tokens (the current one stays valid) |
@@ -118,7 +123,7 @@ Flow: Controller → Service → Repository → H2. Entities: `Book`, `Member`, 
 
 ```bash
 mvn spring-boot:run        # local startup, http://localhost:8080
-mvn test                   # 537 tests; `mvn verify` adds the JaCoCo gate (≥ 80% on services)
+mvn test                   # 575 tests; `mvn verify` adds the JaCoCo gate (≥ 80% on services)
 mvn -DskipTests package    # runnable jar target/amelilib-2.5.0.jar
 docker compose up --build  # full API in a container, health at /actuator/health
 ```
