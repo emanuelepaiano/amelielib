@@ -1232,6 +1232,96 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 
 ---
 
+## v2.6 phase "Ops & Automation" (planned in S115, 2026-12-05)
+
+**Goal**: harden the project for continuous operation — automated CI, integration tests against real databases, versioned schema migrations, and automatic overdue-loan email reminders.
+
+### OPS1 — CI pipeline (GitHub Actions, T5.5 follow-up)
+
+**Goal**: every push/PR to `develop` is verified automatically (backend + frontend + Docker build).
+
+**Design decisions (proposed in S115, to be confirmed in TAG1.1)**:
+- Workflow `.github/workflows/ci.yml`, triggered on `push` + `pull_request` to `develop`.
+- Job **backend**: JDK 17, `mvn verify` (575 tests + JaCoCo gate ≥ 80% on services), upload `target/` on failure.
+- Job **frontend**: Node 20, `npm ci`, `npm test` (Vitest), `tsc && vite build`.
+- Job **docker** (optional): `docker build` of the image (no push).
+- No secrets required (public workflow, no registry).
+
+- [ ] **TAG1.1**: workflow + verification on a real push (green run)
+- [ ] **TAG1.2**: docs — README (CI section), AGENTS.md (§5 dev commands), MILESTONES/PROGRESS
+
+**Acceptance criteria**
+- [ ] Push to `develop` → workflow green (backend + frontend jobs)
+- [ ] A failing test makes the workflow red (visible failure)
+- [ ] Docs updated in the same session
+
+**Dependencies**: none. **Estimate**: 1 session.
+
+### OPS2 — Docker tests (testcontainers)
+
+**Goal**: run the API integration suite against real PostgreSQL and MySQL databases (not only H2/SQLite), catching engine-specific issues (dialect, DDL, types).
+
+**Design decisions (proposed in S115, to be confirmed in TAG2.1)**:
+- Test-scope dependencies: `org.testcontainers:testcontainers` + `org.testcontainers:postgresql` + `org.testcontainers:mysql`.
+- New test profile (e.g. `testcontainers`) with `@Testcontainers` + static `@Container` (PostgreSQL 16, MySQL 8); a subset of the API integration tests runs against each engine (smoke: books/members/loans CRUD + backup/CSV round-trip).
+- Tests skipped when Docker is unavailable (`assume`/`@EnabledIf`) so local `mvn verify` stays green without Docker.
+- Integration into CI (OPS1): dedicated job with the Docker service available.
+
+- [ ] **TAG2.1**: testcontainers setup + PostgreSQL/MySQL integration tests
+- [ ] **TAG2.2**: CI job (OPS1) + docs (README/AGENTS)
+
+**Acceptance criteria**
+- [ ] Integration suite green against PostgreSQL 16 and MySQL 8 containers
+- [ ] Local `mvn verify` green without Docker (tests skipped)
+- [ ] CI job green
+
+**Dependencies**: OPS1 (CI job). **Estimate**: 1-2 sessions.
+
+### OPS3 — Flyway migrations
+
+**Goal**: manage the schema with versioned migrations instead of `ddl-auto=update` (portable across H2/SQLite/PostgreSQL/MySQL).
+
+**Design decisions (proposed in S115, to be confirmed in TAG3.1 — explicit documented decision required per AGENTS.md §8)**:
+- Scope: all 4 engines (H2/SQLite/PostgreSQL/MySQL), engine-specific migration variants where needed (Flyway locations `mysql/`, `postgresql/` + default).
+- Baseline: `V1__baseline.sql` = current schema (generated from the entities), then `ddl-auto=validate` (no more auto DDL).
+- Versioning: `V<n>__<description>.sql` per schema change; new entities/fields only via migration.
+- Tests: fresh DB created by migrations (all engines), existing DB baseline (no data loss).
+
+- [ ] **TAG3.1**: documented decision (scope, baseline, versioning policy) in MILESTONES.md/AGENTS.md
+- [ ] **TAG3.2**: Flyway dependency + baseline migrations + `ddl-auto=validate` + tests
+- [ ] **TAG3.3**: docs (README/AGENTS) + verification on the 4 engines
+
+**Acceptance criteria**
+- [ ] Fresh database created by migrations only (no `ddl-auto=update`)
+- [ ] Existing database migrates without data loss (baseline)
+- [ ] `mvn verify` green; verified on H2/SQLite/PostgreSQL/MySQL
+
+**Dependencies**: OPS2 (testcontainers for multi-engine verification). **Estimate**: 2-3 sessions.
+
+### OPS4 — Scheduled overdue-loan email reminders (NS2 follow-up)
+
+**Goal**: automatic email reminders to members with overdue loans, reusing the NS2 `overdue` template and `NotificationService`.
+
+**Design decisions (proposed in S115, to be confirmed in TAG4.1)**:
+- `@Scheduled` job (fixed-rate check, e.g. hourly) with runtime configuration in advanced settings: `overdueRemindersEnabled` (default `false`) + `overdueRemindersEveryDays` (default 7) — ADMIN, no restart (NS1/AM4 pattern).
+- Idempotency: JPA entity `OverdueReminderLog` (`memberId`, `sentAt`) — a member is reminded only if no reminder was sent within the interval (no daily spam).
+- Reuses `NotificationService.send` with template `overdue` and recipients `OVERDUE`; mail failures (503/502) do not break the batch (NS2 pattern); no SMTP configured → the job skips silently (log only).
+- Tests: unit (`OverdueReminderServiceTest`) + integration (GreenMail fake SMTP + controllable clock).
+
+- [ ] **TAG4.1**: advanced settings + `OverdueReminderLog` + scheduled service + tests
+- [ ] **TAG4.2**: docs (README/AGENTS, API map for the advanced settings) + MILESTONES/PROGRESS
+
+**Acceptance criteria**
+- [ ] The job sends the `overdue` template to members with overdue loans, at most once per interval per member
+- [ ] Configurable/disablable at runtime (no restart); no SMTP configured → no error
+- [ ] `mvn verify` green (JaCoCo gate OK)
+
+**Dependencies**: NS1/NS2 (MailService + NotificationService). **Estimate**: 1-2 sessions.
+
+**Total: ~5-8 sessions (OPS1: 1, OPS2: 1-2, OPS3: 2-3, OPS4: 1-2).**
+
+---
+
 ## Operational plan
 
 | Milestone | Defects resolved | Estimate | Gate (DoD) |
@@ -1292,6 +1382,10 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 | UX6 Mobile bottom bar ("Altro") | — | 1 session | user-zone nav items behind an "Altro" tab in `MobileNav` |
 | AG8 Assistant attachments | — | 3 sessions | upload/analyze images+documents per conversation, cascade delete with the conversation |
 | AM15 Book tags | — | 3-4 sessions | `Tag` entity + join table `book_tag` (many-to-many) + `/api/tags` CRUD + `tags` in Books request/response + `GET /api/books?tag=` filter |
+| OPS1 CI pipeline (GitHub Actions) | — | 1 session | workflow green on push/PR (backend `mvn verify` + frontend `npm test`/build + Docker build) |
+| OPS2 Docker tests (testcontainers) | — | 1-2 sessions | integration suite green against PostgreSQL 16 + MySQL 8 containers; skipped locally without Docker |
+| OPS3 Flyway migrations | — | 2-3 sessions | documented decision + `V1__baseline.sql` + `ddl-auto=validate`, fresh DB by migrations, baseline on existing DB, 4 engines |
+| OPS4 Scheduled overdue reminders | — | 1-2 sessions | `@Scheduled` job reusing NS2 `overdue` template, per-member cooldown (`OverdueReminderLog`), runtime-configurable |
 
 **Total: 6-9 sessions (M0–M5, closed) + 5 sessions for the Frontend phase (S13–S17, completed) + ~8-9 sessions for the v1.1 phase (FE6–FE10, planned in S18) → closure with the `v1.1.0` tag.**
 
@@ -1324,6 +1418,8 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 **v2.5 phase "Mobile & Assistant attachments" (planned in S101): COMPLETED (S106)** — UX5 mobile assistant **CLOSED (S102, branch `features/implementazione_ux5`)** (history toggle icon next to "Nuova conversazione" + button restyled), UX6 mobile bottom bar with the "Altro" tab for the user-zone items **CLOSED (S103, branch `features/implementazione_ux6`)** (bottom bar = 6 main items + "Altro" tab opening a bottom sheet with the role-filtered user-zone items, i18n `nav.more` ×10), AG8 assistant attachments **CLOSED (S104–S105, branch `features/implementazione_ag8` merged into `develop` in S106)** (TAG8.1 storage+API, TAG8.2 LLM vision/extraction, TAG8.3 frontend upload UI) → **release `v2.5.0` (S107: pom `2.5.0`, Dockerfile/compose aligned, docs aligned, tag `v2.5.0` on `develop`)**. ~5 sessions.
 
 **AM15 (outside the phase, requested in S108): COMPLETED (S108–S112, branch `features/implementazione_am15`)** — book tags: dedicated `Tag` entity (`name` max 50, lowercased, unique) + `book_tag` join table (many-to-many), `/api/tags` CRUD (both roles, AM7 pattern), `tags` in Books request/response + `GET /api/books?tag=` filter, backup/CSV/reset integration, frontend (Tags column/filter/chips form + i18n ×10); backend **575 tests** green (`mvn verify`, JaCoCo OK), frontend **212 tests** green (Vitest), `tsc && vite build` green; branch `features/implementazione_am15` (merged into `develop` in S113). ~4 sessions.
+
+**v2.6 phase "Ops & Automation" (planned in S115, 2026-12-05): PLANNED** — OPS1 CI pipeline (GitHub Actions, T5.5 follow-up), OPS2 Docker tests (testcontainers, PostgreSQL 16 + MySQL 8), OPS3 Flyway migrations (explicit documented decision required per AGENTS.md §8), OPS4 scheduled overdue-loan email reminders (NS2 follow-up, per-member cooldown). ~5-8 sessions.
 
 ### Operating rules
 - One session = a maximum of 2 tasks; never skip a milestone (the dependencies are real: the M3 tests presuppose the M1 enums).
