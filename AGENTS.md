@@ -20,7 +20,7 @@
 | Build/Deploy | Maven, Docker | jar via spring-boot-maven-plugin; `Dockerfile` multi-stage + `docker-compose.yml` (single service, healthcheck) |
 | Frontend | Vite 6 + React 18 + TS | SPA in `frontend/`; Tailwind CSS + shadcn/ui; TanStack Query; typed client from `/v3/api-docs`; in-house 10-language i18n IT/EN/FR/ES/DE/ZH/JA/AR/RU/FA (`src/i18n/`, no additional dependency, FE10/FE11/FE12); Vitest + Testing Library; in production packaged in the jar (`classpath:/static`) |
 
-Known absences (future options, non-blocking): CI (T5.5), PostgreSQL/Flyway, tests in Docker.
+Known absences (future options, non-blocking): PostgreSQL/Flyway, tests in Docker. (CI (T5.5) implemented in OPS1, v2.6 phase: `.github/workflows/ci.yml`.)
 
 ## 3. Architecture
 
@@ -127,6 +127,8 @@ mvn test                   # 575 tests; `mvn verify` adds the JaCoCo gate (≥ 8
 mvn -DskipTests package    # runnable jar target/amelilib-2.5.0.jar
 docker compose up --build  # full API in a container, health at /actuator/health
 ```
+
+**CI (OPS1, v2.6)**: `.github/workflows/ci.yml` runs on every push/PR to `develop` — job **backend** (JDK 17, `mvn -B verify` + JaCoCo gate, `target/` artifact on failure), job **frontend** (Node 20, `npm ci` + `npm test` + `npm run build`), job **docker** (image build, no push). A green run is the gate for merging a milestone branch into `develop`.
 
 ## 6. Code status — critical note
 

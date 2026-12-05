@@ -1247,8 +1247,8 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 - Job **docker** (optional): `docker build` of the image (no push).
 - No secrets required (public workflow, no registry).
 
-- [ ] **TAG1.1**: workflow + verification on a real push (green run)
-- [ ] **TAG1.2**: docs — README (CI section), AGENTS.md (§5 dev commands), MILESTONES/PROGRESS
+- [ ] **TAG1.1**: workflow + verification on a real push (green run) — workflow `.github/workflows/ci.yml` written in S116 (backend/frontend/docker jobs, per the design decisions above); verification on a real push **pending** (no GitHub remote configured yet — see PROGRESS.md S116)
+- [x] **TAG1.2**: docs — README (CI section), AGENTS.md (§5 dev commands), MILESTONES/PROGRESS (S116)
 
 **Acceptance criteria**
 - [ ] Push to `develop` → workflow green (backend + frontend jobs)

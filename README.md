@@ -611,6 +611,16 @@ docker compose up --build -d
 - **Swagger UI** reachable from the container at <http://localhost:8080/swagger-ui.html> (and, since UX2, also from Settings → Advanced, which opens it in a new tab — S69).
 - **Documentation**: the project documentation is packaged in the image (`frontend/public/docs` → `dist/docs` → jar) and served by the container at <http://localhost:8080/docs/index.html>; it is the content of the **Help** item in the app.
 
+## CI (GitHub Actions)
+
+Every push and pull request to `develop` runs the CI pipeline (`.github/workflows/ci.yml`, OPS1 — v2.6 phase) with three independent jobs:
+
+- **backend** — JDK 17 (Temurin), `mvn -B verify`: full test suite (575 tests) + JaCoCo gate (≥ 80% line coverage on services); on failure the `target/` directory is uploaded as an artifact.
+- **frontend** — Node 20, `npm ci`, `npm test` (Vitest, 212 tests) and `npm run build` (`tsc --noEmit && vite build`).
+- **docker** — builds the production image (`docker build -t amelilib:ci .`) to verify the multi-stage `Dockerfile`; no image is pushed.
+
+No secrets are required. A green run is the gate for merging a milestone branch into `develop`.
+
 ## Development conventions (excerpt from AGENTS.md)
 
 - Constructor injection (never `@Autowired` on fields); states as enums, never magic strings.
