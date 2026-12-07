@@ -1,0 +1,37 @@
+# OPS2 (v2.6): engine smoke tests — the API integration suite runs against
+# real PostgreSQL 16 and MySQL 8 containers (testcontainers).
+# Docker is available on the ubuntu-latest runner, so the tests execute here
+# (they are skipped automatically on machines without Docker).
+name: Engine tests (testcontainers)
+
+on:
+  push:
+    branches: [develop]
+  pull_request:
+    branches: [develop]
+
+jobs:
+  engine-smoke:
+    name: PostgreSQL 16 + MySQL 8 smoke
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      - name: Run engine smoke tests
+        run: mvn -B test -Dtest='PostgresSmokeIntegrationTest,MysqlSmokeIntegrationTest' -Dsurefire.failIfNoSpecifiedTests=false
+
+      - name: Upload build output on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: engine-tests-target
+          path: target/
+          if-no-files-found: ignore
