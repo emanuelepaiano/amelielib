@@ -133,6 +133,35 @@
                 </exclusion>
             </exclusions>
         </dependency>
+        <!-- OPS2 (TAG2.1): testcontainers — engine smoke suite against real
+             PostgreSQL 16 / MySQL 8 containers (skipped when Docker is
+             unavailable, see DockerAvailableCondition). Pinned to 1.21.4
+             (newer than the Boot BOM's 1.19.7) so the Docker client
+             negotiates an API version accepted by modern Docker engines. -->
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers</artifactId>
+            <version>1.21.4</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <version>1.21.4</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>postgresql</artifactId>
+            <version>1.21.4</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>mysql</artifactId>
+            <version>1.21.4</version>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>
