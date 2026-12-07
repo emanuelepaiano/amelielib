@@ -20,7 +20,7 @@
 | Build/Deploy | Maven, Docker | jar via spring-boot-maven-plugin; `Dockerfile` multi-stage + `docker-compose.yml` (single service, healthcheck) |
 | Frontend | Vite 6 + React 18 + TS | SPA in `frontend/`; Tailwind CSS + shadcn/ui; TanStack Query; typed client from `/v3/api-docs`; in-house 10-language i18n IT/EN/FR/ES/DE/ZH/JA/AR/RU/FA (`src/i18n/`, no additional dependency, FE10/FE11/FE12); Vitest + Testing Library; in production packaged in the jar (`classpath:/static`) |
 
-Known absences (future options, non-blocking): CI (T5.5), PostgreSQL/Flyway, tests in Docker.
+Known absences (future options, non-blocking): CI (T5.5), PostgreSQL/Flyway.
 
 ## 3. Architecture
 
@@ -126,6 +126,7 @@ mvn spring-boot:run        # local startup, http://localhost:8080
 mvn test                   # 575 tests; `mvn verify` adds the JaCoCo gate (≥ 80% on services)
 mvn -DskipTests package    # runnable jar target/amelilib-2.5.0.jar
 docker compose up --build  # full API in a container, health at /actuator/health
+mvn test -Dtest='PostgresSmokeIntegrationTest,MysqlSmokeIntegrationTest'   # OPS2: engine smoke suite (PostgreSQL 16 / MySQL 8 via testcontainers; skipped when Docker is unavailable)
 ```
 
 ## 6. Code status — critical note

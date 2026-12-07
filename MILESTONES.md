@@ -1267,12 +1267,12 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 - Tests skipped when Docker is unavailable (`assume`/`@EnabledIf`) so local `mvn verify` stays green without Docker.
 - Integration into CI (OPS1): dedicated job with the Docker service available.
 
-- [ ] **TAG2.1**: testcontainers setup + PostgreSQL/MySQL integration tests
-- [ ] **TAG2.2**: CI job (OPS1) + docs (README/AGENTS)
+- [x] **TAG2.1**: testcontainers setup + PostgreSQL/MySQL integration tests
+- [x] **TAG2.2**: CI job (OPS1) + docs (README/AGENTS)
 
 **Acceptance criteria**
-- [ ] Integration suite green against PostgreSQL 16 and MySQL 8 containers
-- [ ] Local `mvn verify` green without Docker (tests skipped)
+- [x] Integration suite green against PostgreSQL 16 and MySQL 8 containers
+- [x] Local `mvn verify` green without Docker (tests skipped)
 - [ ] CI job green
 
 **Dependencies**: OPS1 (CI job). **Estimate**: 1-2 sessions.
