@@ -31,8 +31,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  *
  * <p>No Spring annotations here on purpose: the JUnit extensions of the
  * concrete classes ({@code @SpringBootTest}, {@code @AutoConfigureMockMvc},
- * {@code @Testcontainers}) are registered from the subclass, and the
- * {@code @Container} lifecycle runs before the Spring context is created.
+ * {@code @Testcontainers}) are registered from the subclass. The container
+ * is started lazily inside the subclass's {@code @DynamicPropertySource}
+ * URL supplier, because Spring's {@code beforeAll} runs before
+ * Testcontainers' {@code beforeAll}, so the container is not guaranteed to
+ * be up before the Spring context is created.
  */
 abstract class AbstractEngineSmokeTest {
 
