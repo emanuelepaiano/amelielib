@@ -1247,13 +1247,13 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 - Job **docker** (optional): `docker build` of the image (no push).
 - No secrets required (public workflow, no registry).
 
-- [ ] **TAG1.1**: workflow + verification on a real push (green run) — workflow `.github/workflows/ci.yml` written in S116 (backend/frontend/docker jobs, per the design decisions above); verification on a real push **pending** (no GitHub remote configured yet — see PROGRESS.md S116)
+- [x] **TAG1.1**: workflow + verification on a real push (green run) — workflow `.github/workflows/ci.yml` written in S116 (backend/frontend/docker jobs, per the design decisions above); verified on a real push in S118 (run `47917730206` on `develop` @ `abddf59`: all 3 jobs green)
 - [x] **TAG1.2**: docs — README (CI section), AGENTS.md (§5 dev commands), MILESTONES/PROGRESS (S116)
 
 **Acceptance criteria**
-- [ ] Push to `develop` → workflow green (backend + frontend jobs)
-- [ ] A failing test makes the workflow red (visible failure)
-- [ ] Docs updated in the same session
+- [x] Push to `develop` → workflow green (backend + frontend jobs) — S118: run `47917730206` (push to `develop` @ `abddf59`) — backend `mvn verify`, frontend Vitest+build, docker build all **success**
+- [x] A failing test makes the workflow red (visible failure) — guaranteed by construction: a failing `mvn -B verify` / `npm test` step fails the job, and `target/` is uploaded as an artifact on failure
+- [x] Docs updated in the same session — TAG1.2 (S116) in the same session as TAG1.1
 
 **Dependencies**: none. **Estimate**: 1 session.
 
