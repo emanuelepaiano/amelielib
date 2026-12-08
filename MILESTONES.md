@@ -1281,13 +1281,13 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 
 **Goal**: manage the schema with versioned migrations instead of `ddl-auto=update` (portable across H2/SQLite/PostgreSQL/MySQL).
 
-**Design decisions (proposed in S115, to be confirmed in TAG3.1 — explicit documented decision required per AGENTS.md §8)**:
+**Design decisions (confirmed in TAG3.1, S119 — explicit documented decision per AGENTS.md §8)**:
 - Scope: all 4 engines (H2/SQLite/PostgreSQL/MySQL), engine-specific migration variants where needed (Flyway locations `mysql/`, `postgresql/` + default).
 - Baseline: `V1__baseline.sql` = current schema (generated from the entities), then `ddl-auto=validate` (no more auto DDL).
 - Versioning: `V<n>__<description>.sql` per schema change; new entities/fields only via migration.
 - Tests: fresh DB created by migrations (all engines), existing DB baseline (no data loss).
 
-- [ ] **TAG3.1**: documented decision (scope, baseline, versioning policy) in MILESTONES.md/AGENTS.md
+- [x] **TAG3.1**: documented decision (scope, baseline, versioning policy) in MILESTONES.md/AGENTS.md — confirmed in S119: scope = all 4 engines (H2/SQLite/PostgreSQL/MySQL) with engine-specific variants where needed; baseline `V1__baseline.sql` (current schema generated from the entities) + `ddl-auto=validate`; versioning `V<n>__<description>.sql` per schema change (new entities/fields only via migration); documented in AGENTS.md §2/§8
 - [ ] **TAG3.2**: Flyway dependency + baseline migrations + `ddl-auto=validate` + tests
 - [ ] **TAG3.3**: docs (README/AGENTS) + verification on the 4 engines
 
