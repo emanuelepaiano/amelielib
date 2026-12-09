@@ -6,7 +6,7 @@ Spring Boot REST API for managing a library: **books**, **members**, and **loans
 
 - **Backend**: **Java 17** · **Spring Boot 3.2.5** · **Spring Data JPA** · **H2** (file-based for deployment, in-memory for tests) · **springdoc-openapi 2.5.0** · **Maven**
 - **Frontend**: **Vite** · **React 18** · **TypeScript** · **Tailwind CSS** · **TanStack Query** · typed client generated from `/v3/api-docs` (openapi-typescript) · **Vitest** + Testing Library
-- **Version**: **v2.5.0** (API + frontend, phase v2.0 "Amelielib", phase v2.1, phase v2.2 "Agent-ready", phase v2.3 "Notifications & Streaming", phase v2.4 "Assistant v2" and phase v2.5 "Mobile & Assistant attachments" complete: AM1 rename, AM2 roles/authorization, AM3 multi-DB, AM4 settings panel, AM5 backup export/import, AV1 avatar, LE1 loan extension, AM6 description + genre filter, AM7 locations, AM8 location notification, AM9 dashboard shortcuts, AM10 CSV export/import, AM11 database reset, AM12 configurable CSV delimiter, AG1 MCP server, AG2 agent toggle, AG3 in-app AI assistant, AG4 CLI, NS1 SMTP settings + mail service, NS2 email templates + send/preview, NS3 notifications page, ST1 assistant streaming (backend SSE), ST2 assistant streaming (frontend typewriter), AG5 agent email tool, AG6 persistent chat history, AG7 markdown rendering in the assistant, UX5 mobile assistant, UX6 mobile bottom bar, AG8 assistant attachments (upload + LLM vision/extraction), AM15 book tags; tag `v2.5.0` on `develop`)
+- **Version**: **v2.6.0** (API + frontend, phase v2.0 "Amelielib", phase v2.1, phase v2.2 "Agent-ready", phase v2.3 "Notifications & Streaming", phase v2.4 "Assistant v2", phase v2.5 "Mobile & Assistant attachments" and phase v2.6 "Ops & Automation" complete: AM1 rename, AM2 roles/authorization, AM3 multi-DB, AM4 settings panel, AM5 backup export/import, AV1 avatar, LE1 loan extension, AM6 description + genre filter, AM7 locations, AM8 location notification, AM9 dashboard shortcuts, AM10 CSV export/import, AM11 database reset, AM12 configurable CSV delimiter, AG1 MCP server, AG2 agent toggle, AG3 in-app AI assistant, AG4 CLI, NS1 SMTP settings + mail service, NS2 email templates + send/preview, NS3 notifications page, ST1 assistant streaming (backend SSE), ST2 assistant streaming (frontend typewriter), AG5 agent email tool, AG6 persistent chat history, AG7 markdown rendering in the assistant, UX5 mobile assistant, UX6 mobile bottom bar, AG8 assistant attachments (upload + LLM vision/extraction), AM15 book tags, OPS1 CI pipeline, OPS2 Docker engine tests (PostgreSQL/MySQL), OPS3 Flyway migrations, OPS4 scheduled overdue-loan email reminders; tag `v2.6.0` on `develop`)
 
 ## Project structure
 
@@ -52,8 +52,8 @@ npm run dev                # SPA su http://localhost:5173 (proxy /api → :8080)
 A standalone command-line client for the REST API (AG4, v2.2 "Agent-ready"). It is built as a self-contained fat jar (`picocli` + Jackson, no Spring runtime) alongside the main application jar:
 
 ```bash
-mvn -DskipTests package     # → target/amelilib-2.5.0.jar (app) + target/amelilib-2.5.0-cli.jar (CLI)
-java -jar target/amelilib-2.5.0-cli.jar --help
+mvn -DskipTests package     # → target/amelilib-2.6.0.jar (app) + target/amelilib-2.6.0-cli.jar (CLI)
+java -jar target/amelilib-2.6.0-cli.jar --help
 ```
 
 **Configuration** — resolved in this order (first match wins): `--url`/`--token` options > environment variables `AMELIB_URL`/`AMELIB_TOKEN` > `~/.amelilib/config.json` > default `http://localhost:8080`. `login` writes the token to `~/.amelilib/config.json` so later commands need no flags.
@@ -74,11 +74,11 @@ Output is pretty-printed JSON by default; add `--table` for a tabular view of li
 Example — a full checkout→return cycle against a running instance:
 
 ```bash
-java -jar target/amelilib-2.5.0-cli.jar login admin admin
-java -jar target/amelilib-2.5.0-cli.jar loans checkout --book-id 1 --member-id 1
-java -jar target/amelilib-2.5.0-cli.jar books get 1          # status: CHECKED_OUT
-java -jar target/amelilib-2.5.0-cli.jar loans return 11      # status: RETURNED
-java -jar target/amelilib-2.5.0-cli.jar books get 1          # status: AVAILABLE
+java -jar target/amelilib-2.6.0-cli.jar login admin admin
+java -jar target/amelilib-2.6.0-cli.jar loans checkout --book-id 1 --member-id 1
+java -jar target/amelilib-2.6.0-cli.jar books get 1          # status: CHECKED_OUT
+java -jar target/amelilib-2.6.0-cli.jar loans return 11      # status: RETURNED
+java -jar target/amelilib-2.6.0-cli.jar books get 1          # status: AVAILABLE
 ```
 
 ## Endpoints
@@ -663,4 +663,4 @@ No secrets are required. A green run is the gate for merging a milestone branch 
 
 ## Roadmap / status
 
-See `MILESTONES.md` (roadmap M0–M5, Frontend phase, v1.1, v2.0, v2.1, v2.2, v2.3, v2.4 and v2.5 phases closed — release `v2.5.0`, + AM15 book tags closed in S108–S113) and `PROGRESS.md` (session log, defects, status).
+See `MILESTONES.md` (roadmap M0–M5, Frontend phase, v1.1, v2.0, v2.1, v2.2, v2.3, v2.4, v2.5 and v2.6 phases closed — release `v2.6.0`, + AM15 book tags closed in S108–S113) and `PROGRESS.md` (session log, defects, status).

@@ -30,6 +30,9 @@ AG5 agent email tool ──► AG6 persistent chat history ──► AG7 markdow
 
 v2.5 phase "Mobile & Assistant attachments" (planned in S101):
 UX5 mobile assistant (history toggle + button) ──► UX6 mobile bottom bar ("Altro") ──► AG8 assistant attachments (3 sessions)
+
+v2.6 phase "Ops & Automation" (planned in S115):
+OPS1 CI pipeline ──► OPS2 Docker tests ──► OPS3 Flyway migrations ──► OPS4 scheduled overdue reminders ──► tag v2.6.0
 ```
 
 ---
@@ -1420,7 +1423,7 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 
 **AM15 (outside the phase, requested in S108): COMPLETED (S108–S112, branch `features/implementazione_am15`)** — book tags: dedicated `Tag` entity (`name` max 50, lowercased, unique) + `book_tag` join table (many-to-many), `/api/tags` CRUD (both roles, AM7 pattern), `tags` in Books request/response + `GET /api/books?tag=` filter, backup/CSV/reset integration, frontend (Tags column/filter/chips form + i18n ×10); backend **575 tests** green (`mvn verify`, JaCoCo OK), frontend **212 tests** green (Vitest), `tsc && vite build` green; branch `features/implementazione_am15` (merged into `develop` in S113). ~4 sessions.
 
-**v2.6 phase "Ops & Automation" (planned in S115, 2026-12-05): COMPLETED (S124)** — OPS1 CI pipeline **CLOSED (S116–S118, verified on a real push: run `47917730206` green)**, OPS2 Docker tests **CLOSED (S117–S118, verified on a real push: run `47938965399` green)**, OPS3 Flyway migrations **CLOSED (S119–S124)** (explicit documented decision per AGENTS.md §8; per-engine baseline `V1__baseline.sql` + `ddl-auto` validate/none (B-33); verified on all 4 engines: H2 test suite, SQLite E2E S120, PostgreSQL/MySQL CI `engine-tests.yml` run `48344154848` green on `6058ea1`; backend CI `ci.yml` green after the S124 push — B-34 test-isolation fix), OPS4 scheduled overdue-loan email reminders **CLOSED (S122, branch `features/implementazione_ops4`, merged into `develop` in S123)** (NS2 follow-up, per-member cooldown via `OverdueReminderLog`). ~5-8 sessions.
+**v2.6 phase "Ops & Automation" (planned in S115, 2026-12-05): COMPLETED (S124)** — OPS1 CI pipeline **CLOSED (S116–S118, verified on a real push: run `47917730206` green)**, OPS2 Docker tests **CLOSED (S117–S118, verified on a real push: run `47938965399` green)**, OPS3 Flyway migrations **CLOSED (S119–S124)** (explicit documented decision per AGENTS.md §8; per-engine baseline `V1__baseline.sql` + `ddl-auto` validate/none (B-33); verified on all 4 engines: H2 test suite, SQLite E2E S120, PostgreSQL/MySQL CI `engine-tests.yml` run `48344154848` green on `6058ea1`; backend CI `ci.yml` green after the S124 push — B-34 test-isolation fix), OPS4 scheduled overdue-loan email reminders **CLOSED (S122, branch `features/implementazione_ops4`, merged into `develop` in S123)** (NS2 follow-up, per-member cooldown via `OverdueReminderLog`) → **release `v2.6.0` (S125: pom `2.6.0`, Dockerfile/compose aligned, docs aligned, tag `v2.6.0` on `develop`)**. ~5-8 sessions.
 
 ### Operating rules
 - One session = a maximum of 2 tasks; never skip a milestone (the dependencies are real: the M3 tests presuppose the M1 enums).
