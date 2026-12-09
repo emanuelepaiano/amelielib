@@ -260,7 +260,7 @@ class BackupApiIntegrationTest {
     @Test
     void exportConTag_includelaColonnaTags() throws Exception {
         String token = login("admin", "admin");
-        String tagName = unique("fantascienza");
+        String tagName = unique("bk-fantascienza");
         createTag(token, tagName);
         long bookId = createBookWithTags(token, unique("AM5 Tag Book"), "AVAILABLE", 1, List.of(tagName));
 
@@ -279,7 +279,7 @@ class BackupApiIntegrationTest {
     @Test
     void exportImportRoundTrip_conTag_iTagSonoPreservati() throws Exception {
         String token = login("admin", "admin");
-        String tagName = unique("nigeriana");
+        String tagName = unique("bk-nigeriana");
         createTag(token, tagName);
         long bookId = createBookWithTags(token, unique("AM5 Tag Roundtrip"), "AVAILABLE", 1, List.of(tagName));
         long memberId = createMember(token, "TagRoundtrip", "Test");
