@@ -522,5 +522,10 @@
   "settings.adv.smtpPasswordHint": "空欄で現在のパスワードを保持します。パスワードはサーバー上にのみ保存されます。",
   "settings.adv.smtpFrom": "送信者（from）",
   "settings.adv.smtpFromName": "送信者名",
-  "settings.adv.smtpUseTls": "TLS を使用"
+  "settings.adv.smtpUseTls": "TLS を使用",
+  "settings.adv.section.overdue": "延滞リマインダー",
+  "settings.adv.overdueHint": "延滞している貸出がある会員にメールを送る毎時ジョブ。デフォルトでは無効；上記の SMTP 設定が必要です。",
+  "settings.adv.overdueEnabled": "延滞リマインダーを有効にする",
+  "settings.adv.overdueEveryDays": "リマインダー間隔（日）",
+  "settings.adv.overdueEveryDaysHint": "同じ会員の2回のリマインダー間の最短日数（デフォルト 7）。"
 }

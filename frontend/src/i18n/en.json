@@ -522,5 +522,10 @@
   "settings.adv.smtpPasswordHint": "Leave empty to keep the current password. The password stays only on the server.",
   "settings.adv.smtpFrom": "Sender (from)",
   "settings.adv.smtpFromName": "Sender name",
-  "settings.adv.smtpUseTls": "Use TLS"
+  "settings.adv.smtpUseTls": "Use TLS",
+  "settings.adv.section.overdue": "Overdue reminders",
+  "settings.adv.overdueHint": "Hourly job that emails members with overdue loans. Disabled by default; requires the SMTP configuration above.",
+  "settings.adv.overdueEnabled": "Enable overdue reminders",
+  "settings.adv.overdueEveryDays": "Reminder cooldown (days)",
+  "settings.adv.overdueEveryDaysHint": "Minimum days between two reminders for the same member (default 7)."
 }

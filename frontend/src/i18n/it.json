@@ -522,5 +522,10 @@
   "settings.adv.smtpPasswordHint": "Lascia vuoto per mantenere la password attuale. La password resta solo sul server.",
   "settings.adv.smtpFrom": "Mittente (from)",
   "settings.adv.smtpFromName": "Nome mittente",
-  "settings.adv.smtpUseTls": "Usa TLS"
+  "settings.adv.smtpUseTls": "Usa TLS",
+  "settings.adv.section.overdue": "Promemoria prestiti scaduti",
+  "settings.adv.overdueHint": "Job orario che invia una email agli iscritti con prestiti in scadenza. Disabilitato di default; richiede la configurazione SMTP qui sopra.",
+  "settings.adv.overdueEnabled": "Attiva promemoria prestiti scaduti",
+  "settings.adv.overdueEveryDays": "Cooldown promemoria (giorni)",
+  "settings.adv.overdueEveryDaysHint": "Giorni minimi tra due promemoria per lo stesso iscritto (default 7)."
 }

@@ -40,6 +40,8 @@ public class AdvancedController {
                     + "NS1: configurazione SMTP per le notifiche email — smtpHost, smtpPort (default 587), smtpUsername, smtpPassword (MASCHERATA, mai in chiaro), "
                     + "smtpFrom, smtpFromName (opzionale), smtpUseTls (default true); se manca host o from il servizio email è disabilitato "
                     + "(POST /api/admin/notifications/test risponde 503). "
+                    + "OPS4: promemoria email programmati per i prestiti scaduti — overdueRemindersEnabled (default false) e "
+                    + "overdueRemindersEveryDays (intervallo in giorni tra un promemoria e il successivo per iscritto, default 7). "
                     + "Solo Administrator.")
     public AdvancedSettingsResponse get() {
         return advancedSettingsService.current();

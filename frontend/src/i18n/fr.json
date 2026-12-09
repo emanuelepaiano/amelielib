@@ -522,5 +522,10 @@
   "settings.adv.smtpPasswordHint": "Laissez vide pour conserver le mot de passe actuel. Il reste uniquement sur le serveur.",
   "settings.adv.smtpFrom": "Expéditeur (from)",
   "settings.adv.smtpFromName": "Nom de l'expéditeur",
-  "settings.adv.smtpUseTls": "Utiliser TLS"
+  "settings.adv.smtpUseTls": "Utiliser TLS",
+  "settings.adv.section.overdue": "Rappels de retards",
+  "settings.adv.overdueHint": "Tâche horaire qui envoie un e-mail aux membres ayant des prêts en retard. Désactivé par défaut ; nécessite la configuration SMTP ci-dessus.",
+  "settings.adv.overdueEnabled": "Activer les rappels de retards",
+  "settings.adv.overdueEveryDays": "Délai entre les rappels (jours)",
+  "settings.adv.overdueEveryDaysHint": "Jours minimum entre deux rappels pour le même membre (défaut 7)."
 }

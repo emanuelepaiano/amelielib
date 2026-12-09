@@ -1,6 +1,8 @@
 package com.emanuelepaiano.amelielib.model;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.Set;
@@ -18,6 +20,7 @@ public class Book {
     private String genre;
 
     @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
     private BookStatus status;
 
     // FE7: numero di copie del libro (default 1; i dati esistenti con NULL sono letti come 1)

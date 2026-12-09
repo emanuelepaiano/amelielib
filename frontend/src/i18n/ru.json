@@ -522,5 +522,10 @@
   "settings.adv.smtpPasswordHint": "Оставьте пустым, чтобы сохранить текущий пароль. Пароль хранится только на сервере.",
   "settings.adv.smtpFrom": "Отправитель (from)",
   "settings.adv.smtpFromName": "Имя отправителя",
-  "settings.adv.smtpUseTls": "Использовать TLS"
+  "settings.adv.smtpUseTls": "Использовать TLS",
+  "settings.adv.section.overdue": "Напоминания о просрочке",
+  "settings.adv.overdueHint": "Почасовая задача, отправляющая email членам с просроченными выдачами. По умолчанию отключена; требуется конфигурация SMTP выше.",
+  "settings.adv.overdueEnabled": "Включить напоминания о просрочке",
+  "settings.adv.overdueEveryDays": "Интервал напоминаний (дней)",
+  "settings.adv.overdueEveryDaysHint": "Минимальное число дней между двумя напоминаниями для того же члена (по умолчанию 7)."
 }

@@ -707,6 +707,10 @@ function AdvancedTab() {
   const [smtpFrom, setSmtpFrom] = useState('')
   const [smtpFromName, setSmtpFromName] = useState('')
   const [smtpUseTls, setSmtpUseTls] = useState(true)
+  // OPS4: promemoria email per i prestiti scaduti (job orario, cooldown per iscritto).
+  // Disabilitato di default; overdueRemindersEveryDays = cooldown in giorni (default 7).
+  const [overdueRemindersEnabled, setOverdueRemindersEnabled] = useState(false)
+  const [overdueRemindersEveryDays, setOverdueRemindersEveryDays] = useState('7')
   const logoRef = useRef<HTMLInputElement>(null)
   const loaded = useRef(false)
 
@@ -728,6 +732,9 @@ function AdvancedTab() {
     setSmtpFrom(data.smtpFrom ?? '')
     setSmtpFromName(data.smtpFromName ?? '')
     setSmtpUseTls(data.smtpUseTls ?? true)
+    // OPS4: promemoria prestiti scaduti (default: disabilitato, cooldown 7 giorni)
+    setOverdueRemindersEnabled(data.overdueRemindersEnabled ?? false)
+    setOverdueRemindersEveryDays(String(data.overdueRemindersEveryDays ?? 7))
   }, [data])
 
   function onLogoFile(e: ChangeEvent<HTMLInputElement>) {
@@ -761,6 +768,12 @@ function AdvancedTab() {
       toast(t('settings.adv.missingTitle'), t('settings.adv.delimiterMsg'), 'error')
       return
     }
+    // OPS4: cooldown promemoria — se presente deve essere un intero ≥ 1 (assente → invariato)
+    const overdueDays = Number(overdueRemindersEveryDays)
+    if (overdueRemindersEveryDays.trim() && (!Number.isInteger(overdueDays) || overdueDays < 1)) {
+      toast(t('settings.adv.missingTitle'), t('settings.adv.missingMsg'), 'error')
+      return
+    }
     save.mutate(
       {
         loanDays: n,
@@ -781,7 +794,11 @@ function AdvancedTab() {
         ...(smtpPassword.trim() ? { smtpPassword: smtpPassword.trim() } : {}),
         ...(smtpFrom.trim() ? { smtpFrom: smtpFrom.trim() } : {}),
         ...(smtpFromName.trim() ? { smtpFromName: smtpFromName.trim() } : {}),
-        smtpUseTls
+        smtpUseTls,
+        // OPS4: promemoria prestiti scaduti — enabled sempre inviato;
+        // everyDays solo se non vuoto e valido (≥ 1), altrimenti invariato
+        overdueRemindersEnabled,
+        ...(overdueRemindersEveryDays.trim() ? { overdueRemindersEveryDays: overdueDays } : {})
       },
       {
         onSuccess: () => {
@@ -992,6 +1009,30 @@ function AdvancedTab() {
               onChange={setSmtpUseTls}
               label={t('settings.adv.smtpUseTls')}
             />
+          </div>
+        </section>
+
+        {/* OPS4: sezione Promemoria prestiti scaduti — job orario che invia una email
+            ai membri con prestiti in scadenza, con cooldown per iscritto (in giorni).
+            Disabilitato di default; richiede la configurazione SMTP (NS1). */}
+        <section className="rounded-xl border border-line bg-background px-4 py-4">
+          <h3 className="text-[13px] font-semibold">{t('settings.adv.section.overdue')}</h3>
+          <p className="mt-1.5 text-[12.5px] text-muted">{t('settings.adv.overdueHint')}</p>
+          <div className="mt-3">
+            <CheckboxRow
+              checked={overdueRemindersEnabled}
+              onChange={setOverdueRemindersEnabled}
+              label={t('settings.adv.overdueEnabled')}
+            />
+            <Field label={t('settings.adv.overdueEveryDays')} hint={t('settings.adv.overdueEveryDaysHint')}>
+              <Input
+                type="number"
+                min={1}
+                value={overdueRemindersEveryDays}
+                onChange={e => setOverdueRemindersEveryDays(e.target.value)}
+                aria-label={t('settings.adv.overdueEveryDays')}
+              />
+            </Field>
           </div>
         </section>
 

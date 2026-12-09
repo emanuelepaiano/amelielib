@@ -522,5 +522,10 @@
   "settings.adv.smtpPasswordHint": "Leer lassen, um das aktuelle Passwort zu behalten. Das Passwort bleibt nur auf dem Server.",
   "settings.adv.smtpFrom": "Absender (from)",
   "settings.adv.smtpFromName": "Absendername",
-  "settings.adv.smtpUseTls": "TLS verwenden"
+  "settings.adv.smtpUseTls": "TLS verwenden",
+  "settings.adv.section.overdue": "Überfälligkeits-Erinnerungen",
+  "settings.adv.overdueHint": "Stündlicher Job, der Mitgliedern mit überfälligen Ausleihen eine E-Mail sendet. Standardmäßig deaktiviert; erfordert die SMTP-Konfiguration oben.",
+  "settings.adv.overdueEnabled": "Überfälligkeits-Erinnerungen aktivieren",
+  "settings.adv.overdueEveryDays": "Erinnerungs-Abstand (Tage)",
+  "settings.adv.overdueEveryDaysHint": "Mindestanzahl Tage zwischen zwei Erinnerungen für dasselbe Mitglied (Standard 7)."
 }

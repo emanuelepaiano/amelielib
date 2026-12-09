@@ -522,5 +522,10 @@
   "settings.adv.smtpPasswordHint": "Deja vacío para mantener la contraseña actual. La contraseña queda solo en el servidor.",
   "settings.adv.smtpFrom": "Remitente (from)",
   "settings.adv.smtpFromName": "Nombre del remitente",
-  "settings.adv.smtpUseTls": "Usar TLS"
+  "settings.adv.smtpUseTls": "Usar TLS",
+  "settings.adv.section.overdue": "Recordatorios de vencidos",
+  "settings.adv.overdueHint": "Tarea horaria que envía un correo a los socios con préstamos vencidos. Desactivado por defecto; requiere la configuración SMTP de arriba.",
+  "settings.adv.overdueEnabled": "Activar recordatorios de vencidos",
+  "settings.adv.overdueEveryDays": "Intervalo entre recordatorios (días)",
+  "settings.adv.overdueEveryDaysHint": "Días mínimos entre dos recordatorios para el mismo socio (por defecto 7)."
 }

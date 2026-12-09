@@ -522,5 +522,10 @@
   "settings.adv.smtpPasswordHint": "برای حفظ گذرواژه فعلی خالی بگذارید. گذرواژه فقط روی سرور می‌ماند.",
   "settings.adv.smtpFrom": "فرستنده (from)",
   "settings.adv.smtpFromName": "نام فرستنده",
-  "settings.adv.smtpUseTls": "استفاده از TLS"
+  "settings.adv.smtpUseTls": "استفاده از TLS",
+  "settings.adv.section.overdue": "یادآوری‌های معوق",
+  "settings.adv.overdueHint": "وظایه‌ی ساعتی که به اعضایی که وام معوق دارند ایمیل می‌فرستد. به‌صورت پیش‌فرض غیرفعال است؛ به پیکربندی SMTP بالا نیاز دارد.",
+  "settings.adv.overdueEnabled": "فعال‌سازی یادآوری وام معوق",
+  "settings.adv.overdueEveryDays": "فاصله بین یادآوری‌ها (روز)",
+  "settings.adv.overdueEveryDaysHint": "حداقل روزها بین دو یادآوری برای همان عضو (پیش‌فرض ۷)."
 }

@@ -242,6 +242,7 @@ describe('SettingsPage (AM4, TAM4.3: tab Database e Avanzate)', () => {
     // AM13/AG2: il body include anche nome/slogan (i default mostrati nei campi)
     // e il toggle agent (agentEnabled, sempre inviato)
     // NS1: + smtpPort (default 587) e smtpUseTls (sempre inviati)
+    // OPS4: + overdueRemindersEnabled (sempre inviato) e overdueRemindersEveryDays (default 7)
     expect(body).toEqual({
       loanDays: 21,
       csvDelimiter: ',',
@@ -249,7 +250,9 @@ describe('SettingsPage (AM4, TAM4.3: tab Database e Avanzate)', () => {
       appTagline: 'la libreria di amelie',
       agentEnabled: false,
       smtpPort: 587,
-      smtpUseTls: true
+      smtpUseTls: true,
+      overdueRemindersEnabled: false,
+      overdueRemindersEveryDays: 7
     })
     expect(await screen.findByText('Impostazioni avanzate aggiornate')).toBeInTheDocument()
   })
@@ -303,6 +306,7 @@ describe('SettingsPage (AM4, TAM4.3: tab Database e Avanzate)', () => {
     })
     const body = JSON.parse(calls.find(c => c.init?.method === 'PUT')!.init!.body as string)
     // NS1: + smtpPort (default 587) e smtpUseTls (sempre inviati)
+    // OPS4: + overdueRemindersEnabled (sempre inviato) e overdueRemindersEveryDays (default 7)
     expect(body).toEqual({
       loanDays: 14,
       csvDelimiter: ';',
@@ -310,7 +314,9 @@ describe('SettingsPage (AM4, TAM4.3: tab Database e Avanzate)', () => {
       appTagline: 'la libreria di amelie',
       agentEnabled: false,
       smtpPort: 587,
-      smtpUseTls: true
+      smtpUseTls: true,
+      overdueRemindersEnabled: false,
+      overdueRemindersEveryDays: 7
     })
     expect(await screen.findByText('Impostazioni avanzate aggiornate')).toBeInTheDocument()
   })

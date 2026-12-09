@@ -137,7 +137,7 @@ class MailServiceTest {
                 14, null, null, null, null, null,
                 null, null, null,
                 "localhost", port, username, password,
-                "noreply@example.com", fromName, false));
+                "noreply@example.com", fromName, false, null, null));
     }
 
     private static int freePort() {

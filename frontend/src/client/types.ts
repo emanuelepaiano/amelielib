@@ -1089,6 +1089,9 @@ export interface components {
             smtpFrom?: string;
             smtpFromName?: string;
             smtpUseTls?: boolean;
+            overdueRemindersEnabled?: boolean;
+            /** Format: int32 */
+            overdueRemindersEveryDays?: number;
         };
         AdvancedSettingsResponse: {
             /** Format: int32 */
@@ -1109,6 +1112,9 @@ export interface components {
             smtpFromName?: string;
             smtpUseTls?: boolean;
             smtpPassword?: string;
+            overdueRemindersEnabled?: boolean;
+            /** Format: int32 */
+            overdueRemindersEveryDays?: number;
         };
         Recipients: {
             /** @enum {string} */

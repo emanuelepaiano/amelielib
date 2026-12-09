@@ -12,6 +12,9 @@ package com.emanuelepaiano.amelielib.dto;
  * NS1 (TNS1.1): + `smtpHost`/`smtpPort` (default 587)/`smtpUsername`/
  * `smtpFrom`/`smtpFromName`/`smtpUseTls` (default `true`) e
  * `smtpPassword` (MASCHERATA, mai in chiaro).
+ * OPS4 (TAG4.1): + `overdueRemindersEnabled` (default `false`) e
+ * `overdueRemindersEveryDays` (default 7) — promemoria email programmati
+ * per i prestiti scaduti.
  */
 public record AdvancedSettingsResponse(
         Integer loanDays,
@@ -29,5 +32,7 @@ public record AdvancedSettingsResponse(
         String smtpFrom,
         String smtpFromName,
         Boolean smtpUseTls,
-        String smtpPassword) {
+        String smtpPassword,
+        Boolean overdueRemindersEnabled,
+        Integer overdueRemindersEveryDays) {
 }

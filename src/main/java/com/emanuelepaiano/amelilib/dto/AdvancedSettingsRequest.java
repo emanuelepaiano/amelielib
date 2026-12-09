@@ -26,6 +26,11 @@ import jakarta.validation.constraints.NotNull;
  * notifiche email (opzionali: assenti → invariati; `smtpPort` 1–65535,
  * `smtpFrom` email valida, validati dal service; `smtpPassword` vuota →
  * invariata, mai restituita in chiaro).
+ * OPS4 (TAG4.1): `overdueRemindersEnabled` = abilitazione dei promemoria
+ * email programmati per i prestiti scaduti (opzionale: assente → invariato;
+ * default `false`), `overdueRemindersEveryDays` = intervallo in giorni tra
+ * un promemoria e il successivo per ogni iscritto (opzionale: assente →
+ * invariato; ≥ 1, default 7).
  */
 public record AdvancedSettingsRequest(
         @NotNull @Min(1)
@@ -45,5 +50,8 @@ public record AdvancedSettingsRequest(
         String smtpPassword,
         String smtpFrom,
         String smtpFromName,
-        Boolean smtpUseTls) {
+        Boolean smtpUseTls,
+        Boolean overdueRemindersEnabled,
+        @Min(1)
+        Integer overdueRemindersEveryDays) {
 }

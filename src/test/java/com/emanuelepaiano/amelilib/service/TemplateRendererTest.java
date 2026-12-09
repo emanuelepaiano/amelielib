@@ -174,7 +174,7 @@ class TemplateRendererTest {
         advancedSettingsService.save(new AdvancedSettingsRequest(
                 14, ",", "Biblioteca Rossi", "il nostro punto di lettura",
                 null, null, null, null, null,
-                null, null, null, null, null, null, null));
+                null, null, null, null, null, null, null, null, null));
         Member member = member(1L, "Maria", "Rossi", "maria@example.com");
 
         TemplateRenderer.RenderedEmail rendered = renderer.render(

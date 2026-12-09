@@ -522,5 +522,10 @@
   "settings.adv.smtpPasswordHint": "留空以保留当前密码。密码仅保存在服务器上。",
   "settings.adv.smtpFrom": "发件人（from）",
   "settings.adv.smtpFromName": "发件人姓名",
-  "settings.adv.smtpUseTls": "使用 TLS"
+  "settings.adv.smtpUseTls": "使用 TLS",
+  "settings.adv.section.overdue": "逾期提醒",
+  "settings.adv.overdueHint": "每小时任务，向有逾期借阅的会员发送邮件。默认禁用；需要上方的 SMTP 配置。",
+  "settings.adv.overdueEnabled": "启用逾期提醒",
+  "settings.adv.overdueEveryDays": "提醒间隔（天）",
+  "settings.adv.overdueEveryDaysHint": "同一会员两次提醒之间的最少天数（默认 7）。"
 }

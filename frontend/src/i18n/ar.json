@@ -522,5 +522,10 @@
   "settings.adv.smtpPasswordHint": "اتركه فارغاً للاحتفاظ بكلمة المرور الحالية. تبقى كلمة المرور على الخادم فقط.",
   "settings.adv.smtpFrom": "المرسل (from)",
   "settings.adv.smtpFromName": "اسم المرسل",
-  "settings.adv.smtpUseTls": "استخدام TLS"
+  "settings.adv.smtpUseTls": "استخدام TLS",
+  "settings.adv.section.overdue": "تذكيرات التأخير",
+  "settings.adv.overdueHint": "مهمة كل ساعة ترسل بريدًا إلكترونيًا للأعضاء الذين لديهم قروض متأخرة. معطلة افتراضيًا؛ تتطلب إعداد SMTP أعلاه.",
+  "settings.adv.overdueEnabled": "تفعيل تذكيرات التأخير",
+  "settings.adv.overdueEveryDays": "الفاصل بين التذكيرات (أيام)",
+  "settings.adv.overdueEveryDaysHint": "الحد الأدنى من الأيام بين تذكيرين لنفس العضو (الافتراضي 7)."
 }

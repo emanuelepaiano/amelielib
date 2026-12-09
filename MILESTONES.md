@@ -1309,13 +1309,13 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 - Reuses `NotificationService.send` with template `overdue` and recipients `OVERDUE`; mail failures (503/502) do not break the batch (NS2 pattern); no SMTP configured → the job skips silently (log only).
 - Tests: unit (`OverdueReminderServiceTest`) + integration (GreenMail fake SMTP + controllable clock).
 
-- [ ] **TAG4.1**: advanced settings + `OverdueReminderLog` + scheduled service + tests
-- [ ] **TAG4.2**: docs (README/AGENTS, API map for the advanced settings) + MILESTONES/PROGRESS
+- [x] **TAG4.1** (S122): advanced settings + `OverdueReminderLog` + scheduled service + tests
+- [x] **TAG4.2** (S122): docs (README/AGENTS, API map for the advanced settings) + MILESTONES/PROGRESS
 
 **Acceptance criteria**
-- [ ] The job sends the `overdue` template to members with overdue loans, at most once per interval per member
-- [ ] Configurable/disablable at runtime (no restart); no SMTP configured → no error
-- [ ] `mvn verify` green (JaCoCo gate OK)
+- [x] The job sends the `overdue` template to members with overdue loans, at most once per interval per member
+- [x] Configurable/disablable at runtime (no restart); no SMTP configured → no error
+- [x] `mvn verify` green (JaCoCo gate OK)
 
 **Dependencies**: NS1/NS2 (MailService + NotificationService). **Estimate**: 1-2 sessions.
 
@@ -1420,7 +1420,7 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 
 **AM15 (outside the phase, requested in S108): COMPLETED (S108–S112, branch `features/implementazione_am15`)** — book tags: dedicated `Tag` entity (`name` max 50, lowercased, unique) + `book_tag` join table (many-to-many), `/api/tags` CRUD (both roles, AM7 pattern), `tags` in Books request/response + `GET /api/books?tag=` filter, backup/CSV/reset integration, frontend (Tags column/filter/chips form + i18n ×10); backend **575 tests** green (`mvn verify`, JaCoCo OK), frontend **212 tests** green (Vitest), `tsc && vite build` green; branch `features/implementazione_am15` (merged into `develop` in S113). ~4 sessions.
 
-**v2.6 phase "Ops & Automation" (planned in S115, 2026-12-05): IN PROGRESS** — OPS1 CI pipeline **CLOSED (S116–S118, verified on a real push: run `47917730206` green)**, OPS2 Docker tests **CLOSED (S117–S118, verified on a real push: run `47938965399` green)**, OPS3 Flyway migrations (explicit documented decision required per AGENTS.md §8), OPS4 scheduled overdue-loan email reminders (NS2 follow-up, per-member cooldown). ~5-8 sessions.
+**v2.6 phase "Ops & Automation" (planned in S115, 2026-12-05): IN PROGRESS** — OPS1 CI pipeline **CLOSED (S116–S118, verified on a real push: run `47917730206` green)**, OPS2 Docker tests **CLOSED (S117–S118, verified on a real push: run `47938965399` green)**, OPS3 Flyway migrations (explicit documented decision required per AGENTS.md §8), OPS4 scheduled overdue-loan email reminders **CLOSED (S122, branch `features/implementazione_ops4`)** (NS2 follow-up, per-member cooldown via `OverdueReminderLog`). ~5-8 sessions.
 
 ### Operating rules
 - One session = a maximum of 2 tasks; never skip a milestone (the dependencies are real: the M3 tests presuppose the M1 enums).

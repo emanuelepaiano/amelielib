@@ -1,6 +1,8 @@
 package com.emanuelepaiano.amelielib.model;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import java.time.LocalDate;
 
 @Entity
@@ -17,6 +19,7 @@ public class Loan {
     private LocalDate returnDate;
 
     @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
     private LoanStatus status;
 
     public Loan() {}

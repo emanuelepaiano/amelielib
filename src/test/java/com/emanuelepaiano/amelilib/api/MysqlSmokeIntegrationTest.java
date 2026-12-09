@@ -30,7 +30,11 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 class MysqlSmokeIntegrationTest extends AbstractEngineSmokeTest {
 
     @Container
-    static MySQLContainer<?> mysql = new MySQLContainer<>("mysql:8");
+    // Pinned to 8.0: the floating `mysql:8` tag now resolves to MySQL 8.4,
+    // which is newer than the Hibernate 6.4 / Flyway 9.22.3 combination this
+    // stack is tested against. (OPS4: the earlier "Unsupported Database"
+    // failure was the missing flyway-mysql module, now added to the pom.)
+    static MySQLContainer<?> mysql = new MySQLContainer<>("mysql:8.0");
 
     @DynamicPropertySource
     static void datasourceProperties(DynamicPropertyRegistry registry) {

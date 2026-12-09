@@ -77,6 +77,9 @@ public class AdvancedSettingsService implements LoanPeriodProvider, CsvConfigPro
     /** NS1 (TNS1.1): indirizzo email valido per il mittente SMTP. */
     private static final Pattern SMTP_FROM_EMAIL = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
 
+    /** OPS4 (TAG4.1): intervallo di default tra un promemoria e il successivo, in giorni. */
+    public static final int DEFAULT_OVERDUE_REMINDERS_EVERY_DAYS = 7;
+
     private static final Logger log = LoggerFactory.getLogger(AdvancedSettingsService.class);
 
     private final ObjectMapper objectMapper;
@@ -189,6 +192,24 @@ public class AdvancedSettingsService implements LoanPeriodProvider, CsvConfigPro
                 settings != null ? settings.smtpUseTls() : null);
     }
 
+    /**
+     * OPS4 (TAG4.1): abilitazione dei promemoria email programmati per i
+     * prestiti scaduti — valore EFFETTIVO (default `false`, file assente o
+     * campo non configurato). Letta a ogni chiamata: il toggle è attivo a
+     * runtime, senza restart.
+     */
+    public boolean overdueRemindersEnabled() {
+        AdvancedSettings settings = load();
+        return settings != null && Boolean.TRUE.equals(settings.overdueRemindersEnabled());
+    }
+
+    /** OPS4 (TAG4.1): intervallo in giorni tra un promemoria e il successivo per iscritto (default 7). */
+    public int overdueRemindersEveryDays() {
+        AdvancedSettings settings = load();
+        return settings != null && settings.overdueRemindersEveryDays() != null
+                ? settings.overdueRemindersEveryDays() : DEFAULT_OVERDUE_REMINDERS_EVERY_DAYS;
+    }
+
     /** AM13: identità dell'app per la sidebar (GET /api/brand, tutti i ruoli autenticati). */
     public BrandResponse brand() {
         return new BrandResponse(appName(), appTagline(), logo());
@@ -197,7 +218,8 @@ public class AdvancedSettingsService implements LoanPeriodProvider, CsvConfigPro
     /**
      * Impostazioni correnti (default se file assente; AG2: + abilitazione
      * agent effettiva; AG3: + configurazione provider LLM, apiKey mascherata;
-     * NS1: + configurazione SMTP, password mascherata).
+     * NS1: + configurazione SMTP, password mascherata; OPS4: + promemoria
+     * programmati per i prestiti scaduti).
      */
     public AdvancedSettingsResponse current() {
         AdvancedSettings settings = load();
@@ -211,7 +233,9 @@ public class AdvancedSettingsService implements LoanPeriodProvider, CsvConfigPro
                 settings != null ? settings.smtpFrom() : null,
                 settings != null ? settings.smtpFromName() : null,
                 settings != null ? settings.smtpUseTls() : null,
-                maskSmtpPassword(settings != null ? settings.smtpPassword() : null));
+                maskSmtpPassword(settings != null ? settings.smtpPassword() : null),
+                overdueRemindersEnabled(),
+                overdueRemindersEveryDays());
     }
 
     /**
@@ -335,6 +359,20 @@ public class AdvancedSettingsService implements LoanPeriodProvider, CsvConfigPro
                 ? request.smtpUseTls()
                 : (current != null ? current.smtpUseTls() : null);
 
+        // OPS4 (TAG4.1): promemoria email programmati per i prestiti scaduti.
+        Boolean overdueRemindersEnabled = request.overdueRemindersEnabled() != null
+                ? request.overdueRemindersEnabled()
+                : (current != null ? current.overdueRemindersEnabled() : null);
+        Integer overdueRemindersEveryDays;
+        if (request.overdueRemindersEveryDays() == null) {
+            overdueRemindersEveryDays = current != null ? current.overdueRemindersEveryDays() : null;
+        } else {
+            if (request.overdueRemindersEveryDays() < 1) {
+                throw new BusinessException("overdueRemindersEveryDays non valido: atteso un valore >= 1");
+            }
+            overdueRemindersEveryDays = request.overdueRemindersEveryDays();
+        }
+
         AdvancedSettings settings = new AdvancedSettings(
                 request.loanDays(),
                 delimiter != null ? delimiter : DEFAULT_CSV_DELIMITER,
@@ -351,7 +389,9 @@ public class AdvancedSettingsService implements LoanPeriodProvider, CsvConfigPro
                 smtpPassword,
                 smtpFrom,
                 smtpFromName,
-                smtpUseTls);
+                smtpUseTls,
+                overdueRemindersEnabled,
+                overdueRemindersEveryDays);
         write(settings);
         return current();
     }
@@ -379,7 +419,9 @@ public class AdvancedSettingsService implements LoanPeriodProvider, CsvConfigPro
                 current != null ? current.smtpPassword() : null,
                 current != null ? current.smtpFrom() : null,
                 current != null ? current.smtpFromName() : null,
-                current != null ? current.smtpUseTls() : null);
+                current != null ? current.smtpUseTls() : null,
+                current != null ? current.overdueRemindersEnabled() : null,
+                current != null ? current.overdueRemindersEveryDays() : null);
         write(settings);
         return current();
     }
@@ -406,10 +448,13 @@ public class AdvancedSettingsService implements LoanPeriodProvider, CsvConfigPro
                                                        String llmBaseUrl, String llmModel, String llmApiKeyMasked,
                                                        String smtpHost, Integer smtpPort, String smtpUsername,
                                                        String smtpFrom, String smtpFromName, Boolean smtpUseTls,
-                                                       String smtpPasswordMasked) {
+                                                       String smtpPasswordMasked,
+                                                       boolean overdueRemindersEnabled,
+                                                       int overdueRemindersEveryDays) {
         return new AdvancedSettingsResponse(loanDays, csvDelimiter, appName, appTagline, logo, agentEnabled,
                 llmBaseUrl, llmModel, llmApiKeyMasked,
-                smtpHost, smtpPort, smtpUsername, smtpFrom, smtpFromName, smtpUseTls, smtpPasswordMasked);
+                smtpHost, smtpPort, smtpUsername, smtpFrom, smtpFromName, smtpUseTls, smtpPasswordMasked,
+                overdueRemindersEnabled, overdueRemindersEveryDays);
     }
 
     /** AG3 (TAG3.1): la chiave API LLM non esce mai in chiaro (pattern AM3). */
@@ -467,7 +512,8 @@ public class AdvancedSettingsService implements LoanPeriodProvider, CsvConfigPro
                                   String llmBaseUrl, String llmApiKey, String llmModel,
                                   String smtpHost, Integer smtpPort, String smtpUsername,
                                   String smtpPassword, String smtpFrom, String smtpFromName,
-                                  Boolean smtpUseTls) {
+                                  Boolean smtpUseTls,
+                                 Boolean overdueRemindersEnabled, Integer overdueRemindersEveryDays) {
     }
 
     private void write(AdvancedSettings settings) {
