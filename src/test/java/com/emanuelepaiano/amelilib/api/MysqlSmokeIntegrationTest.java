@@ -21,7 +21,10 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @AutoConfigureMockMvc
 @TestPropertySource(properties = {
         "app.auth.enabled=true",
-        "spring.jpa.hibernate.ddl-auto=update"
+        // OPS3 (TAG3.2): lo schema è creato da Flyway (baseline V1, cartella
+        // mysql selezionata da FlywayEngineMigrationStrategy dall'URL del
+        // container), Hibernate si limita a validare.
+        "spring.jpa.hibernate.ddl-auto=validate"
 })
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class MysqlSmokeIntegrationTest extends AbstractEngineSmokeTest {

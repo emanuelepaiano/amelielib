@@ -111,13 +111,18 @@ class McpApiIntegrationTest {
     void toolsCallListBooks_restituiscePaginaJson() {
         String token = login();
         McpSession session = initialize(token);
+        // B-32: the in-memory H2 database is shared across test classes
+        // (DB_CLOSE_DELAY=-1), so the assertion must not depend on a globally
+        // empty books table: filter on a unique title created here.
+        createBook(token, "Mcp Pagina Unica", "Autore Test");
         JsonNode body = read(post("/mcp", token, session.sessionId(),
-                rpcBody(3, "tools/call", "{\"name\":\"list_books\",\"arguments\":{}}")).getBody());
+                rpcBody(3, "tools/call",
+                        "{\"name\":\"list_books\",\"arguments\":{\"title\":\"Mcp Pagina Unica\"}}")).getBody());
         JsonNode result = body.path("result");
         assertThat(result.path("isError").asBoolean(false)).isFalse();
         JsonNode page = json(result.path("content").get(0).path("text").asText());
-        assertThat(page.path("totalElements").asInt()).isZero();
-        assertThat(page.path("content").isArray()).isTrue();
+        assertThat(page.path("totalElements").asInt()).isEqualTo(1);
+        assertThat(page.path("content").get(0).path("title").asText()).isEqualTo("Mcp Pagina Unica");
     }
 
     @Test

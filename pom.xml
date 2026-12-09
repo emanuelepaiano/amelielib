@@ -83,6 +83,14 @@
             <version>6.4.4.Final</version>
             <scope>runtime</scope>
         </dependency>
+        <!-- OPS3 (TAG3.2): Flyway — versioned schema migrations. The baseline
+             V1__baseline.sql (per-engine variants) replaces ddl-auto=update;
+             Hibernate then only validates the schema (ddl-auto=validate).
+             flyway-core covers all 4 engines (H2/SQLite/PostgreSQL/MySQL). -->
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-core</artifactId>
+        </dependency>
         <dependency>
             <groupId>org.springdoc</groupId>
             <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>

@@ -28,6 +28,11 @@ import java.util.Map;
  * (es. per Docker). Disattivabile con {@code amelilib.dbsettings.enabled=false}
  * (usato dalla suite di test ermetica).
  *
+ * OPS3 (TAG3.2): se l'engine effettivo è sqlite, imposta anche
+ * {@code spring.jpa.hibernate.ddl-auto=none} — la validazione Hibernate
+ * non può passare su SQLite (il driver riporta Types.INTEGER per ogni
+ * colonna intera); lo schema resta comunque gestito da Flyway.
+ *
  * Registrato in {@code META-INF/spring.factories}.
  */
 public class DbSettingsEnvironmentPostProcessor implements EnvironmentPostProcessor {
@@ -42,7 +47,19 @@ public class DbSettingsEnvironmentPostProcessor implements EnvironmentPostProces
         if (!"true".equals(environment.getProperty("amelilib.dbsettings.enabled", "true"))) {
             return;
         }
-        Map<String, Object> properties = loadProperties(environment);
+        Map<String, Object> properties = new LinkedHashMap<>(loadProperties(environment));
+        // OPS3 (TAG3.2): sqlite-jdbc riporta Types.INTEGER per ogni colonna
+        // intera (indipendentemente dal tipo dichiarato), quindi la
+        // validazione dello schema di Hibernate non può mai passare su
+        // SQLite (le colonne identity devono essere `integer primary key`
+        // per funzionare). Lo schema è gestito da Flyway: la validazione è
+        // disattivata per l'engine sqlite (priorità env &gt; file &gt; profilo).
+        String effectiveUrl = properties.get("spring.datasource.url") != null
+                ? (String) properties.get("spring.datasource.url")
+                : environment.getProperty("spring.datasource.url");
+        if (effectiveUrl != null && effectiveUrl.startsWith("jdbc:sqlite")) {
+            properties.put("spring.jpa.hibernate.ddl-auto", "none");
+        }
         if (properties.isEmpty()) {
             return;
         }

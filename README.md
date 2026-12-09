@@ -376,6 +376,27 @@ export (AM5) → engine change → import. Data stays in the Docker volume
 auto-detected from the JDBC URL, except SQLite which uses the dialect from
 `hibernate-community-dialects` (not present in the core of Hibernate 6.4).
 
+### Schema migrations (Flyway, OPS3)
+
+The schema is managed by **Flyway** versioned migrations, not by Hibernate
+auto-DDL. Migrations live in `src/main/resources/db/migration/<engine>/`
+(`h2`, `sqlite`, `postgresql`, `mysql`); `FlywayEngineMigrationStrategy`
+selects the folder from the JDBC URL scheme at startup.
+
+- `V1__baseline.sql` = the current schema (generated from the JPA entities),
+  applied with `baseline-on-migrate=true` and `baseline-version=1`: an
+  existing database is baselined at v1 without touching its data, a fresh
+  database is created by the migration.
+- New entities/fields are added only via a new migration
+  `V<n>__<description>.sql` (one per engine where the DDL differs).
+- `spring.jpa.hibernate.ddl-auto` is **per engine**: `validate` for
+  H2/PostgreSQL/MySQL (schema drift fails the boot), `none` for SQLite —
+  the sqlite-jdbc driver reports `Types.INTEGER` for every integral column
+  regardless of the declared type, so Hibernate schema validation can never
+  pass on SQLite (identity columns must stay `integer primary key` to work).
+  On SQLite the schema is owned by Flyway alone; drift on that engine is not
+  caught at startup (accepted trade-off).
+
 ## Errors
 
 All errors have the same JSON body:

@@ -1286,15 +1286,16 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
 - Baseline: `V1__baseline.sql` = current schema (generated from the entities), then `ddl-auto=validate` (no more auto DDL).
 - Versioning: `V<n>__<description>.sql` per schema change; new entities/fields only via migration.
 - Tests: fresh DB created by migrations (all engines), existing DB baseline (no data loss).
+- **Per-engine `ddl-auto` (refined in TAG3.2, S120 — B-33)**: `validate` for H2/PostgreSQL/MySQL, `none` for SQLite. sqlite-jdbc reports `Types.INTEGER` for every integral column regardless of the declared type, and identity columns must be `integer primary key` to work, so Hibernate schema validation can never pass on SQLite (even against Hibernate's own generated schema). On SQLite the schema is owned by Flyway alone; schema drift on that engine is not caught at startup (accepted trade-off, documented in AGENTS.md).
 
 - [x] **TAG3.1**: documented decision (scope, baseline, versioning policy) in MILESTONES.md/AGENTS.md — confirmed in S119: scope = all 4 engines (H2/SQLite/PostgreSQL/MySQL) with engine-specific variants where needed; baseline `V1__baseline.sql` (current schema generated from the entities) + `ddl-auto=validate`; versioning `V<n>__<description>.sql` per schema change (new entities/fields only via migration); documented in AGENTS.md §2/§8
-- [ ] **TAG3.2**: Flyway dependency + baseline migrations + `ddl-auto=validate` + tests
-- [ ] **TAG3.3**: docs (README/AGENTS) + verification on the 4 engines
+- [x] **TAG3.2** (S120): Flyway dependency (`flyway-core` 9.22.3, BOM-managed) + per-engine baseline migrations `db/migration/{h2,sqlite,postgresql,mysql}/V1__baseline.sql` (9 tables each, engine-specific types) + `FlywayEngineMigrationStrategy` (picks the migration folder from the JDBC URL scheme) + `ddl-auto=validate` for H2/PostgreSQL/MySQL and `ddl-auto=none` for SQLite (B-33: sqlite-jdbc reports `Types.INTEGER` for every integral column, so Hibernate schema validation can never pass on SQLite — identity columns must stay `integer primary key`; Flyway owns the schema) + tests (full `mvn verify` green, 585 tests; B-32 fixed: order-dependent MCP test assertion) + E2E on SQLite: fresh DB created by migrations only (Flyway `flyway_schema_history` v1) and existing DB baselined at v1 without data loss
+- [ ] **TAG3.3**: docs (README/AGENTS) + verification on the 4 engines (H2: test suite; SQLite: E2E done in S120; PostgreSQL/MySQL: CI `engine-tests.yml` at merge — Docker unavailable locally)
 
 **Acceptance criteria**
-- [ ] Fresh database created by migrations only (no `ddl-auto=update`)
-- [ ] Existing database migrates without data loss (baseline)
-- [ ] `mvn verify` green; verified on H2/SQLite/PostgreSQL/MySQL
+- [x] Fresh database created by migrations only (no `ddl-auto=update`) — H2 (test suite, Flyway `db/migration/h2`) + SQLite (E2E S120: `flyway_schema_history` v1, login + book creation); PostgreSQL/MySQL via CI `engine-tests.yml` at merge
+- [x] Existing database migrates without data loss (baseline) — SQLite E2E S120 (existing DB baselined at v1, existing book intact); PostgreSQL/MySQL via CI `engine-tests.yml` at merge
+- [ ] `mvn verify` green; verified on H2/SQLite/PostgreSQL/MySQL — `mvn verify` green (585 tests, JaCoCo gate OK); H2 + SQLite verified locally; PostgreSQL/MySQL pending CI `engine-tests.yml` at merge (Docker unavailable locally)
 
 **Dependencies**: OPS2 (testcontainers for multi-engine verification). **Estimate**: 2-3 sessions.
 
