@@ -1216,7 +1216,7 @@ Context note: `Book.genre` already exists (entity, DTO, column and form field in
   - `BookResponse`: campo `tags` (lista di nomi)
   - `GET /api/books`: nuovo filtro `tag` (case-insensitive, exact sul nome normalizzato) via `JpaSpecificationExecutor`
   - opzionale: il filtro `title` cerca anche nei tag (pattern fix S48 sulla `description`)
-- **Integrazioni esistenti**: backup AM5 (export/import atomico con remapping dei tag), CSV AM10 (colonna `tags` unita con `;`, separatore fisso distinto dal delimiter configurabile), reset AM11 (`Tag` nella lista di cancellazione, prima dei books); MCP AG1 (follow-up opzionale: tool tag + `tags` nei tool books).
+- **Integrazioni esistenti**: backup AM5 (export/import atomico con remapping dei tag), CSV AM10 (colonna `tags` unita con `;`, separatore fisso distinto dal delimiter configurabile), reset AM11 (`Tag` nella lista di cancellazione, prima dei books); MCP AG1 (follow-up opzionale: tool tag + `tags` nei tool books) — **eseguito in AM15b (S126–S127, branch `features/implementazione_am15b`, merged in `develop`**: 5 tool tag + `tags` in create/update_book + filtro `tag` in list_books, 25 tool MCP).
 - **Frontend**: colonna **Tags** (badge) in Books, filtro `tag` nella toolbar (combobox dei tag esistenti), campo **Tags** nel form libro (chip: suggerimenti dai tag esistenti + creazione nuovi); pagina `#/tag` opzionale (CRUD tipo Locations); i18n ×10 (~10–12 chiavi `tags.*`); tipi rigenerati da `/v3/api-docs`.
 
 - [x] **TAG15.1** (backend, S109): entità `Tag` + join table `book_tag` + `TagService`/`TagRepository` + CRUD API `/api/tags` (arricchita con `bookCount`) + test (unit `TagServiceTest` 8 + API `TagsApiIntegrationTest` 8 + slice `TagRepositoryTest` 3) — `mvn verify` 556 test verdi, JaCoCo OK
