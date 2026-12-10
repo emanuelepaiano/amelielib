@@ -4,12 +4,14 @@ import com.emanuelepaiano.amelielib.dto.BookRequest;
 import com.emanuelepaiano.amelielib.dto.LoanRequest;
 import com.emanuelepaiano.amelielib.dto.LocationRequest;
 import com.emanuelepaiano.amelielib.dto.MemberRequest;
+import com.emanuelepaiano.amelielib.dto.TagRequest;
 import com.emanuelepaiano.amelielib.model.BookStatus;
 import com.emanuelepaiano.amelielib.model.LoanStatus;
 import com.emanuelepaiano.amelielib.service.BookService;
 import com.emanuelepaiano.amelielib.service.LoanService;
 import com.emanuelepaiano.amelielib.service.LocationService;
 import com.emanuelepaiano.amelielib.service.MemberService;
+import com.emanuelepaiano.amelielib.service.TagService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.modelcontextprotocol.server.McpServerFeatures;
 import io.modelcontextprotocol.server.McpSyncServerExchange;
@@ -23,11 +25,15 @@ import java.util.function.BiFunction;
 
 /**
  * AG1: MCP tools exposing the library business operations (books, members,
- * loans, locations) to AI agents over the Streamable HTTP endpoint
+ * loans, locations, tags) to AI agents over the Streamable HTTP endpoint
  * {@code POST /mcp}.
  * Each tool is a thin wrapper over the existing services; domain errors are
  * returned as error tool results ({@code isError=true}) carrying the service
  * message, so the agent can react without a transport-level failure.
+ * AM15 follow-up: tag tools ({@code list_tags}, {@code get_tag},
+ * {@code create_tag}, {@code update_tag}, {@code delete_tag}) + {@code tags}
+ * in {@code create_book}/{@code update_book} + {@code tag} filter in
+ * {@code list_books}.
  */
 @Component
 public class LibraryMcpTools {
@@ -39,15 +45,17 @@ public class LibraryMcpTools {
     private final MemberService memberService;
     private final LoanService loanService;
     private final LocationService locationService;
+    private final TagService tagService;
     private final McpToolSupport support;
 
     public LibraryMcpTools(BookService bookService, MemberService memberService,
                           LoanService loanService, LocationService locationService,
-                          ObjectMapper objectMapper) {
+                          TagService tagService, ObjectMapper objectMapper) {
         this.bookService = bookService;
         this.memberService = memberService;
         this.loanService = loanService;
         this.locationService = locationService;
+        this.tagService = tagService;
         this.support = new McpToolSupport(objectMapper);
     }
 
@@ -63,6 +71,7 @@ public class LibraryMcpTools {
                                 prop("genre", "string", "Case-insensitive substring search on genre"),
                                 prop("status", "string", "Exact book status", List.of("AVAILABLE", "CHECKED_OUT", "RETURNED")),
                                 prop("locationId", "integer", "Exact location ID"),
+                                prop("tag", "string", "Exact tag name (case-insensitive)"),
                                 prop("page", "integer", "Page index (0-based, default 0)"),
                                 prop("size", "integer", "Page size (default 10)"),
                                 prop("sort", "string", "Sortable field: title, author, publishedDate, genre, status")),
@@ -73,7 +82,7 @@ public class LibraryMcpTools {
                                 support.str(request.arguments(), "genre"),
                                 support.enumVal(BookStatus.class, request.arguments(), "status"),
                                 support.lng(request.arguments(), "locationId"),
-                                null,
+                                support.str(request.arguments(), "tag"),
                                 page(request.arguments()),
                                 size(request.arguments()),
                                 support.str(request.arguments(), "sort")))),
@@ -96,7 +105,8 @@ public class LibraryMcpTools {
                                 prop("copies", "integer", "Number of copies (>= 1, default 1)"),
                                 prop("language", "string", "Language (e.g. \"Italiano\")"),
                                 prop("description", "string", "Summary/review (max 4000 characters)"),
-                                prop("locationId", "integer", "Existing location ID")),
+                                prop("locationId", "integer", "Existing location ID"),
+                                propArray("tags", "Tag names to associate (existing tags; error if a name doesn't exist)")),
                         List.of("title", "author")),
                         (exchange, request) -> support.call(
                                 () -> bookService.save(bookRequest(request.arguments())))),
@@ -114,7 +124,8 @@ public class LibraryMcpTools {
                                 prop("copies", "integer", "Number of copies (>= 1)"),
                                 prop("language", "string", "Language (e.g. \"Italiano\")"),
                                 prop("description", "string", "Summary/review (max 4000 characters)"),
-                                prop("locationId", "integer", "Existing location ID")),
+                                prop("locationId", "integer", "Existing location ID"),
+                                propArray("tags", "Tag names to associate (existing tags; error if a name doesn't exist). Absent → unchanged")),
                         List.of("id", "title", "author")),
                         (exchange, request) -> support.call(() -> bookService.update(
                                 support.lng(request.arguments(), "id"), bookRequest(request.arguments())))),
@@ -293,6 +304,51 @@ public class LibraryMcpTools {
                             Long id = support.lng(request.arguments(), "id");
                             locationService.delete(id);
                             return Map.of("deleted", true, "id", id);
+                        })),
+
+                // ---- tags (AM15 follow-up) ----
+                tool("list_tags",
+                        "Lists tags with an optional filter and pagination. Returns a page of tag objects, each with its bookCount.",
+                        schema(props(
+                                prop("q", "string", "Case-insensitive substring search on name"),
+                                prop("page", "integer", "Page index (0-based, default 0)"),
+                                prop("size", "integer", "Page size (default 10)")),
+                        null),
+                        (exchange, request) -> support.call(() -> tagService.findAll(
+                                support.str(request.arguments(), "q"),
+                                page(request.arguments()),
+                                size(request.arguments())))),
+
+                tool("get_tag",
+                        "Gets a single tag by ID.",
+                        schema(props(prop("id", "integer", "Tag ID")), List.of("id")),
+                        (exchange, request) -> support.call(
+                                () -> tagService.findById(support.lng(request.arguments(), "id")))),
+
+                tool("create_tag",
+                        "Creates a new tag. name is required (max 50 characters, normalized to lowercase, unique).",
+                        schema(props(prop("name", "string", "Tag name (required, max 50 characters)")),
+                                List.of("name")),
+                        (exchange, request) -> support.call(
+                                () -> tagService.save(new TagRequest(support.str(request.arguments(), "name"))))),
+
+                tool("update_tag",
+                        "Renames an existing tag by ID. name is required (max 50 characters, unique).",
+                        schema(props(
+                                prop("id", "integer", "Tag ID (required)"),
+                                prop("name", "string", "New tag name (required, max 50 characters)")),
+                        List.of("id", "name")),
+                        (exchange, request) -> support.call(() -> tagService.update(
+                                support.lng(request.arguments(), "id"),
+                                new TagRequest(support.str(request.arguments(), "name"))))),
+
+                tool("delete_tag",
+                        "Deletes a tag by ID and removes its associations from the books that use it.",
+                        schema(props(prop("id", "integer", "Tag ID")), List.of("id")),
+                        (exchange, request) -> support.call(() -> {
+                            Long id = support.lng(request.arguments(), "id");
+                            tagService.delete(id);
+                            return Map.of("deleted", true, "id", id);
                         })));
     }
 
@@ -309,7 +365,8 @@ public class LibraryMcpTools {
                 support.intVal(args, "copies"),
                 support.str(args, "language"),
                 support.str(args, "description"),
-                support.lng(args, "locationId"));
+                support.lng(args, "locationId"),
+                support.strList(args, "tags"));
     }
 
     private MemberRequest memberRequest(Map<String, Object> args) {
@@ -393,6 +450,15 @@ public class LibraryMcpTools {
         if (enumValues != null) {
             prop.put("enum", enumValues);
         }
+        return prop;
+    }
+
+    private static Map<String, Object> propArray(String name, String description) {
+        Map<String, Object> prop = new LinkedHashMap<>();
+        prop.put("name", name);
+        prop.put("type", "array");
+        prop.put("items", Map.of("type", "string"));
+        prop.put("description", description);
         return prop;
     }
 }

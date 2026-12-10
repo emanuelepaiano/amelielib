@@ -104,7 +104,8 @@ class McpApiIntegrationTest {
                 "list_books", "get_book", "create_book", "update_book", "delete_book",
                 "list_members", "get_member", "create_member", "update_member", "delete_member",
                 "list_loans", "get_loan", "checkout_book", "return_loan", "extend_loan",
-                "list_locations", "get_location", "create_location", "update_location", "delete_location");
+                "list_locations", "get_location", "create_location", "update_location", "delete_location",
+                "list_tags", "get_tag", "create_tag", "update_tag", "delete_tag");
     }
 
     @Test
@@ -200,6 +201,91 @@ class McpApiIntegrationTest {
         assertThat(blocked.path("isError").asBoolean(false)).isTrue();
         assertThat(blocked.path("content").get(0).path("text").asText())
                 .contains("ci sono libri posizionati");
+    }
+
+    @Test
+    void toolsCallTags_crudCompleto() {
+        String token = login();
+        McpSession session = initialize(token);
+        // create (name normalized to lowercase)
+        JsonNode created = toolCall(session, token, "create_tag", "{\"name\":\"Fantascienza\"}");
+        assertThat(created.path("isError").asBoolean(false)).isFalse();
+        JsonNode tag = json(created.path("content").get(0).path("text").asText());
+        long id = tag.path("id").asLong();
+        assertThat(id).isPositive();
+        assertThat(tag.path("name").asText()).isEqualTo("fantascienza");
+        assertThat(tag.path("bookCount").asInt()).isZero();
+        // duplicate name → error
+        JsonNode duplicate = toolCall(session, token, "create_tag", "{\"name\":\"FANTASCIENZA\"}");
+        assertThat(duplicate.path("isError").asBoolean(false)).isTrue();
+        assertThat(duplicate.path("content").get(0).path("text").asText())
+                .contains("esiste già");
+        // get
+        JsonNode fetched = json(toolCall(session, token, "get_tag", "{\"id\":" + id + "}")
+                .path("content").get(0).path("text").asText());
+        assertThat(fetched.path("id").asLong()).isEqualTo(id);
+        // associate the tag to a book via create_book
+        JsonNode book = toolCall(session, token, "create_book",
+                "{\"title\":\"Libro con tag\",\"author\":\"Autore Test\",\"tags\":[\"fantascienza\"]}");
+        assertThat(book.path("isError").asBoolean(false)).isFalse();
+        JsonNode bookJson = json(book.path("content").get(0).path("text").asText());
+        long bookId = bookJson.path("id").asLong();
+        assertThat(bookJson.path("tags").get(0).asText()).isEqualTo("fantascienza");
+        // bookCount is now 1
+        JsonNode after = json(toolCall(session, token, "get_tag", "{\"id\":" + id + "}")
+                .path("content").get(0).path("text").asText());
+        assertThat(after.path("bookCount").asInt()).isEqualTo(1);
+        // list with filter
+        JsonNode page = json(toolCall(session, token, "list_tags", "{\"q\":\"fantasc\"}")
+                .path("content").get(0).path("text").asText());
+        assertThat(page.path("totalElements").asInt()).isGreaterThanOrEqualTo(1);
+        assertThat(page.path("content").get(0).path("id").asLong()).isEqualTo(id);
+        // update (rename)
+        JsonNode updated = json(toolCall(session, token, "update_tag",
+                "{\"id\":" + id + ",\"name\":\"Fantascienza 2\"}")
+                .path("content").get(0).path("text").asText());
+        assertThat(updated.path("name").asText()).isEqualTo("fantascienza 2");
+        // the book keeps the renamed tag
+        JsonNode renamedBook = json(toolCall(session, token, "get_book", "{\"id\":" + bookId + "}")
+                .path("content").get(0).path("text").asText());
+        assertThat(renamedBook.path("tags").get(0).asText()).isEqualTo("fantascienza 2");
+        // delete: the association is removed from the book
+        JsonNode deleted = toolCall(session, token, "delete_tag", "{\"id\":" + id + "}");
+        assertThat(deleted.path("isError").asBoolean(false)).isFalse();
+        assertThat(json(deleted.path("content").get(0).path("text").asText()).path("deleted").asBoolean()).isTrue();
+        JsonNode afterDelete = json(toolCall(session, token, "get_book", "{\"id\":" + bookId + "}")
+                .path("content").get(0).path("text").asText());
+        assertThat(afterDelete.path("tags").isArray()).isTrue();
+        assertThat(afterDelete.path("tags").size()).isZero();
+    }
+
+    @Test
+    void toolsCallCreateBookConTagInesistente_errore() {
+        String token = login();
+        McpSession session = initialize(token);
+        JsonNode result = toolCall(session, token, "create_book",
+                "{\"title\":\"Libro tag errato\",\"author\":\"Autore Test\",\"tags\":[\"tagassente\"]}");
+        assertThat(result.path("isError").asBoolean(false)).isTrue();
+        assertThat(result.path("content").get(0).path("text").asText())
+                .contains("tagassente");
+    }
+
+    @Test
+    void toolsCallListBooksConTag_filtra() {
+        String token = login();
+        McpSession session = initialize(token);
+        JsonNode tag = toolCall(session, token, "create_tag", "{\"name\":\"tagfiltro\"}");
+        long tagId = json(tag.path("content").get(0).path("text").asText()).path("id").asLong();
+        JsonNode book = toolCall(session, token, "create_book",
+                "{\"title\":\"Libro filtrato\",\"author\":\"Autore Test\",\"tags\":[\"tagfiltro\"]}");
+        assertThat(book.path("isError").asBoolean(false)).isFalse();
+        JsonNode page = json(toolCall(session, token, "list_books", "{\"tag\":\"tagfiltro\"}")
+                .path("content").get(0).path("text").asText());
+        assertThat(page.path("totalElements").asInt()).isGreaterThanOrEqualTo(1);
+        assertThat(page.path("content").get(0).path("title").asText()).isEqualTo("Libro filtrato");
+        // cleanup: delete the tag (removes the association)
+        JsonNode deleted = toolCall(session, token, "delete_tag", "{\"id\":" + tagId + "}");
+        assertThat(deleted.path("isError").asBoolean(false)).isFalse();
     }
 
     @Test

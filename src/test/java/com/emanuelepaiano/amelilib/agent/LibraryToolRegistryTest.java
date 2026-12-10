@@ -42,7 +42,7 @@ class LibraryToolRegistryTest {
         mail = new FakeMailService(tempDir);
         // Gli handler MCP non sono usati in questi test: si verifica solo la
         // spec e il percorso send_email (i servizi business restano null).
-        LibraryMcpTools mcpTools = new LibraryMcpTools(null, null, null, null, new ObjectMapper());
+        LibraryMcpTools mcpTools = new LibraryMcpTools(null, null, null, null, null, new ObjectMapper());
         registry = new LibraryToolRegistry(mcpTools, mail);
     }
 

@@ -96,6 +96,17 @@ final class McpToolSupport {
         return Boolean.parseBoolean(v.toString().trim());
     }
 
+    List<String> strList(Map<String, Object> args, String key) {
+        Object v = args.get(key);
+        if (v == null) {
+            return null;
+        }
+        if (v instanceof List<?> list) {
+            return list.stream().map(String::valueOf).toList();
+        }
+        throw new IllegalArgumentException(key + " deve essere una lista di stringhe");
+    }
+
     LocalDate date(Map<String, Object> args, String key) {
         String v = str(args, key);
         if (v == null || v.isBlank()) {
